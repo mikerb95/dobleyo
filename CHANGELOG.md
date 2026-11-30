@@ -103,8 +103,13 @@ El dueño decidió gestionar los envíos con Envia.com y cobrar al cliente la ta
 - **Configuración**: `CRON_SECRET` y `ENVIA_WEBHOOK_TOKEN` cargados en Vercel (Production y Preview); `CRON_SECRET` y `SITE_BASE_URL` en los secretos de GitHub, así que el workflow "Mantenimiento de envíos", que fallaba cada 30 min, debería volver a pasar.
 - Tests: `server/services/__tests__/checkoutShipping.test.js`.
 
+### Configuración (2026-11-30)
+- Variables `ENVIA_*` en Vercel (Production y Preview): token de producción de la cuenta Grupo Famaro SAS, `ENVIA_ENV=production`, origen Bogotá (`11001`), remitente con NIT y `ENVIA_CARRIERS=coordinadora,servientrega,interrapidisimo,tcc` (las activas en la cuenta; Deprisa no lo está).
+- Probado en un preview: Medellín y Cali $15.600, Tumaco $22.800, contraentrega a Medellín $24.900 (2 cafés de 250 g).
+
 ### Pendiente
-- Cuenta de Envia.com con saldo, `ENVIA_TOKEN`, `ENVIA_ENV`, `ENVIA_ORIGIN_DANE`, `ENVIA_SENDER_*` y `ENVIA_CARRIERS` en Vercel. Mientras falten, el checkout cobra $12.000 fijos.
+- Redesplegar producción para que tome las variables (hasta entonces cobra $12.000 fijos).
+- Contraentrega: registrar la cuenta Ecart Pay en Envia (Configuraciones → Mi compañía) para recibir lo recaudado.
 - Después del deploy, `POST /api/shipping/envia/setup-webhook` una vez.
 - Revisar el peso (`products.weight`) de cada producto: sin peso se suponen 0,5 kg por unidad.
 
