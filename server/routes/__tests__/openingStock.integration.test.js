@@ -50,6 +50,10 @@ beforeAll(async () => {
         entity_type TEXT, entity_id TEXT, details TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
 
+    // create_cost_tracking siembra cuentas contables: necesita sus tablas.
+    const { createFinanceTables } = await import('../../migrations/create_finance_tables.js');
+    await createFinanceTables();
+
     const { createCoffeeTables } = await import('../../migrations/create_coffee_tables.js');
     await createCoffeeTables();
     await query(`CREATE TABLE IF NOT EXISTS farms (
