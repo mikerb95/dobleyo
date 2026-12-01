@@ -114,6 +114,7 @@
 | Archivo | Propósito |
 |---|---|
 | `src/pages/admin/produccion.astro` | **"Qué sigue"**: bandeja de tareas, ficha del lote y pasos guiados (`src/components/workflow/`). Entrada principal de la operación |
+| `src/pages/admin/registrar.astro` | **App de registro (PWA)** para el celular: una pregunta por pantalla para inventario inicial, llegada de cosecha y pendientes (`src/components/registro/`). Inventario inicial en `POST /api/coffee/opening-stock` |
 | `server/services/workflowService.js` | Deriva tareas y la historia de cada lote (solo lectura). Textos en `packages/shared/src/workflow.ts` |
 | `src/pages/admin/harvest.astro` | Registro de cosechas (historial por etapa) |
 | `src/pages/admin/inventory-storage.astro` | Almacenamiento de inventario verde |

@@ -2,6 +2,25 @@
 
 ---
 
+## 2026-11-30: App de registro paso a paso para el celular (Agente: Claude)
+
+### Contexto
+El dueño necesita cargar el inventario que ya tiene en bodega y registrar la operación diaria desde el celular, con algo más simple que el panel. Se decidió una PWA dentro del panel que cubra el inventario inicial y el día a día, con señal siempre (sin cola offline).
+
+### Cambios
+- **`/admin/registrar`** (`src/pages/admin/registrar.astro`, `src/components/registro/`): pantalla completa sin el menú del ERP. Inicio con "Llegó café de la finca", "Café que ya tengo" (solo admin) y la lista de pendientes de "Qué sigue". Cada opción abre un asistente de una pregunta por pantalla: progreso, botón atrás (también el del celular), "Saltar" en lo opcional, resumen donde se toca un dato para cambiarlo, borrador en `sessionStorage` y cierre con "Registrar otro".
+- **Flujos**: inventario inicial (verde, tostado o bolsas, con finca nueva si no está en la lista), llegada de cosecha con ingreso a bodega opcional en el mismo flujo, guardar en bodega, enviar a la maquila, recibir y ubicar el tostado, empacar con etiquetas y etiquetar. La catación sigue en su página.
+- **PWA**: `public/registrar.webmanifest` y `public/registrar-sw.js` (solo aviso sin conexión). `Head.astro` acepta la prop `manifest`. Botón "Instalar" en Android y explicación para iPhone.
+- **`POST /api/coffee/opening-stock`** (solo admin) con `registerOpeningStock()` en `coffeeService.js`: crea el lote en su etapa actual en una transacción y asienta solo la existencia de hoy en el ledger (`opening_balance`). Queda en `audit_logs`.
+- **Variedades**: se agregan Castillo (`CAS`) y Colombia (`VCO`) a `VARIETY_LABELS`, que también usan la hoja de cosecha del hub y la app móvil.
+- **Prueba**: `server/routes/__tests__/openingStock.integration.test.js` (verde, tostado con y sin verde de origen, bolsas, estante sin espacio sin dejar lote a medias, validación previa del empaque y rechazo al caficultor).
+
+### Pendiente
+- Las bolsas cargadas como inventario inicial quedan con la tarea "Etiquetar" aunque ya tengan etiqueta física.
+- El producto que crean las bolsas queda inactivo y con precio 0, igual que el empaque del hub: hay que ponerle precio en Inventario.
+
+---
+
 ## 2026-11-19: Glosario de DobleYo para el asistente del panel (Agente: Claude)
 
 ### Cambios
