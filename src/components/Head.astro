@@ -27,6 +27,8 @@ export interface Props {
   ogType?: "website" | "product" | "article";
   /** Fecha de publicación — solo aplica cuando ogType="article" */
   articlePublishedTime?: string;
+  /** Manifest propio de una app instalable del panel (p. ej. /registrar.webmanifest) */
+  manifest?: string;
 }
 
 // Origen canónico del sitio, tomado de `site` en astro.config.mjs (fallback por si corre sin configurar)
@@ -50,6 +52,7 @@ const {
   ogImageAlt = "DobleYo Café — Café de especialidad colombiano",
   ogType = "website",
   articlePublishedTime,
+  manifest,
 } = Astro.props;
 
 const resolvedOgImage = ogImage.startsWith("http")
@@ -90,7 +93,7 @@ const organizationSchema = {
 <meta name="description" content={description} />
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-{!isAdmin && <link rel="manifest" href="/manifest.json" />}
+{manifest ? <link rel="manifest" href={manifest} /> : !isAdmin && <link rel="manifest" href="/manifest.json" />}
 {
   !isAdmin && (
     <link

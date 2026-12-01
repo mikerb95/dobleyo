@@ -113,7 +113,8 @@ export interface LotJourney extends LotHeader {
 // ── Vocabulario ─────────────────────────────────────────────────────────────
 
 export const VARIETY_LABELS: Record<string, string> = {
-  CAT: 'Caturra', TIP: 'Típica', BOB: 'Bourbon', GER: 'Geisha', PAC: 'Pacamara',
+  CAT: 'Caturra', CAS: 'Castillo', VCO: 'Colombia', TIP: 'Típica', BOB: 'Bourbon',
+  GER: 'Geisha', PAC: 'Pacamara',
 };
 
 export const PROCESS_LABELS: Record<string, string> = {

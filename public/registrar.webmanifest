@@ -1,0 +1,17 @@
+{
+  "name": "DobleYo Registro",
+  "short_name": "Registro",
+  "description": "Registro paso a paso del café: inventario, cosechas, tostión y empaque.",
+  "id": "/admin/registrar",
+  "start_url": "/admin/registrar",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "es-CO",
+  "background_color": "#f4f3f0",
+  "theme_color": "#3a2618",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
