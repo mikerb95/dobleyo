@@ -2,6 +2,8 @@
 import Layout from "../../layouts/Layout.astro";
 import Icon from "../../components/Icon.astro";
 import { getCanonicalUrl, getHreflangPair } from "../../i18n/index.ts";
+import { codEnabled } from "../../../server/utils/paymentProvider.js";
+const cod = codEnabled();
 
 const hreflang = getHreflangPair("/envios-devoluciones");
 
@@ -87,11 +89,15 @@ const faqJsonLd = {
           <li>Subscriptions: delivery is always included</li>
         </ul>
 
-        <h3>Cash on delivery</h3>
-        <p>
-          Choose it at checkout and the courier collects the full amount when they hand over your
-          order. You'll need a Colombian mobile number.
-        </p>
+        {cod && (
+          <>
+            <h3>Cash on delivery</h3>
+            <p>
+              Choose it at checkout and the courier collects the full amount when they hand over your
+              order. You'll need a Colombian mobile number.
+            </p>
+          </>
+        )}
 
         <h3>Your ID number</h3>
         <p>

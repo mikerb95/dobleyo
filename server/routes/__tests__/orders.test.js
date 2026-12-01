@@ -206,7 +206,18 @@ describe('POST /api/orders', () => {
         expect(res.body.error).toMatch(/stock/i);
     });
 
+    it('debería rechazar contraentrega mientras CHECKOUT_COD_ENABLED no esté activo', async () => {
+        delete process.env.CHECKOUT_COD_ENABLED;
+        const res = await request(app)
+            .post('/api/orders')
+            .send({ ...validOrderPayload, paymentMethod: 'cod' });
+
+        expect(res.status).toBe(422);
+        expect(query).not.toHaveBeenCalled();
+    });
+
     it('debería descontar stock al crear una orden COD (nace processing, sin webhook de pago)', async () => {
+        process.env.CHECKOUT_COD_ENABLED = 'true';
         query.mockResolvedValueOnce({
             rows: [{ id: 'cf-sierra', name: 'Sierra Nevada', price: 42000, image_url: '/img/si.webp', stock_quantity: 10 }],
         }); // SELECT products
@@ -227,6 +238,7 @@ describe('POST /api/orders', () => {
         const deductUpdateCall = query.mock.calls.find(([sql]) => sql.includes('UPDATE products SET stock_quantity = stock_quantity -'));
         expect(deductUpdateCall).toBeDefined();
         expect(deductUpdateCall[1]).toEqual([2, 'cf-sierra', 2]); // descuenta la cantidad pedida
+        delete process.env.CHECKOUT_COD_ENABLED;
     });
 
     it('debería responder 409 sin crear la orden si el total cambió frente al que vio el cliente', async () => {

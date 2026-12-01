@@ -7,6 +7,8 @@ import { getCanonicalUrl, getHreflangPair } from "../../i18n/index.ts";
 import { reviewAggregateSql } from "../../lib/products.server.ts";
 import { products as staticProducts } from "../../data/products";
 import { processEn, roastEn } from "../../data/en-copy.ts";
+import { codEnabled } from "../../../server/utils/paymentProvider.js";
+const cod = codEnabled();
 
 const hreflang = getHreflangPair("/");
 
@@ -32,7 +34,7 @@ const faq = [
   },
   {
     q: "How can I pay?",
-    a: "Card, PSE, Nequi or Daviplata through Wompi, or cash on delivery. Prices are in Colombian pesos and include tax.",
+    a: `Card, PSE, Nequi or Daviplata through Wompi${cod ? ", or cash on delivery" : ""}. Prices are in Colombian pesos and include tax.`,
   },
   {
     q: "Why do you ask for an ID number at checkout?",
@@ -88,7 +90,7 @@ const words = [
 
 <Layout
   title="Colombian Specialty Coffee Delivered to Your Door | DobleYo Café"
-  description="Fresh specialty coffee from small Colombian farms, delivered to your door. Free delivery over $120,000 COP. Pay by card, PSE, Nequi or cash on delivery."
+  description="Fresh specialty coffee from small Colombian farms, delivered to your door. Free delivery over $120,000 COP. Pay by card, PSE, Nequi" + (cod ? " or cash on delivery." : " or Daviplata.")
   lang="en"
   canonical={getCanonicalUrl("/", "en")}
   hreflangEs={hreflang?.es}
@@ -114,7 +116,7 @@ const words = [
         <div><dt>Delivery</dt><dd>By city, shown at checkout</dd></div>
         <div class="slip__free"><dt>Over $120,000 COP</dt><dd>Free</dd></div>
       </dl>
-      <p class="slip__pay">Card, PSE, Nequi, Daviplata or cash on delivery</p>
+      <p class="slip__pay">Card, PSE, Nequi{cod ? ", Daviplata or cash on delivery" : " or Daviplata"}</p>
     </aside>
   </section>
 

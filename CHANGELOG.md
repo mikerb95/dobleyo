@@ -136,9 +136,11 @@ El dueño decidió gestionar los envíos con Envia.com y cobrar al cliente la ta
 - Probado en un preview: Medellín y Cali $15.600, Tumaco $22.800, contraentrega a Medellín $24.900 (2 cafés de 250 g).
 - Producción ya cotiza con Envia (`source: envia`) y el webhook quedó registrado con `POST /api/shipping/envia/setup-webhook` (respuesta `success: true`).
 - Caja por defecto cambiada a 30×15×15 cm (la que se usa de verdad) en el checkout y en `/admin/envios`.
+- Contraentrega apagada mientras Envia no tenga la cuenta Ecart Pay: `codEnabled()` en `server/utils/paymentProvider.js` lee `CHECKOUT_COD_ENABLED` (apagada si no es `true`). Con ella apagada el checkout no muestra la opción, `POST /api/orders` responde 422 a `paymentMethod: 'cod'` y se quitan las menciones de la barra superior, el footer y las páginas en inglés (portada, envíos, términos).
 
 ### Pendiente
-- Contraentrega: registrar la cuenta Ecart Pay en Envia (Configuraciones → Mi compañía) para recibir lo recaudado.
+- Contraentrega: registrar la cuenta Ecart Pay en Envia (Configuraciones → Mi compañía) y después poner `CHECKOUT_COD_ENABLED=true` en Vercel y redesplegar.
+- Antes de vender: una compra real pequeña de punta a punta (Wompi cobra, pedido pagado, correo, guía en Envia) para confirmar que las llaves de Wompi son de producción; revisar el stock real (los 7 productos activos tienen 20 unidades cada uno).
 - Productos inactivos sin peso (Chemex, molinillo, kits, Huila, Nariño, Sierra Nevada): ponerles peso antes de reactivarlos. La cotización usa el peso del producto, no el de la variante. Los activos ya tienen peso; la tarifa no cambia entre 0,2 y 2 kg ni con la caja de 20×30×15 o 30×15×15 (mínimo de la transportadora).
 
 ---

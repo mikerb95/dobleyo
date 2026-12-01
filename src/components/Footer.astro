@@ -1,5 +1,5 @@
 ---
-import { activePaymentProvider, PAYMENT_PROVIDER_LABEL } from "../../server/utils/paymentProvider.js";
+import { activePaymentProvider, PAYMENT_PROVIDER_LABEL, codEnabled } from "../../server/utils/paymentProvider.js";
 import { Image } from "astro:assets";
 import type { Lang } from "../i18n/index.ts";
 import logo from "../assets/logo.png";
@@ -64,7 +64,7 @@ const payProvider = activePaymentProvider();
 const payments = [
   "Visa", "Mastercard", "PSE",
   ...(payProvider === "epayco" ? ["Daviplata", "Efecty"] : ["Nequi", "Daviplata"]),
-  isEn ? "Cash on delivery" : "Contraentrega",
+  ...(codEnabled() ? [isEn ? "Cash on delivery" : "Contraentrega"] : []),
 ];
 ---
 

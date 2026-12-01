@@ -7,6 +7,7 @@ import AuthModal from "../components/AuthModal.astro";
 import CartDrawer from "../components/CartDrawer.astro";
 import LangSuggest from "../components/LangSuggest.astro";
 import type { Lang } from "../i18n/index.ts";
+import { codEnabled } from "../../server/utils/paymentProvider.js";
 
 export interface Props {
   title?: string;
@@ -69,7 +70,7 @@ const {
             barra no crezca a 2 o 3 líneas y empuje el header. */}
         {lang === "en" ? (
           <>
-            <span class="topbar__msg topbar__msg--long">Free delivery on orders over $120,000 COP · Pay by card, PSE, Nequi or cash on delivery</span>
+            <span class="topbar__msg topbar__msg--long">Free delivery on orders over $120,000 COP · Pay by card, PSE, Nequi{codEnabled() ? " or cash on delivery" : " or Daviplata"}</span>
             <span class="topbar__msg topbar__msg--short">Free delivery over $120,000 COP</span>
           </>
         ) : (

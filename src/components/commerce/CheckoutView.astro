@@ -1,7 +1,7 @@
 ---
 // Vista compartida ES/EN. Los textos en inglés están en src/i18n/ui.ts.
 import { trUi } from "../../i18n/ui.ts";
-import { activePaymentProvider, PAYMENT_PROVIDER_LABEL } from "../../../server/utils/paymentProvider.js";
+import { activePaymentProvider, codEnabled, PAYMENT_PROVIDER_LABEL } from "../../../server/utils/paymentProvider.js";
 
 interface Props { lang?: "es" | "en"; }
 const { lang = "es" } = Astro.props;
@@ -12,6 +12,8 @@ const en = lang === "en";
 const provider = activePaymentProvider();
 const providerLabel = PAYMENT_PROVIDER_LABEL[provider];
 const epayco = provider === "epayco";
+// Contraentrega oculta hasta que Envia tenga la cuenta Ecart Pay (CHECKOUT_COD_ENABLED).
+const cod = codEnabled();
 ---
 
   <div class="co-page">
@@ -179,6 +181,7 @@ const epayco = provider === "epayco";
                 </div>
               </div>
             </label>
+            {cod && (
             <label class="co-pay-option" id="payOptionCod">
               <input type="radio" name="payMethod" value="cod" class="co-radio" />
               <div class="co-pay-option__body">
@@ -190,11 +193,14 @@ const epayco = provider === "epayco";
                 </div>
               </div>
             </label>
+            )}
           </div>
 
+          {cod && (
           <div id="codNote" class="co-legal" style="display:none;">
             {tr("Disponible únicamente para envíos dentro de Colombia. El mensajero le cobrará el valor total del pedido al momento de la entrega.")}
           </div>
+          )}
 
           <div id="payError" class="co-error" style="display:none;" role="alert"></div>
 
@@ -388,7 +394,7 @@ import { trUi } from '../../i18n/ui.ts';
         function updatePayMethodUI() {
           const method = getPaymentMethod();
           payOptionWompi.classList.toggle('co-pay-option--selected', method === 'wompi');
-          payOptionCod.classList.toggle('co-pay-option--selected', method === 'cod');
+          if (payOptionCod) payOptionCod.classList.toggle('co-pay-option--selected', method === 'cod');
           if (codNote) codNote.style.display = method === 'cod' ? 'block' : 'none';
           const label = method === 'cod' ? tr('Confirmar pedido') : tr('Confirmar y pagar');
           payBtnText.textContent = label;

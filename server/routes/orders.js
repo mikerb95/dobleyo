@@ -16,7 +16,7 @@ import { verifyEventSignature } from '../services/wompi.js';
 import {
     epaycoConfig, createCheckoutSession, verifyConfirmationSignature, fetchVerifiedTransaction,
 } from '../services/epayco.js';
-import { activePaymentProvider } from '../utils/paymentProvider.js';
+import { activePaymentProvider, codEnabled } from '../utils/paymentProvider.js';
 import {
     deductStockForOrder, replenishStockForOrder, notifyConfirmedSale,
     sendConfirmationEmailForOrder, applyPaymentTransaction, reconcileOrderPayment,
@@ -163,6 +163,10 @@ ordersRouter.post('/',
             } = req.body;
             const isUSD = currency === 'USD';
             const isCod = paymentMethod === 'cod';
+
+            if (isCod && !codEnabled()) {
+                return res.status(422).json({ success: false, error: 'La contraentrega no está disponible por ahora' });
+            }
 
             // El sitio vende solo en COP (también en inglés). La ruta en USD queda
             // apagada salvo que se habilite a propósito: daba envío gratis.

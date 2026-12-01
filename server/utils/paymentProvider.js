@@ -19,3 +19,9 @@ export function activePaymentProvider(env = process.env) {
 export function activePaymentProviderLabel(env = process.env) {
   return PAYMENT_PROVIDER_LABEL[activePaymentProvider(env)];
 }
+
+// Contraentrega en el checkout. Apagada salvo CHECKOUT_COD_ENABLED=true: hace
+// falta la cuenta Ecart Pay registrada en Envia para recibir lo recaudado.
+export function codEnabled(env = process.env) {
+  return String(env.CHECKOUT_COD_ENABLED || '').trim().toLowerCase() === 'true';
+}

@@ -1,6 +1,8 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import { getCanonicalUrl, getHreflangPair } from "../../i18n/index.ts";
+import { codEnabled } from "../../../server/utils/paymentProvider.js";
+const cod = codEnabled();
 
 const hreflang = getHreflangPair("/terminos");
 ---
@@ -60,8 +62,8 @@ const hreflang = getHreflangPair("/terminos");
       <h2>4. Orders & Payment</h2>
       <ul>
         <li>An order confirmation email does not constitute acceptance. We reserve the right to cancel orders due to stock issues or payment failure.</li>
-        <li>Online payments are charged at the time of purchase. Cash on delivery is collected by the courier.</li>
-        <li>We accept cards, PSE, Nequi and Daviplata through Wompi, and cash on delivery. We do not store card data.</li>
+        <li>Online payments are charged at the time of purchase.{cod && " Cash on delivery is collected by the courier."}</li>
+        <li>We accept cards, PSE, Nequi and Daviplata through Wompi{cod && ", and cash on delivery"}. We do not store card data.</li>
         <li>If your payment is declined, the order will not be processed.</li>
       </ul>
     </section>
