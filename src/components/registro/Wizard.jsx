@@ -9,7 +9,7 @@
 // Forma de un paso:
 //   id         clave única
 //   field      dato que llena (data[field]); los pasos "custom" pueden llenar varios
-//   kind       'choice' | 'number' | 'date' | 'place' | 'text' | 'money'
+//   kind       'choice' | 'number' | 'date' | 'place' | 'text' | 'money' (pesos y forma de pago) | 'cop' (solo pesos)
 //   label      nombre corto para el resumen
 //   question   (data, ctx) => texto de la pregunta
 //   hint       (data, ctx) => ayuda debajo de la pregunta (opcional)
@@ -21,7 +21,7 @@
 //   unit, quick, placeholder, decimals  number: unidad, atajos [{label, value}], ejemplo
 //   state      place: (data) => 'green' | 'roasted'
 //   neededKg   place: (data) => kg que se van a guardar
-//   onPick     choice: (value, data) => cambios extra al elegir
+//   onPick     choice: (value, data, ctx) => cambios extra al elegir
 
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState, forwardRef } from "react";
 import { formatKg, todayISO } from "@dobleyo/shared";
@@ -52,6 +52,7 @@ const Wizard = forwardRef(function Wizard(
   const [data, setData] = useState(() => ({ ...initial, ...(draft?.data ?? {}) }));
   const [pos, setPos] = useState(() => draft?.pos ?? 0);
   const [error, setError] = useState(null);
+  const [authLost, setAuthLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [returnToSummary, setReturnToSummary] = useState(false);
@@ -104,7 +105,7 @@ const Wizard = forwardRef(function Wizard(
 
   function skip() {
     if (!step) return;
-    const cleared = { ...data, [step.field]: undefined };
+    const cleared = { ...data, [step.field]: undefined, ...(step.onSkip?.(data) ?? {}) };
     setData(cleared);
     if (returnToSummary) {
       setReturnToSummary(false);
@@ -148,6 +149,7 @@ const Wizard = forwardRef(function Wizard(
       setResult(res);
     } catch (err) {
       setError(err.message || "No se pudo guardar. Intente de nuevo.");
+      setAuthLost(!!err.detail?.auth);
     } finally {
       setBusy(false);
     }
@@ -204,6 +206,9 @@ const Wizard = forwardRef(function Wizard(
       </main>
       <footer className={s.foot}>
         {error && <p className={s.error} role="alert">{error}</p>}
+        {authLost && atSummary && (
+          <a className={s.btnGhost} href={`/admin/login?redirect=${encodeURIComponent("/admin/registrar")}`}>Ingresar de nuevo</a>
+        )}
         {atSummary ? (
           <button type="button" className={s.btnPrimary} onClick={save} disabled={busy} aria-busy={busy || undefined}>
             {busy ? "Guardando…" : submitLabel}
@@ -275,7 +280,7 @@ function StepView({ step, data, ctx, set, next }) {
       {step.kind === "date" && <DateAnswer step={step} data={data} set={set} next={next} />}
       {step.kind === "place" && <PlaceAnswer step={step} data={data} set={set} next={next} />}
       {step.kind === "text" && <TextAnswer step={step} data={data} ctx={ctx} set={set} labelledBy={id} />}
-      {step.kind === "money" && <MoneyAnswer step={step} data={data} set={set} labelledBy={id} />}
+      {(step.kind === "money" || step.kind === "cop") && <MoneyAnswer step={step} data={data} set={set} labelledBy={id} />}
     </section>
   );
 }
@@ -286,7 +291,7 @@ function ChoiceAnswer({ step, data, ctx, set, next }) {
     return <div className={s.options}><div className={s.skeleton} /><div className={s.skeleton} /><div className={s.skeleton} /></div>;
   }
   const pick = (value) => {
-    const patch = { [step.field]: value, ...(step.onPick?.(value, data) ?? {}) };
+    const patch = { [step.field]: value, ...(step.onPick?.(value, data, ctx) ?? {}) };
     set(patch);
     // Pequeña pausa para que se vea la opción marcada antes de avanzar.
     setTimeout(() => next({ ...data, ...patch }), 160);
@@ -506,7 +511,7 @@ function MoneyAnswer({ step, data, set, labelledBy }) {
           onChange={(e) => set({ [step.field]: { ...v, amount: e.target.value.replace(/[^\d]/g, "") } })}
         />
       </div>
-      <div className={s.quick} role="radiogroup" aria-label="Forma de pago">
+      {step.kind === "money" && <div className={s.quick} role="radiogroup" aria-label="Forma de pago">
         {PAY.map((p) => (
           <button
             key={p.value}
@@ -520,7 +525,7 @@ function MoneyAnswer({ step, data, set, labelledBy }) {
             {p.label}
           </button>
         ))}
-      </div>
+      </div>}
     </>
   );
 }
@@ -571,10 +576,10 @@ function defaultSummary(step, data, ctx) {
     return new Date(y, m - 1, d).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
   }
   if (step.kind === "place") return data[`${step.field}Label`] || String(v);
-  if (step.kind === "money") {
+  if (step.kind === "money" || step.kind === "cop") {
     const digits = String(v.amount ?? "").replace(/[^\d]/g, "");
     if (!digits) return "";
-    const method = PAY.find((p) => p.value === v.method)?.label;
+    const method = step.kind === "money" ? PAY.find((p) => p.value === v.method)?.label : null;
     return `$ ${Number(digits).toLocaleString("es-CO")}${method ? `, ${method.toLowerCase()}` : ""}`;
   }
   return String(v);

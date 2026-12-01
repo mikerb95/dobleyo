@@ -123,7 +123,10 @@ function Board({ queue, role, firstName, onOpenLot, onOpenTask, onNewHarvest }) 
             {data ? describeQueue(data) : queue.error ? "No se pudo cargar el trabajo pendiente." : "Revisando la línea de producción…"}
           </p>
         </div>
-        <button type="button" className={s.btnPrimary} onClick={onNewHarvest}>Registrar cosecha</button>
+        <div className={s.hubHeadActions}>
+          <a className={s.btnGhost} href="/admin/registrar">Abrir en el celular</a>
+          <button type="button" className={s.btnPrimary} onClick={onNewHarvest}>Registrar cosecha</button>
+        </div>
       </header>
 
       <div className={s.hubGrid}>

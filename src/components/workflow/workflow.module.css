@@ -111,6 +111,16 @@
   margin-bottom: 28px;
 }
 
+.hubHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hubHeadActions .btnGhost {
+  text-decoration: none;
+}
+
 @media (min-width: 768px) {
   .hubHead {
     flex-direction: row;

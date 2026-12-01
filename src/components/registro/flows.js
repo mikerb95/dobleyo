@@ -239,6 +239,19 @@ const roastedContainerSteps = (kgOf) => [
 
 // ── 1. Inventario inicial ──────────────────────────────────────────────────
 
+const NEW_PRODUCT = "__new";
+
+/** "250 g" o "250G" → "250g", para emparejar la variante con el tamaño de bolsa. */
+const sizeKey = (label) => String(label ?? "").replace(/\s+/g, "").toLowerCase();
+
+function productOf(d, ctx) {
+  return (ctx.products ?? []).find((p) => p.id === d.productId) ?? null;
+}
+
+function variantLabel(v) {
+  return [v.size, v.grind].filter(Boolean).join(", ") || `Presentación ${v.id}`;
+}
+
 const STAGES = [
   { value: "green", label: "Café verde", hint: "En sacos, sin tostar", icon: "bean" },
   { value: "roasted", label: "Café tostado", hint: "En grano, todavía sin empacar", icon: "flame" },
@@ -277,6 +290,56 @@ export function openingFlow() {
         placeholder: "60",
         validate: positive("kg", "Escriba cuántos kilos hay."),
         summary: kgSummary("kg"),
+      },
+      {
+        id: "productId",
+        field: "productId",
+        kind: "choice",
+        label: "Producto de la tienda",
+        show: is("packaged"),
+        question: "¿A qué producto de la tienda corresponden estas bolsas?",
+        hint: "Las bolsas se suman a su stock y se actualiza MercadoLibre. Si no está, se crea uno nuevo.",
+        options: (_d, ctx) => {
+          if (!ctx.products) return null;
+          return [
+            ...ctx.products.map((p) => ({
+              value: p.id,
+              label: p.name,
+              hint: [p.isActive ? null : "Inactivo", p.variants.length ? `${p.variants.length} presentaciones` : `${p.stock} en stock`]
+                .filter(Boolean).join(" · "),
+            })),
+            { value: NEW_PRODUCT, label: "No está en la tienda", hint: "Se crea uno nuevo, inactivo hasta ponerle precio" },
+          ];
+        },
+        onPick: () => ({ variantId: undefined }),
+        validate: required("productId", "Elija el producto o la opción de crear uno nuevo."),
+        summary: (d, ctx) => (d.productId === NEW_PRODUCT ? "Producto nuevo" : productOf(d, ctx)?.name ?? ""),
+      },
+      {
+        id: "variantId",
+        field: "variantId",
+        kind: "choice",
+        label: "Presentación",
+        show: (d, ctx) => d.stage === "packaged" && (productOf(d, ctx)?.variants.length ?? 0) > 0,
+        question: "¿Qué presentación es?",
+        options: (d, ctx) => (productOf(d, ctx)?.variants ?? []).map((v) => ({
+          value: v.id, label: variantLabel(v), hint: `${v.stock} en stock`,
+        })),
+        // La presentación ya dice el tamaño y si es en grano: se prellenan.
+        onPick: (value, d, ctx) => {
+          const v = productOf(d, ctx)?.variants.find((x) => x.id === value);
+          if (!v) return {};
+          const patch = {};
+          const size = PACKAGE_SIZES.find((p) => p.value === sizeKey(v.size));
+          if (size) patch.packageSize = size.value;
+          if (v.grind) patch.presentation = /grano/i.test(v.grind) ? "GRANO" : "MOLIDO";
+          return patch;
+        },
+        validate: required("variantId", "Elija la presentación."),
+        summary: (d, ctx) => {
+          const v = productOf(d, ctx)?.variants.find((x) => x.id === d.variantId);
+          return v ? variantLabel(v) : "";
+        },
       },
       {
         id: "packageSize",
@@ -321,6 +384,20 @@ export function openingFlow() {
         question: "¿Qué molienda tiene?",
         options: GRIND_SIZES.map((g) => ({ value: g.value, label: g.label, hint: g.hint })),
         validate: required("grindSize", "Elija la molienda."),
+      },
+      {
+        id: "prelabeled",
+        field: "prelabeled",
+        kind: "choice",
+        label: "Etiquetas",
+        show: is("packaged"),
+        question: "¿Las bolsas ya tienen etiqueta?",
+        hint: "Si no la tienen, quedan en Pendientes para generarlas e imprimirlas.",
+        options: [
+          { value: "yes", label: "Sí, ya están etiquetadas" },
+          { value: "no", label: "No, faltan las etiquetas" },
+        ],
+        validate: required("prelabeled", "Elija una opción."),
       },
       {
         id: "roastLevel",
@@ -393,6 +470,15 @@ export function openingFlow() {
         question: "¿Cuándo se cosechó?",
         hint: "Opcional. Una fecha aproximada sirve.",
       },
+      {
+        id: "value",
+        field: "value",
+        kind: "cop",
+        label: "Valor del café",
+        optional: true,
+        question: (d) => (d.stage === "packaged" ? "¿Cuánto le costaron estas bolsas en total?" : "¿Cuánto le costó este café en total?"),
+        hint: "Opcional. Con este dato se calcula el costo por kilo y el margen. No se registra como un pago de hoy.",
+      },
       ...profileSteps,
     ],
     async submit(d, ctx) {
@@ -419,9 +505,15 @@ export function openingFlow() {
         grindSize: d.presentation === "MOLIDO" ? d.grindSize : undefined,
         aroma: d.aroma?.trim() || undefined,
         tasteNotes: d.tasteNotes?.trim() || undefined,
+        productId: d.stage === "packaged" && d.productId !== NEW_PRODUCT ? d.productId : undefined,
+        variantId: d.stage === "packaged" && d.variantId ? d.variantId : undefined,
+        prelabeled: d.stage === "packaged" ? d.prelabeled === "yes" : undefined,
+        valueCop: d.value?.amount ? Number(String(d.value.amount).replace(/[^\d]/g, "")) || undefined : undefined,
       });
 
-      const detail = d.stage === "packaged"
+      const detail = res.stock
+        ? `${unitsLabel(parseInt(d.unitCount, 10), d.packageSize)} se sumaron a ${res.stock.name}: ahora hay ${res.stock.after} en stock.`
+        : d.stage === "packaged"
         ? `${unitsLabel(parseInt(d.unitCount, 10), d.packageSize)} de ${farm.name} quedaron en el inventario de la tienda. El producto queda inactivo hasta que le ponga precio en Inventario.`
         : `${formatKg(res.kg)} de café ${d.stage === "green" ? "verde" : "tostado"} de ${farm.name} quedaron en ${placeName(d, res.location)}.`;
 

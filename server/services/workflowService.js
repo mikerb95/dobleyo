@@ -35,6 +35,19 @@ const MIN_PACKAGE_KG = Math.min(...Object.values(PACKAGE_KG));
 /** Orden de las estaciones del recorrido del grano. */
 export const STATIONS = ['harvest', 'green', 'roast', 'roasted', 'pack', 'label'];
 
+/**
+ * Marca en las notas de un empaque cuyas bolsas ya traían etiqueta propia
+ * (inventario inicial): no generan la tarea "Etiquetar".
+ */
+export const PRELABELED_NOTE = 'Bolsas con etiqueta propia';
+
+/** Unidades empacadas que todavía necesitan etiqueta del sistema. */
+function unitsNeedingLabel(lot) {
+  return lot.packs
+    .filter((p) => p.packageSize !== 'bulk' && !p.prelabeled)
+    .reduce((s, p) => s + p.units, 0);
+}
+
 /** Prioridad de cada nivel de urgencia (menor = más arriba en la bandeja). */
 const URGENCY_RANK = { late: 0, now: 1, waiting: 2, anytime: 3 };
 
@@ -239,6 +252,7 @@ export function buildLots(snap) {
       packageSize: p.package_size,
       units: Number(p.unit_count) || 0,
       kg: packagedKg(p),
+      prelabeled: String(p.notes || '').includes(PRELABELED_NOTE),
       at: toIso(p.created_at),
     });
   }
@@ -309,14 +323,14 @@ function computeBalance(lot, storedKg) {
 
 /** Estado de cada estación del recorrido: done, active o pending. */
 function computeStations(lot) {
-  const unitsToLabel = lot.packs.filter((p) => p.packageSize !== 'bulk').reduce((s, p) => s + p.units, 0);
+  const unitsToLabel = unitsNeedingLabel(lot);
   const reached = {
     harvest: true,
     green: lot.green.length > 0,
     roast: lot.roasts.length > 0,
     roasted: lot.roasts.some((r) => r.received?.storage),
     pack: lot.packs.length > 0,
-    label: lot.labels.total > 0,
+    label: lot.labels.total > 0 || lot.packs.some((p) => p.prelabeled),
   };
   // Cuánto trabajo sigue abierto en cada estación.
   const open = {
@@ -450,7 +464,7 @@ export function tasksForLot(lot, nowMs = Date.now()) {
   }
 
   // 6. Unidades empacadas sin etiqueta.
-  const unitsToLabel = lot.packs.filter((p) => p.packageSize !== 'bulk').reduce((s, p) => s + p.units, 0);
+  const unitsToLabel = unitsNeedingLabel(lot);
   const missingLabels = unitsToLabel - lot.labels.total;
   if (missingLabels > 0) {
     const lastPack = lot.packs[lot.packs.length - 1];
@@ -695,7 +709,7 @@ export async function loadSnapshot({ lotId } = {}) {
        JOIN roasting_batches rb ON rb.id = rc.roasting_id ${where('rb.lot_id')}`, args),
     safeRows(
       `SELECT pc.id, pc.roasted_storage_id, rb.lot_id, pc.presentation, pc.grind_size,
-              pc.package_size, pc.unit_count, pc.created_at
+              pc.package_size, pc.unit_count, pc.notes, pc.created_at
        FROM packaged_coffee pc
        JOIN roasted_coffee_inventory rci ON rci.id = pc.roasted_storage_id
        JOIN roasted_coffee rc   ON rc.id = rci.roasted_id

@@ -5,7 +5,7 @@
 // responden { success, ...datos } sin `data`: por eso tienen su propio helper.
 
 import { useEffect, useState } from "react";
-import { useApi } from "../../lib/api.js";
+import { fetchWithSession, useApi } from "../../lib/api.js";
 
 export class StepError extends Error {
   constructor(message, detail) {
@@ -19,9 +19,8 @@ export class StepError extends Error {
 export async function postStep(path, body) {
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetchWithSession(`/api${path}`, {
       method: "POST",
-      credentials: "include",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
     });
@@ -33,7 +32,7 @@ export async function postStep(path, body) {
   try { json = await res.json(); } catch { /* sin cuerpo */ }
 
   if (res.status === 401) {
-    throw new StepError("Su sesión expiró. Recargue la página e ingrese de nuevo; lo digitado se conserva mientras no cierre esta ventana.");
+    throw new StepError("Su sesión se cerró. Vuelva a ingresar; lo que había respondido se conserva mientras no cierre esta ventana.", { auth: true });
   }
   if (!res.ok || json?.success === false) {
     const validation = json?.errors?.[0]?.msg;

@@ -12,7 +12,7 @@ import {
   getHarvests, getGreenInventory, getRoastingBatches, getRoastedCoffee,
   getRoastedForStorage, getPackaged, getPackagingStats, getLotStage, getAllLots,
   deleteHarvest, deleteRoastedStorage, deleteRoastedCoffee, deleteRoastingBatch,
-  getRoastedForCupping, getCuppings, createCupping, registerOpeningStock,
+  getRoastedForCupping, getCuppings, createCupping, registerOpeningStock, listOpeningProducts,
 } from '../services/coffeeService.js';
 import { getWorkQueue, getLotJourney } from '../services/workflowService.js';
 
@@ -180,6 +180,15 @@ coffeeRouter.post('/packaging', async (req, res) => {
   }
 });
 
+// 7.1 Productos de café de la tienda, para sumarles las bolsas del inventario inicial.
+coffeeRouter.get('/opening-stock/products', requireRole('admin'), async (_req, res) => {
+  try {
+    res.json({ success: true, data: await listOpeningProducts() });
+  } catch (err) {
+    handleErr(res, err, 'Error en GET opening-stock/products');
+  }
+});
+
 // 7. Inventario inicial: café que ya estaba en bodega antes del sistema.
 // Solo admin: crea el lote directamente en su etapa actual.
 coffeeRouter.post('/opening-stock', requireRole('admin'), async (req, res) => {
@@ -194,12 +203,15 @@ coffeeRouter.post('/opening-stock', requireRole('admin'), async (req, res) => {
       container: b.container, containerCount: b.containerCount,
       presentation: b.presentation, grindSize: b.grindSize, packageSize: b.packageSize,
       unitCount: b.unitCount, acidity: b.acidity, body: b.body, balance: b.balance,
+      productId: b.productId, variantId: b.variantId, prelabeled: b.prelabeled === true,
+      valueCop: b.valueCop,
       user: req.user,
     });
 
     await logAudit(req.user.id, 'create', 'opening_stock', data.lotId, {
       stage: data.stage, kg: data.kg, location: data.location, farm: b.farm,
-      product_id: data.packaged?.productId ?? null,
+      product_id: data.packaged?.productId ?? null, variant_id: data.stock?.variantId ?? null,
+      value_cop: data.value ?? null,
     });
 
     res.status(201).json({ success: true, message: 'Inventario inicial registrado', ...data });

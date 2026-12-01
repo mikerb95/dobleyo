@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import "@fontsource-variable/fraunces";
 import { describeTask, greeting } from "@dobleyo/shared";
 import { useFarms, useLot, useQueue } from "../workflow/data.js";
+import { fetchWithSession, refreshSession, useApi } from "../../lib/api.js";
 import Wizard, { TopBar } from "./Wizard.jsx";
 import { harvestFlow, openingFlow, taskFlow } from "./flows.js";
 import Icon from "./Icon.jsx";
@@ -32,7 +33,9 @@ function useSession() {
   const [user, setUser] = useState(null);
   useEffect(() => {
     let alive = true;
-    fetch("/api/auth/me", { credentials: "include" })
+    // fetchWithSession renueva la sesión si el token venció mientras la app
+    // estuvo cerrada: sin esto, abrirla después de 15 minutos mandaba al login.
+    fetchWithSession("/api/auth/me")
       .then((r) => {
         if (r.status === 401 || r.status === 403) throw new Error("auth");
         return r.ok ? r.json() : Promise.reject(new Error("net"));
@@ -55,6 +58,21 @@ function useSession() {
       });
     return () => { alive = false; };
   }, []);
+  // Al volver a la app tras un rato en segundo plano, se renueva la sesión
+  // antes de que la persona toque algo.
+  useEffect(() => {
+    let hiddenAt = null;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+      } else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) {
+        refreshSession();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
   return user;
 }
 
@@ -272,8 +290,13 @@ function withPrintLink(result) {
 
 function FarmFlowRunner({ kind, role, wizardRef, onExit }) {
   const farms = useFarms(role);
+  // Productos de la tienda: solo el inventario inicial los necesita (bolsas).
+  const products = useApi(kind === "opening" ? "/coffee/opening-stock/products" : null, { enabled: kind === "opening" });
   const def = useMemo(() => (kind === "opening" ? openingFlow() : harvestFlow(role)), [kind, role]);
-  const ctx = useMemo(() => ({ role, farms: farms.data }), [role, farms.data]);
+  const ctx = useMemo(
+    () => ({ role, farms: farms.data, products: products.error ? [] : products.data }),
+    [role, farms.data, products.data, products.error]
+  );
   return (
     <Wizard
       ref={wizardRef}

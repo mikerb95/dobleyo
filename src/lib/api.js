@@ -17,10 +17,39 @@ export class ApiError extends Error {
   get isNetwork() { return this.status === 0; }
 }
 
+// ── Renovación de sesión ────────────────────────────────────────────────────
+// El access token dura 15 min y auth-refresh.js lo renueva con un temporizador
+// que se pausa cuando el celular se bloquea. Al volver, la primera petición
+// llega con el token vencido: en vez de mandar al login, se renueva con el
+// refresh token (7 días) y se repite la petición una vez. Una sola renovación
+// a la vez: el servidor rota el refresh token y detecta reusos.
+
+let refreshing = null;
+
+/** Renueva la sesión. Resuelve true si quedó vigente. */
+export function refreshSession() {
+  if (!refreshing) {
+    refreshing = fetch("/api/auth/refresh", { method: "POST", credentials: "include" })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+  }
+  return refreshing;
+}
+
+/** fetch con credenciales que, ante un 401, renueva la sesión y reintenta una vez. */
+export async function fetchWithSession(url, init = {}) {
+  const opts = { credentials: "include", ...init };
+  const res = await fetch(url, opts);
+  if (res.status !== 401 || /\/api\/auth\/(refresh|login|logout)/.test(String(url))) return res;
+  if (!(await refreshSession())) return res;
+  return fetch(url, opts);
+}
+
 async function request(path, { method = "GET", body, signal } = {}) {
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetchWithSession(`/api${path}`, {
       method,
       signal,
       credentials: "include",

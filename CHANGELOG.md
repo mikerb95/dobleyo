@@ -15,9 +15,17 @@ El dueño necesita cargar el inventario que ya tiene en bodega y registrar la op
 - **Variedades**: se agregan Castillo (`CAS`) y Colombia (`VCO`) a `VARIETY_LABELS`, que también usan la hoja de cosecha del hub y la app móvil.
 - **Prueba**: `server/routes/__tests__/openingStock.integration.test.js` (verde, tostado con y sin verde de origen, bolsas, estante sin espacio sin dejar lote a medias, validación previa del empaque y rechazo al caficultor).
 
+### Segunda vuelta (mismo día)
+- **Sesión que se renueva sola**: `refreshSession()` y `fetchWithSession()` en `src/lib/api.js`. Ante un 401 se renueva con el refresh token y se repite la petición una vez (una sola renovación a la vez). Lo usan `useApi`, `postStep` (también el hub "Qué sigue") y el arranque de la app; al volver tras más de 10 minutos en segundo plano se renueva antes de tocar nada. Antes, abrir la app después de 15 minutos mandaba al login.
+- **Enlaces desde el panel**: "Registro en el celular" en el menú (Operación) y botón "Abrir en el celular" en "Qué sigue".
+- **Bolsas que suman al producto de la tienda**: el inventario inicial pregunta a qué producto corresponden (y su presentación, si tiene variantes; prellena tamaño y grano o molido). Suma al stock con movimiento `entrada` y sincroniza MercadoLibre (`scheduleStockSync`). Si no está, crea uno nuevo como antes. Nuevo `GET /api/coffee/opening-stock/products`.
+- **Valor del inventario inicial** (opcional): queda en `lot_costs` (etapa cosecha, tipo `other`) **sin asiento contable**, porque ese café no salió de caja hoy; el contador lo refleja como saldo inicial.
+- **Bolsas ya etiquetadas**: si se responde que sí, el empaque lleva la marca `PRELABELED_NOTE` y `workflowService` no crea la tarea "Etiquetar".
+- **Íconos maskable** (`public/assets/icon-maskable-192.png` y `-512.png`) en el manifest de la app.
+- Pruebas: 4 casos nuevos en `openingStock.integration.test.js` (producto sin y con variantes, listado, valor sin asiento).
+
 ### Pendiente
-- Las bolsas cargadas como inventario inicial quedan con la tarea "Etiquetar" aunque ya tengan etiqueta física.
-- El producto que crean las bolsas queda inactivo y con precio 0, igual que el empaque del hub: hay que ponerle precio en Inventario.
+- Probar en un celular real tras el despliegue: instalación en Android y iPhone, e ingreso con GitHub desde la app instalada.
 
 ---
 

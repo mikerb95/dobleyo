@@ -31,6 +31,11 @@ vi.mock('../../middleware/rateLimit.js', () => ({
     globalLimiter: (_req, _res, next) => next(),
 }));
 
+// Las bolsas que se suman a un producto se propagan a MercadoLibre: aquí solo
+// se verifica que se pida la sincronización.
+const mlSync = vi.hoisted(() => ({ scheduleStockSync: vi.fn() }));
+vi.mock('../../services/mlStock.js', () => mlSync);
+
 vi.mock('../../services/ntfy.js', () => ({
     sendNtfyAsync: vi.fn(),
     sendNtfy: vi.fn().mockResolvedValue({ ok: true }),
@@ -66,11 +71,21 @@ beforeAll(async () => {
     await query(`CREATE TABLE IF NOT EXISTS products (
         id VARCHAR(50) PRIMARY KEY, name TEXT, category TEXT, origin TEXT, process TEXT,
         roast TEXT, price INTEGER, cost INTEGER, is_active INTEGER, stock_quantity INTEGER,
-        stock_min INTEGER, weight REAL, weight_unit TEXT, created_at TIMESTAMP)`);
+        stock_min INTEGER, weight REAL, weight_unit TEXT, created_at TIMESTAMP, updated_at TIMESTAMP)`);
+    await query(`CREATE TABLE IF NOT EXISTS product_variants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT, size_label TEXT, grind_label TEXT,
+        price_cop INTEGER, stock_quantity INTEGER NOT NULL DEFAULT 0, is_active INTEGER DEFAULT 1,
+        sort_order INTEGER DEFAULT 0)`);
+    await query(`INSERT INTO products (id, name, category, is_active, stock_quantity, price)
+                 VALUES ('cafe-huila', 'Café Huila', 'cafe', 1, 10, 42000),
+                        ('cafe-narino', 'Café Nariño', 'cafe', 1, 0, 45000)`);
+    await query(`INSERT INTO product_variants (product_id, size_label, grind_label, price_cop, stock_quantity)
+                 VALUES ('cafe-narino', '250g', 'Grano Entero', 45000, 3),
+                        ('cafe-narino', '500g', 'Grano Entero', 80000, 0)`);
     await query(`CREATE TABLE IF NOT EXISTS inventory_movements (
         id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT, movement_type TEXT,
         quantity INTEGER, quantity_before INTEGER, quantity_after INTEGER,
-        reason TEXT, reference TEXT, created_at TIMESTAMP)`);
+        reason TEXT, reference TEXT, variant_id INTEGER, user_id INTEGER, created_at TIMESTAMP)`);
 
     const { coffeeRouter } = await import('../coffee.js');
     app = express();
@@ -192,6 +207,65 @@ describe('POST /api/coffee/opening-stock', () => {
             .expect(400);
         const after = await query('SELECT COUNT(*) AS n FROM coffee_harvests');
         expect(after.rows[0].n).toBe(before.rows[0].n);
+    });
+
+    it('bolsas de un producto de la tienda: suman a su stock sin crear otro', async () => {
+        const before = await query('SELECT COUNT(*) AS n FROM products');
+        const res = await request(app)
+            .post('/api/coffee/opening-stock')
+            .send({
+                ...base, stage: 'packaged', roastLevel: 'MEDIUM', presentation: 'GRANO',
+                packageSize: '500g', unitCount: 12, productId: 'cafe-huila', prelabeled: true,
+            })
+            .expect(201);
+
+        const { rows } = await query("SELECT stock_quantity FROM products WHERE id = 'cafe-huila'");
+        expect(rows[0].stock_quantity).toBe(22);
+        const after = await query('SELECT COUNT(*) AS n FROM products');
+        expect(after.rows[0].n).toBe(before.rows[0].n);
+
+        const mv = await query("SELECT movement_type, quantity, reference FROM inventory_movements WHERE product_id = 'cafe-huila'");
+        expect(mv.rows.at(-1)).toMatchObject({ movement_type: 'entrada', quantity: 12, reference: res.body.lotId });
+        expect(mlSync.scheduleStockSync).toHaveBeenCalledWith(['cafe-huila']);
+
+        // Ya traían etiqueta: no queda la tarea de etiquetar.
+        expect(await tasksOf(res.body.lotId)).not.toContain('label');
+    });
+
+    it('producto con presentaciones: exige elegirla y suma a esa variante', async () => {
+        const payload = {
+            ...base, stage: 'packaged', roastLevel: 'MEDIUM', presentation: 'GRANO',
+            packageSize: '250g', unitCount: 5, productId: 'cafe-narino',
+        };
+        const before = await query('SELECT COUNT(*) AS n FROM coffee_harvests');
+        await request(app).post('/api/coffee/opening-stock').send(payload).expect(400);
+        const mid = await query('SELECT COUNT(*) AS n FROM coffee_harvests');
+        expect(mid.rows[0].n).toBe(before.rows[0].n);
+
+        const { rows: [variant] } = await query(
+            "SELECT id FROM product_variants WHERE product_id = 'cafe-narino' AND size_label = '250g'");
+        await request(app).post('/api/coffee/opening-stock').send({ ...payload, variantId: variant.id }).expect(201);
+
+        const { rows } = await query('SELECT stock_quantity FROM product_variants WHERE id = ?', [variant.id]);
+        expect(rows[0].stock_quantity).toBe(8);
+    });
+
+    it('lista los productos de café con sus presentaciones', async () => {
+        const res = await request(app).get('/api/coffee/opening-stock/products').expect(200);
+        const narino = res.body.data.find((p) => p.id === 'cafe-narino');
+        expect(narino.variants.map((v) => v.size)).toEqual(['250g', '500g']);
+    });
+
+    it('el valor del inventario queda en el costeo, sin asiento contable', async () => {
+        const location = await pickLocation('green');
+        const res = await request(app)
+            .post('/api/coffee/opening-stock')
+            .send({ ...base, stage: 'green', kg: 50, location, valueCop: 1_250_000 })
+            .expect(201);
+
+        const { rows } = await query('SELECT * FROM lot_costs WHERE lot_id = ?', [res.body.lotId]);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ stage: 'harvest', cost_type: 'other', amount_cop: 1_250_000, accounting_entry_id: null });
     });
 
     it('el caficultor no puede cargar inventario inicial', async () => {
