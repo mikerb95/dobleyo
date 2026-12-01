@@ -21,6 +21,7 @@ El dueño necesita cargar el inventario que ya tiene en bodega y registrar la op
 - **Bolsas que suman al producto de la tienda**: el inventario inicial pregunta a qué producto corresponden (y su presentación, si tiene variantes; prellena tamaño y grano o molido). Suma al stock con movimiento `entrada` y sincroniza MercadoLibre (`scheduleStockSync`). Si no está, crea uno nuevo como antes. Nuevo `GET /api/coffee/opening-stock/products`.
 - **Valor del inventario inicial** (opcional): queda en `lot_costs` (etapa cosecha, tipo `other`) **sin asiento contable**, porque ese café no salió de caja hoy; el contador lo refleja como saldo inicial.
 - **Bolsas ya etiquetadas**: si se responde que sí, el empaque lleva la marca `PRELABELED_NOTE` y `workflowService` no crea la tarea "Etiquetar".
+- **Fincas escritas a mano** ("Otra finca"): `ensureFarm()` las agrega al maestro `farms` (a nombre de quien registra, sin publicar) desde el inventario inicial y desde la llegada de cosecha, para que aparezcan en la lista la próxima vez. Si el slug ya existe no cambia nada.
 - **Íconos maskable** (`public/assets/icon-maskable-192.png` y `-512.png`) en el manifest de la app.
 - Pruebas: 4 casos nuevos en `openingStock.integration.test.js` (producto sin y con variantes, listado, valor sin asiento).
 
