@@ -9,7 +9,8 @@ import { postMovement, issueFromLotFIFO, resolveLocationForIntake } from './stor
 import { resolveRecordedAt, recordedDay } from '../utils/recordDate.js';
 import { recordCost, consumeSupply } from './costService.js';
 import { logger } from '../logger.js';
-import { lotFromCheckNumber } from './workflowService.js';
+import { lotFromCheckNumber, PRELABELED_NOTE } from './workflowService.js';
+import { scheduleStockSync } from './mlStock.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -540,13 +541,24 @@ export async function registerOpeningStock(input) {
     kg, location, storageDate, notes,
     roastLevel, roastDate, greenKg, container, containerCount,
     presentation, grindSize, packageSize, unitCount, acidity, body, balance,
+    productId, variantId, prelabeled, valueCop,
     user,
   } = input;
 
   if (!OPENING_STAGES.includes(stage)) throw bizError(400, 'Indique si el café está verde, tostado o empacado');
   if (!farm || !variety || !process) throw bizError(400, 'Faltan la finca, la variedad o el proceso');
 
-  const note = [OPENING_NOTE, typeof notes === 'string' ? notes.trim().slice(0, 400) : ''].filter(Boolean).join('. ');
+  const note = [
+    OPENING_NOTE,
+    stage === 'packaged' && prelabeled ? PRELABELED_NOTE : '',
+    typeof notes === 'string' ? notes.trim().slice(0, 400) : '',
+  ].filter(Boolean).join('. ');
+
+  // Valor del café que ya estaba en bodega. Es opcional y no lleva asiento:
+  // se compró antes de usar el sistema, así que no salió de caja hoy. El
+  // contador lo refleja como saldo inicial.
+  const value = valueCop != null && valueCop !== '' ? Math.round(parseFloat(valueCop)) : null;
+  if (value != null && (!isFinite(value) || value <= 0)) throw bizError(400, 'El valor del café debe ser un monto positivo');
   const createdHarvest = resolveRecordedAt(harvestDate);
   const createdStock = resolveRecordedAt(stage === 'green' ? storageDate : roastDate) || createdHarvest;
   const stockDay = recordedDay(createdStock) || new Date().toISOString().slice(0, 10);
@@ -592,6 +604,25 @@ export async function registerOpeningStock(input) {
     };
   }
 
+  // Bolsas de un producto que ya está en la tienda: se suman a su stock en vez
+  // de crear uno nuevo. Con variantes activas el stock vive en la variante.
+  let target = null;
+  if (stage === 'packaged' && productId) {
+    const prod = await query('SELECT id, name FROM products WHERE id = ?', [productId]);
+    if (!prod.rows.length) throw bizError(404, 'El producto de la tienda no existe');
+    const variants = await query(
+      'SELECT id FROM product_variants WHERE product_id = ? AND is_active = 1', [productId]
+    ).catch(() => ({ rows: [] }));
+    if (variants.rows.length) {
+      if (!variantId || !variants.rows.some((v) => Number(v.id) === Number(variantId))) {
+        throw bizError(400, 'Elija la presentación del producto (tamaño y molienda)');
+      }
+      target = { productId, variantId: Number(variantId), name: prod.rows[0].name };
+    } else {
+      target = { productId, variantId: null, name: prod.rows[0].name };
+    }
+  }
+
   // Solo el café verde o tostado ocupa un estante; el empacado vive en la tienda.
   const loc = stage === 'packaged' ? null : await resolveLocationForIntake(location, stage);
   const containers = parseInt(containerCount, 10) || 0;
@@ -619,6 +650,17 @@ export async function registerOpeningStock(input) {
        (aroma || '').trim(), (tasteNotes || '').trim(), createdHarvest, createdStock]
     );
     const harvestId = harvest.rows[0].id;
+
+    if (value != null) {
+      await tx.query(
+        `INSERT INTO lot_costs
+           (lot_id, stage, cost_type, amount_cop, qty_kg, qty_units, payment_method,
+            source_table, source_id, notes, created_by, recorded_at, created_at)
+         VALUES (?, 'harvest', 'other', ?, ?, ?, 'caja', 'coffee_harvests', ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))`,
+        [lotId, value, stockKg, stage === 'packaged' ? parseInt(unitCount, 10) : null, harvestId,
+         'Valor del inventario inicial (saldo inicial, sin asiento contable)', user?.id ?? null, createdStock]
+      );
+    }
 
     if (stage === 'green') {
       const green = await tx.query(
@@ -682,9 +724,66 @@ export async function registerOpeningStock(input) {
     roastedStorageId: stored.roastedStorageId,
     acidity: acidity ?? 3, body: body ?? 3, balance: balance ?? 3,
     presentation, grindSize, packageSize, unitCount,
-    notes: note, addToInventory: true, recordedAt: roastDate || storageDate, user,
+    notes: note, addToInventory: !target, recordedAt: roastDate || storageDate, user,
   });
-  return { lotId, stage, location: null, kg: stockKg, packaged };
+  if (!target) return { lotId, stage, location: null, kg: stockKg, value, packaged };
+
+  const units = parseInt(unitCount, 10);
+  const stock = await addOpeningUnits({ ...target, units, lotId, user });
+  return { lotId, stage, location: null, kg: stockKg, value, packaged: { ...packaged, productId: target.productId }, stock };
+}
+
+/**
+ * Suma las bolsas del inventario inicial al stock de un producto (o variante)
+ * de la tienda, con su movimiento en el libro, y lo propaga a MercadoLibre.
+ */
+async function addOpeningUnits({ productId, variantId, name, units, lotId, user }) {
+  const result = await withTransaction(async (tx) => {
+    const cur = variantId
+      ? await tx.query('SELECT stock_quantity FROM product_variants WHERE id = ?', [variantId])
+      : await tx.query('SELECT stock_quantity FROM products WHERE id = ?', [productId]);
+    const before = Number(cur.rows[0]?.stock_quantity) || 0;
+    const after = before + units;
+    if (variantId) {
+      await tx.query('UPDATE product_variants SET stock_quantity = ? WHERE id = ?', [after, variantId]);
+    } else {
+      await tx.query("UPDATE products SET stock_quantity = ?, updated_at = datetime('now') WHERE id = ?", [after, productId]);
+    }
+    await tx.query(
+      `INSERT INTO inventory_movements
+         (product_id, variant_id, movement_type, quantity, quantity_before, quantity_after, reason, reference, user_id)
+       VALUES (?, ?, 'entrada', ?, ?, ?, ?, ?, ?)`,
+      [productId, variantId, units, before, after, OPENING_NOTE, lotId, user?.id ?? null]
+    );
+    return { before, after };
+  });
+  scheduleStockSync([productId]);
+  return { ...result, productId, variantId, name };
+}
+
+/**
+ * Productos de café de la tienda con sus presentaciones, para que las bolsas
+ * del inventario inicial se sumen al producto correcto.
+ */
+export async function listOpeningProducts() {
+  const { rows: products } = await query(
+    `SELECT id, name, is_active, stock_quantity, weight, weight_unit
+       FROM products WHERE category = 'cafe' ORDER BY is_active DESC, name ASC LIMIT 200`
+  );
+  if (!products.length) return [];
+  const { rows: variants } = await query(
+    `SELECT id, product_id, size_label, grind_label, stock_quantity
+       FROM product_variants WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`
+  ).catch(() => ({ rows: [] }));
+  return products.map((p) => ({
+    id: p.id,
+    name: p.name,
+    isActive: Number(p.is_active) === 1,
+    stock: Number(p.stock_quantity) || 0,
+    variants: variants
+      .filter((v) => v.product_id === p.id)
+      .map((v) => ({ id: Number(v.id), size: v.size_label, grind: v.grind_label, stock: Number(v.stock_quantity) || 0 })),
+  }));
 }
 
 // ── Queries de lista ─────────────────────────────────────────────────────────
