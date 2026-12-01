@@ -22,7 +22,7 @@ export const FLAT_SHIPPING_COP = 12000;
 
 // Misma caja que /admin/envios propone por defecto: lo cotizado en el checkout
 // es lo que después cuesta la guía.
-const BOX_CM = { width: 20, length: 30, height: 15 };
+const BOX_CM = { width: 15, length: 30, height: 15 };
 // Peso supuesto por unidad cuando el producto no tiene peso en la BD.
 const FALLBACK_ITEM_KG = 0.5;
 const MIN_WEIGHT_KG = 0.5;

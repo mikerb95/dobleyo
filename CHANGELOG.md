@@ -93,7 +93,7 @@ El dueño decidió gestionar los envíos con Envia.com y cobrar al cliente la ta
 
 ### Cambios
 - **`server/utils/coLocations.js`** (nuevo): los 1.122 municipios de DIVIPOLA (datos.gov.co, dataset `gdxc-w37w`) con su DANE. Lo usan el checkout y el servidor. Cali, Cúcuta, Cartagena y Tumaco van con el nombre de uso común.
-- **`server/services/checkoutShipping.js`** (nuevo): gratis desde $120.000. Por debajo cotiza con Envia (`quoteEnvia`) la caja de 20×30×15 cm que usa `/admin/envios` y cobra la oferta más barata redondeada a 100, más la comisión de recaudo si es contraentrega. Si Envia no está configurado, falla o no tiene cobertura, cobra la tarifa fija de $12.000. Cache en memoria de 30 min. El precio viaja firmado con HMAC (`JWT_SECRET`, o `SHIPPING_QUOTE_SECRET` si existe) y vence en 30 min.
+- **`server/services/checkoutShipping.js`** (nuevo): gratis desde $120.000. Por debajo cotiza con Envia (`quoteEnvia`) la caja de 30×15×15 cm que usa `/admin/envios` y cobra la oferta más barata redondeada a 100, más la comisión de recaudo si es contraentrega. Si Envia no está configurado, falla o no tiene cobertura, cobra la tarifa fija de $12.000. Cache en memoria de 30 min. El precio viaja firmado con HMAC (`JWT_SECRET`, o `SHIPPING_QUOTE_SECRET` si existe) y vence en 30 min.
 - **`POST /api/shipping/checkout-quote`** (público, 30/min por IP): recibe DANE, ítems y método de pago y responde costo, días estimados y token.
 - **`POST /api/orders`**: acepta `shippingDaneCode` y `shippingQuoteToken`. Con DANE, ciudad y departamento se toman de la lista oficial. El envío sale de `resolveOrderShipping`: el token si coincide con destino, peso y forma de pago, y si no, una cotización nueva. Pedidos sin DANE (clientes viejos) pagan la tarifa fija.
 - **`customer_orders.shipping_dane_code`** (migración `add_order_shipping_dane.js`). `/admin/envios` lo usa en vez de resolver el DANE por nombre.
@@ -107,6 +107,7 @@ El dueño decidió gestionar los envíos con Envia.com y cobrar al cliente la ta
 - Variables `ENVIA_*` en Vercel (Production y Preview): token de producción de la cuenta Grupo Famaro SAS, `ENVIA_ENV=production`, origen Bogotá (`11001`), remitente con NIT y `ENVIA_CARRIERS=coordinadora,servientrega,interrapidisimo,tcc` (las activas en la cuenta; Deprisa no lo está).
 - Probado en un preview: Medellín y Cali $15.600, Tumaco $22.800, contraentrega a Medellín $24.900 (2 cafés de 250 g).
 - Producción ya cotiza con Envia (`source: envia`) y el webhook quedó registrado con `POST /api/shipping/envia/setup-webhook` (respuesta `success: true`).
+- Caja por defecto cambiada a 30×15×15 cm (la que se usa de verdad) en el checkout y en `/admin/envios`.
 
 ### Pendiente
 - Contraentrega: registrar la cuenta Ecart Pay en Envia (Configuraciones → Mi compañía) para recibir lo recaudado.
