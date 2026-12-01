@@ -62,7 +62,8 @@ beforeAll(async () => {
     const { createCoffeeTables } = await import('../../migrations/create_coffee_tables.js');
     await createCoffeeTables();
     await query(`CREATE TABLE IF NOT EXISTS farms (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, caficultor_id INTEGER)`);
+        id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, caficultor_id INTEGER,
+        region TEXT, altitude_min INTEGER, is_published INTEGER DEFAULT 0, created_at TIMESTAMP)`);
     const { createStorageLocations } = await import('../../migrations/create_storage_locations.js');
     await createStorageLocations();
     const { createCostTracking } = await import('../../migrations/create_cost_tracking.js');
@@ -266,6 +267,34 @@ describe('POST /api/coffee/opening-stock', () => {
         const { rows } = await query('SELECT * FROM lot_costs WHERE lot_id = ?', [res.body.lotId]);
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ stage: 'harvest', cost_type: 'other', amount_cop: 1_250_000, accounting_entry_id: null });
+    });
+
+    it('una finca escrita a mano queda en el maestro para la próxima vez', async () => {
+        const location = await pickLocation('green');
+        const payload = {
+            ...base, farm: 'finca-el-mirador', farmName: 'El Mirador', region: 'TOL', altitude: 1650,
+            stage: 'green', kg: 30, location,
+        };
+        const res = await request(app).post('/api/coffee/opening-stock').send(payload).expect(201);
+        expect(res.body.lotId).toMatch(/^COL-TOL-1650-/);
+
+        const { rows } = await query("SELECT name, region, altitude_min, caficultor_id, is_published FROM farms WHERE slug = 'finca-el-mirador'");
+        expect(rows).toEqual([{ name: 'El Mirador', region: 'TOL', altitude_min: 1650, caficultor_id: 1, is_published: 0 }]);
+
+        // Un segundo lote de la misma finca no la duplica.
+        await request(app).post('/api/coffee/opening-stock').send(payload).expect(201);
+        const again = await query("SELECT COUNT(*) AS n FROM farms WHERE slug = 'finca-el-mirador'");
+        expect(again.rows[0].n).toBe(1);
+    });
+
+    it('la llegada de cosecha también guarda la finca nueva', async () => {
+        await request(app)
+            .post('/api/coffee/harvest')
+            .send({ farm: 'finca-la-palma', farmName: 'La Palma', region: 'ANT', altitude: 1900,
+                    variety: 'CAS', process: 'HUM', climate: 'TEMP' })
+            .expect(201);
+        const { rows } = await query("SELECT name, region FROM farms WHERE slug = 'finca-la-palma'");
+        expect(rows).toEqual([{ name: 'La Palma', region: 'ANT' }]);
     });
 
     it('el caficultor no puede cargar inventario inicial', async () => {

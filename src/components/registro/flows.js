@@ -486,6 +486,7 @@ export function openingFlow() {
       const res = await postStep("/coffee/opening-stock", {
         stage: d.stage,
         farm: farm.farm,
+        farmName: d.farm === NEW_FARM ? farm.name : undefined,
         region: farm.region,
         altitude: farm.altitude,
         variety: d.variety,
@@ -620,6 +621,7 @@ export function harvestFlow(role) {
       const farm = farmPayload(d, ctx);
       const harvest = await postStep("/coffee/harvest", {
         farm: farm.farm,
+        farmName: d.farm === NEW_FARM ? farm.name : undefined,
         region: farm.region,
         altitude: farm.altitude,
         variety: d.variety,

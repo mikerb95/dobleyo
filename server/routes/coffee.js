@@ -12,7 +12,7 @@ import {
   getHarvests, getGreenInventory, getRoastingBatches, getRoastedCoffee,
   getRoastedForStorage, getPackaged, getPackagingStats, getLotStage, getAllLots,
   deleteHarvest, deleteRoastedStorage, deleteRoastedCoffee, deleteRoastingBatch,
-  getRoastedForCupping, getCuppings, createCupping, registerOpeningStock, listOpeningProducts,
+  getRoastedForCupping, getCuppings, createCupping, registerOpeningStock, listOpeningProducts, ensureFarm,
 } from '../services/coffeeService.js';
 import { getWorkQueue, getLotJourney } from '../services/workflowService.js';
 
@@ -74,6 +74,12 @@ coffeeRouter.post('/harvest', async (req, res) => {
       ...(req.user?.role === 'admin' ? { harvestWeightKg } : {}),
       cost: costFrom(req), user: req.user,
     });
+
+    // Finca escrita a mano por el admin: queda en el maestro para la próxima vez.
+    if (req.user?.role === 'admin' && req.body.farmName) {
+      await ensureFarm({ slug: farm, name: req.body.farmName, region, altitude, user: req.user })
+        .catch((err) => logger.error({ err, farm }, 'No se pudo agregar la finca al maestro'));
+    }
 
     // Recogida la cosecha, el lote queda pendiente de ingreso al inventario de
     // café verde: se avisa por ntfy sin bloquear la respuesta.
@@ -204,7 +210,7 @@ coffeeRouter.post('/opening-stock', requireRole('admin'), async (req, res) => {
       presentation: b.presentation, grindSize: b.grindSize, packageSize: b.packageSize,
       unitCount: b.unitCount, acidity: b.acidity, body: b.body, balance: b.balance,
       productId: b.productId, variantId: b.variantId, prelabeled: b.prelabeled === true,
-      valueCop: b.valueCop,
+      valueCop: b.valueCop, farmName: b.farmName,
       user: req.user,
     });
 

@@ -511,6 +511,35 @@ export async function createPackaging({ roastedStorageId, acidity, body, balance
   };
 }
 
+// ── Fincas escritas a mano ───────────────────────────────────────────────────
+
+/**
+ * Agrega al maestro una finca escrita a mano ("Otra finca") para que aparezca
+ * en la lista la próxima vez. Queda a nombre de quien la registra y sin
+ * publicar en el sitio; si el slug ya existe, no cambia nada.
+ *
+ * @param {{ slug: string, name?: string, region?: string, altitude?: number, user?: object }} farm
+ * @param {object} [client]  cliente de transacción para componer con otras escrituras
+ * @returns {Promise<boolean>} true si la creó
+ */
+export async function ensureFarm({ slug, name, region, altitude, user }, client = null) {
+  const cleanName = typeof name === 'string' ? name.trim().slice(0, 160) : '';
+  if (!slug || !cleanName || !user?.id) return false;
+  const run = client ? client.query.bind(client) : query;
+  try {
+    const res = await run(
+      `INSERT OR IGNORE INTO farms (caficultor_id, name, slug, region, altitude_min, is_published, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, datetime('now'))`,
+      [user.id, cleanName, slug, region || 'COL', parseInt(altitude, 10) || null]
+    );
+    return Number(res.rowsAffected ?? 0) > 0;
+  } catch (err) {
+    // Sin la tabla de fincas (migración pendiente) el lote se registra igual.
+    if (/no such table/i.test(err.message)) return false;
+    throw err;
+  }
+}
+
 // ── 7. Inventario inicial ────────────────────────────────────────────────────
 
 /** Merma de tueste que se asume cuando no se sabe cuánto verde se tostó. */
@@ -541,7 +570,7 @@ export async function registerOpeningStock(input) {
     kg, location, storageDate, notes,
     roastLevel, roastDate, greenKg, container, containerCount,
     presentation, grindSize, packageSize, unitCount, acidity, body, balance,
-    productId, variantId, prelabeled, valueCop,
+    productId, variantId, prelabeled, valueCop, farmName,
     user,
   } = input;
 
@@ -650,6 +679,10 @@ export async function registerOpeningStock(input) {
        (aroma || '').trim(), (tasteNotes || '').trim(), createdHarvest, createdStock]
     );
     const harvestId = harvest.rows[0].id;
+
+    if (farmName) {
+      await ensureFarm({ slug: farm, name: farmName, region: farmRegion, altitude: altitudeNum, user }, tx);
+    }
 
     if (value != null) {
       await tx.query(
