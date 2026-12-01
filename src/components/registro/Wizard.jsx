@@ -437,8 +437,10 @@ function PlaceAnswer({ step, data, set, next }) {
             data-on={on || undefined}
             disabled={tooSmall}
             onClick={() => {
-              set({ [step.field]: l.code });
-              setTimeout(() => next({ ...data, [step.field]: l.code }), 160);
+              // El nombre legible acompaña al código para el resumen y el cierre.
+              const patch = { [step.field]: l.code, [`${step.field}Label`]: placeLabel(l) };
+              set(patch);
+              setTimeout(() => next({ ...data, ...patch }), 160);
             }}
           >
             <span className={s.optionIcon}><Icon name="shelf" size={26} /></span>
@@ -457,6 +459,11 @@ function PlaceAnswer({ step, data, set, next }) {
       })}
     </div>
   );
+}
+
+function placeLabel(l) {
+  const zone = l.zone_name ? String(l.zone_name).split(" · ")[0] : null;
+  return [l.name, zone].filter(Boolean).join(", ");
 }
 
 function TextAnswer({ step, data, ctx, set, labelledBy }) {
@@ -563,6 +570,7 @@ function defaultSummary(step, data, ctx) {
     const [y, m, d] = String(v).split("-").map(Number);
     return new Date(y, m - 1, d).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
   }
+  if (step.kind === "place") return data[`${step.field}Label`] || String(v);
   if (step.kind === "money") {
     const digits = String(v.amount ?? "").replace(/[^\d]/g, "");
     if (!digits) return "";

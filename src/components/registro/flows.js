@@ -33,6 +33,9 @@ const YES_NO = [
 
 const NEW_FARM = "__new";
 
+/** Nombre del estante elegido, o su código si no se conoce. */
+const placeName = (d, code = d.location) => d.locationLabel || code;
+
 // ── Validaciones comunes ────────────────────────────────────────────────────
 
 const required = (field, msg) => (d) => (d[field] == null || d[field] === "" ? msg : null);
@@ -420,7 +423,7 @@ export function openingFlow() {
 
       const detail = d.stage === "packaged"
         ? `${unitsLabel(parseInt(d.unitCount, 10), d.packageSize)} de ${farm.name} quedaron en el inventario de la tienda. El producto queda inactivo hasta que le ponga precio en Inventario.`
-        : `${formatKg(res.kg)} de café ${d.stage === "green" ? "verde" : "tostado"} de ${farm.name} quedaron en ${res.location}.`;
+        : `${formatKg(res.kg)} de café ${d.stage === "green" ? "verde" : "tostado"} de ${farm.name} quedaron en ${placeName(d, res.location)}.`;
 
       return {
         title: "Café registrado",
@@ -566,7 +569,7 @@ export function harvestFlow(role) {
       }
       return {
         title: "Café registrado y guardado",
-        detail: `${formatKg(num(d.greenKg))} de ${farm.name} quedaron en ${d.location}.`,
+        detail: `${formatKg(num(d.greenKg))} de ${farm.name} quedaron en ${placeName(d)}.`,
         lotId: harvest.lotId,
         againLabel: "Registrar otra llegada",
       };
@@ -626,7 +629,7 @@ export function taskFlow(task, lot, role) {
             lotId: lot.lotId, weight: num(d.kg), weightUnit: "kg", location: d.location,
             storageDate: d.date, recordedAt: d.date,
           });
-          return { title: "Café guardado en bodega", detail: `${formatKg(num(d.kg))} de ${farm} quedaron en ${d.location}.`, lotId: lot.lotId };
+          return { title: "Café guardado en bodega", detail: `${formatKg(num(d.kg))} de ${farm} quedaron en ${placeName(d)}.`, lotId: lot.lotId };
         },
       };
     }
@@ -770,7 +773,7 @@ export function taskFlow(task, lot, role) {
           const loss = lossOf(d);
           return {
             title: "Tostado recibido y guardado",
-            detail: `Volvieron ${formatKg(num(d.kg))} (merma del ${formatNumber(loss)} %) y quedaron en ${d.location}.`,
+            detail: `Volvieron ${formatKg(num(d.kg))} (merma del ${formatNumber(loss)} %) y quedaron en ${placeName(d)}.`,
             lotId: lot.lotId,
           };
         },
@@ -801,7 +804,7 @@ export function taskFlow(task, lot, role) {
             roastedId: task.ref.roastedId, location: d.location, container: d.container,
             containerCount: parseInt(d.containerCount, 10), conditions: ["sealed", "cool", "dark"],
           });
-          return { title: "Tostado ubicado", detail: `${formatKg(kg)} quedaron en ${d.location}.`, lotId: lot.lotId };
+          return { title: "Tostado ubicado", detail: `${formatKg(kg)} quedaron en ${placeName(d)}.`, lotId: lot.lotId };
         },
       };
     }
