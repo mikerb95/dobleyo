@@ -306,7 +306,12 @@ function FarmFlowRunner({ kind, role, wizardRef, onExit }) {
       ctx={ctx}
       initial={def.initial}
       submitLabel={def.submitLabel}
-      onSubmit={async (d) => withPrintLink(await def.submit(d, ctx))}
+      onSubmit={async (d) => {
+        const result = withPrintLink(await def.submit(d, ctx));
+        // Una finca escrita a mano ya está en el maestro: que aparezca en la lista.
+        if (d.farm === "__new") farms.refetch?.();
+        return result;
+      }}
       onExit={onExit}
       onDoneHome={onExit}
     />

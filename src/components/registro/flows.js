@@ -523,7 +523,8 @@ export function openingFlow() {
         detail,
         lotId: res.lotId,
         againLabel: "Registrar otro café",
-        keep: { stage: d.stage, farm: d.farm, farmName: d.farmName, region: d.region, altitude: d.altitude },
+        // La finca nueva ya quedó en el maestro: el siguiente lote la elige de la lista.
+        keep: { stage: d.stage, farm: farm.farm },
       };
     },
   };
