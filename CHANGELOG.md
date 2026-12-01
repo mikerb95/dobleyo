@@ -130,7 +130,7 @@ El dueño decidió gestionar los envíos con Envia.com y cobrar al cliente la ta
 
 ### Pendiente
 - Contraentrega: registrar la cuenta Ecart Pay en Envia (Configuraciones → Mi compañía) para recibir lo recaudado.
-- Revisar el peso (`products.weight`) de cada producto: sin peso se suponen 0,5 kg por unidad.
+- Productos inactivos sin peso (Chemex, molinillo, kits, Huila, Nariño, Sierra Nevada): ponerles peso antes de reactivarlos. La cotización usa el peso del producto, no el de la variante. Los activos ya tienen peso; la tarifa no cambia entre 0,2 y 2 kg ni con la caja de 20×30×15 o 30×15×15 (mínimo de la transportadora).
 
 ---
 
