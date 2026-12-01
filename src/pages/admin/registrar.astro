@@ -1,0 +1,89 @@
+---
+import Head from "../../components/Head.astro";
+import RegistroApp from "../../components/registro/RegistroApp.jsx";
+---
+
+<!--
+  App de registro paso a paso, instalable en el celular (PWA).
+  Una pregunta por pantalla para cargar el inventario que ya hay en bodega,
+  registrar la llegada de café de finca y avanzar los pendientes de
+  "Qué sigue". Usa los mismos endpoints del panel; la sesión es la del panel
+  (admin o caficultor), y sin sesión lleva a /admin/login.
+  Pantalla completa a propósito: sin el menú del ERP, que estorba en el celular.
+-->
+<!doctype html>
+<html lang="es">
+  <head>
+    <Head
+      title="Registro | DobleYo"
+      description="Registro paso a paso del café de DobleYo."
+      isAdmin={true}
+      manifest="/registrar.webmanifest"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Registro" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <style is:global>
+      :root {
+        /* Misma paleta del panel (AdminLayout), en tamaños de celular. */
+        --rg-primary: #3a2618;
+        --rg-accent: #c9893d;
+        --rg-text: #1a1410;
+
+        --rg-bg: color-mix(in oklab, var(--rg-primary) 4%, #f4f3f0);
+        --rg-paper: #ffffff;
+        --rg-rule: color-mix(in oklab, var(--rg-primary) 12%, #ffffff);
+        --rg-rule-strong: color-mix(in oklab, var(--rg-primary) 24%, #ffffff);
+        --rg-muted: color-mix(in oklab, var(--rg-text) 66%, white);
+        --rg-placeholder: color-mix(in oklab, var(--rg-text) 30%, white);
+        --rg-hover: color-mix(in oklab, var(--rg-primary) 5%, white);
+        --rg-subtle: color-mix(in oklab, var(--rg-primary) 5%, white);
+        --rg-primary-soft: color-mix(in oklab, var(--rg-primary) 55%, white);
+        --rg-primary-hover: color-mix(in oklab, var(--rg-primary) 85%, black);
+        --rg-on-primary: #ffffff;
+        --rg-accent-tint: color-mix(in oklab, var(--rg-accent) 15%, white);
+        --rg-accent-ink: color-mix(in oklab, var(--rg-accent) 62%, black);
+        --rg-on-accent: #ffffff;
+        --rg-focus: color-mix(in oklab, var(--rg-accent) 70%, white);
+        --rg-ok: #2f6b4f;
+        --rg-ok-tint: color-mix(in oklab, var(--rg-ok) 14%, white);
+        --rg-danger: #a3352b;
+        --rg-danger-tint: color-mix(in oklab, var(--rg-danger) 10%, white);
+        --rg-shadow: 0 1px 2px color-mix(in oklab, var(--rg-primary) 10%, transparent);
+
+        --rg-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --rg-display: "Fraunces Variable", Georgia, serif;
+        --rg-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--rg-bg);
+        color: var(--rg-text);
+        font-family: var(--rg-ui);
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+      }
+
+      button, input, textarea { font-family: inherit; }
+    </style>
+  </head>
+  <body>
+    <RegistroApp client:only="react" />
+    <noscript>Esta app necesita JavaScript activado.</noscript>
+
+    <script is:inline src="/assets/js/auth-refresh.js"></script>
+    <script is:inline>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/registrar-sw.js", { scope: "/admin/registrar" }).catch(() => {});
+        });
+      }
+    </script>
+  </body>
+</html>
