@@ -12,7 +12,7 @@ import {
   getHarvests, getGreenInventory, getRoastingBatches, getRoastedCoffee,
   getRoastedForStorage, getPackaged, getPackagingStats, getLotStage, getAllLots,
   deleteHarvest, deleteRoastedStorage, deleteRoastedCoffee, deleteRoastingBatch,
-  getRoastedForCupping, getCuppings, createCupping,
+  getRoastedForCupping, getCuppings, createCupping, registerOpeningStock,
 } from '../services/coffeeService.js';
 import { getWorkQueue, getLotJourney } from '../services/workflowService.js';
 
@@ -177,6 +177,34 @@ coffeeRouter.post('/packaging', async (req, res) => {
     });
   } catch (err) {
     handleErr(res, err, 'Error en packaging');
+  }
+});
+
+// 7. Inventario inicial: café que ya estaba en bodega antes del sistema.
+// Solo admin: crea el lote directamente en su etapa actual.
+coffeeRouter.post('/opening-stock', requireRole('admin'), async (req, res) => {
+  try {
+    const b = req.body ?? {};
+    const data = await registerOpeningStock({
+      stage: b.stage, farm: b.farm, region: b.region, altitude: b.altitude,
+      variety: b.variety, process: b.process, climate: b.climate,
+      aroma: b.aroma, tasteNotes: b.tasteNotes, harvestDate: b.harvestDate,
+      kg: b.kg, location: b.location, storageDate: b.storageDate, notes: b.notes,
+      roastLevel: b.roastLevel, roastDate: b.roastDate, greenKg: b.greenKg,
+      container: b.container, containerCount: b.containerCount,
+      presentation: b.presentation, grindSize: b.grindSize, packageSize: b.packageSize,
+      unitCount: b.unitCount, acidity: b.acidity, body: b.body, balance: b.balance,
+      user: req.user,
+    });
+
+    await logAudit(req.user.id, 'create', 'opening_stock', data.lotId, {
+      stage: data.stage, kg: data.kg, location: data.location, farm: b.farm,
+      product_id: data.packaged?.productId ?? null,
+    });
+
+    res.status(201).json({ success: true, message: 'Inventario inicial registrado', ...data });
+  } catch (err) {
+    handleErr(res, err, 'Error en opening-stock');
   }
 });
 

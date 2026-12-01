@@ -510,6 +510,183 @@ export async function createPackaging({ roastedStorageId, acidity, body, balance
   };
 }
 
+// ── 7. Inventario inicial ────────────────────────────────────────────────────
+
+/** Merma de tueste que se asume cuando no se sabe cuánto verde se tostó. */
+export const OPENING_ROAST_LOSS_PCT = 16;
+
+/** Ubicación de texto para los tramos del recorrido que no pasaron por el ledger. */
+const OPENING_PLACEHOLDER = 'INVENTARIO-INICIAL';
+const OPENING_NOTE = 'Inventario inicial';
+
+const OPENING_STAGES = ['green', 'roasted', 'packaged'];
+
+/**
+ * Carga café que ya estaba en bodega antes de usar el sistema.
+ *
+ * El lote nace directamente en la etapa en que está hoy (verde en bodega,
+ * tostado en bodega o ya empacado) para que aparezca en "Qué sigue" con su
+ * siguiente paso. Las etapas anteriores se escriben con lo que se sabe y la
+ * nota "Inventario inicial"; solo la existencia que hay hoy en un estante
+ * entra al ledger de bodega (motivo `opening_balance`), porque es la única
+ * que ocupa espacio. Todo va en una transacción: si el estante no da, no
+ * queda un lote a medias.
+ *
+ * @returns {Promise<{lotId: string, stage: string, location: string|null, packaged?: object}>}
+ */
+export async function registerOpeningStock(input) {
+  const {
+    stage, farm, region, altitude, variety, process, climate, aroma, tasteNotes, harvestDate,
+    kg, location, storageDate, notes,
+    roastLevel, roastDate, greenKg, container, containerCount,
+    presentation, grindSize, packageSize, unitCount, acidity, body, balance,
+    user,
+  } = input;
+
+  if (!OPENING_STAGES.includes(stage)) throw bizError(400, 'Indique si el café está verde, tostado o empacado');
+  if (!farm || !variety || !process) throw bizError(400, 'Faltan la finca, la variedad o el proceso');
+
+  const note = [OPENING_NOTE, typeof notes === 'string' ? notes.trim().slice(0, 400) : ''].filter(Boolean).join('. ');
+  const createdHarvest = resolveRecordedAt(harvestDate);
+  const createdStock = resolveRecordedAt(stage === 'green' ? storageDate : roastDate) || createdHarvest;
+  const stockDay = recordedDay(createdStock) || new Date().toISOString().slice(0, 10);
+
+  // Kilos que hay hoy. Empacado: se deducen de las bolsas.
+  let stockKg;
+  if (stage === 'packaged') {
+    const units = parseInt(unitCount, 10);
+    if (!Number.isInteger(units) || units <= 0) throw bizError(400, 'Indique cuántas bolsas hay');
+    if (packageSize !== 'bulk' && !PACKAGE_KG[packageSize]) throw bizError(400, 'Tamaño de bolsa no reconocido');
+    // El empaque se registra después de la transacción: lo que createPackaging
+    // rechazaría se valida antes, para no dejar un tostado sin empacar.
+    if (!['GRANO', 'MOLIDO'].includes(presentation)) throw bizError(400, 'Indique si el café está en grano o molido');
+    if (presentation === 'MOLIDO' && !grindSize) throw bizError(400, 'Indique el tipo de molienda');
+    for (const v of [acidity, body, balance]) {
+      if (v != null && ![1, 2, 3, 4, 5].includes(parseInt(v, 10))) {
+        throw bizError(400, 'Acidez, cuerpo y balance van de 1 a 5');
+      }
+    }
+    stockKg = packageSize === 'bulk' ? units : parseFloat((units * PACKAGE_KG[packageSize]).toFixed(3));
+  } else {
+    stockKg = parseFloat(kg);
+    if (!isFinite(stockKg) || stockKg <= 0) throw bizError(400, 'Indique cuántos kilos hay');
+  }
+
+  // Tostado o empacado: se reconstruye el tueste. Sin el verde que entró,
+  // se asume la merma habitual para que la historia del lote cuadre.
+  let roast = null;
+  if (stage !== 'green') {
+    if (!['LIGHT', 'MEDIUM', 'DARK'].includes(roastLevel)) throw bizError(400, 'Indique el nivel de tueste');
+    let sent = greenKg != null && greenKg !== '' ? parseFloat(greenKg) : null;
+    if (sent != null) {
+      if (!isFinite(sent) || sent <= stockKg) {
+        throw bizError(400, 'El café verde que se tostó debe pesar más que el tostado');
+      }
+      if (stockKg < sent * 0.6) throw bizError(400, 'La merma de tueste no puede pasar del 40 %');
+    } else {
+      sent = parseFloat((stockKg / (1 - OPENING_ROAST_LOSS_PCT / 100)).toFixed(3));
+    }
+    roast = {
+      sentKg: sent,
+      lossPct: parseFloat((((sent - stockKg) / sent) * 100).toFixed(2)),
+    };
+  }
+
+  // Solo el café verde o tostado ocupa un estante; el empacado vive en la tienda.
+  const loc = stage === 'packaged' ? null : await resolveLocationForIntake(location, stage);
+  const containers = parseInt(containerCount, 10) || 0;
+  if (stage === 'roasted' && (!container || containers <= 0)) {
+    throw bizError(400, 'Indique en qué está guardado el tostado y cuántos contenedores son');
+  }
+
+  // Mismo formato de código que la cosecha.
+  let farmRegion = region;
+  let farmAltitude = altitude;
+  if (!farmRegion || !farmAltitude) {
+    const info = FARM_MAP[farm];
+    if (info) { farmRegion = farmRegion || info.region; farmAltitude = farmAltitude || info.altitude; }
+  }
+  const altitudeNum = parseInt(farmAltitude, 10) || null;
+  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const lotId = ['COL', farmRegion || 'COL', altitudeNum, variety, process, suffix].filter(Boolean).join('-');
+
+  const stored = await withTransaction(async (tx) => {
+    const harvest = await tx.query(
+      `INSERT INTO coffee_harvests
+         (lot_id, farm, region, altitude, variety, climate, process, aroma, taste_notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ?, datetime('now'))) RETURNING id`,
+      [lotId, farm, farmRegion || null, altitudeNum, variety, climate || 'TEMP', process,
+       (aroma || '').trim(), (tasteNotes || '').trim(), createdHarvest, createdStock]
+    );
+    const harvestId = harvest.rows[0].id;
+
+    if (stage === 'green') {
+      const green = await tx.query(
+        `INSERT INTO green_coffee_inventory (harvest_id, lot_id, weight_kg, location, location_id, storage_date, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now'))) RETURNING id`,
+        [harvestId, lotId, stockKg, loc.code, loc.id, stockDay, note, createdStock]
+      );
+      await postMovement({
+        type: 'receipt', to: loc.id, lotId, stockState: 'green', qtyKg: stockKg,
+        sourceTable: 'green_coffee_inventory', sourceId: green.rows[0].id,
+        reasonCode: 'opening_balance', notes: note,
+        movementUid: `opening-green:${green.rows[0].id}`, user, performedAt: createdStock,
+      }, tx);
+      return { roastedStorageId: null };
+    }
+
+    // El verde que se tostó ya no está en bodega: queda en la historia sin
+    // movimiento en el ledger, y su existencia calculada es cero.
+    await tx.query(
+      `INSERT INTO green_coffee_inventory (harvest_id, lot_id, weight_kg, location, storage_date, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
+      [harvestId, lotId, roast.sentKg, OPENING_PLACEHOLDER, stockDay, note, createdStock]
+    );
+    const batch = await tx.query(
+      `INSERT INTO roasting_batches (lot_id, quantity_sent_kg, notes, status, created_at)
+       VALUES (?, ?, ?, 'completed', COALESCE(?, datetime('now'))) RETURNING id`,
+      [lotId, roast.sentKg, note, createdStock]
+    );
+    const roasted = await tx.query(
+      `INSERT INTO roasted_coffee (roasting_id, roast_level, weight_kg, weight_loss_percent, observations, status, created_at)
+       VALUES (?, ?, ?, ?, ?, 'stored', COALESCE(?, datetime('now'))) RETURNING id`,
+      [batch.rows[0].id, roastLevel, stockKg, roast.lossPct, note, createdStock]
+    );
+    const storage = await tx.query(
+      `INSERT INTO roasted_coffee_inventory (roasted_id, location, location_id, container_type, container_count, notes, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'ready_for_packaging', COALESCE(?, datetime('now'))) RETURNING id`,
+      [roasted.rows[0].id, loc?.code ?? OPENING_PLACEHOLDER, loc?.id ?? null,
+       container || (stage === 'packaged' ? 'PACKAGED' : null), containers, note, createdStock]
+    );
+    const roastedStorageId = storage.rows[0].id;
+
+    if (loc) {
+      await postMovement({
+        type: 'receipt', to: loc.id, lotId, stockState: 'roasted', qtyKg: stockKg,
+        containerType: container, containerCount: containers,
+        sourceTable: 'roasted_coffee_inventory', sourceId: roastedStorageId,
+        reasonCode: 'opening_balance', notes: note,
+        movementUid: `opening-roasted:${roastedStorageId}`, user, performedAt: createdStock,
+      }, tx);
+    }
+    return { roastedStorageId };
+  });
+
+  if (stage !== 'packaged') {
+    return { lotId, stage, location: loc.code, kg: stockKg };
+  }
+
+  // Las bolsas pasan por el mismo empaque de siempre: crea el producto de la
+  // tienda con su stock. Sin bodega de origen, no mueve el ledger.
+  const packaged = await createPackaging({
+    roastedStorageId: stored.roastedStorageId,
+    acidity: acidity ?? 3, body: body ?? 3, balance: balance ?? 3,
+    presentation, grindSize, packageSize, unitCount,
+    notes: note, addToInventory: true, recordedAt: roastDate || storageDate, user,
+  });
+  return { lotId, stage, location: null, kg: stockKg, packaged };
+}
+
 // ── Queries de lista ─────────────────────────────────────────────────────────
 
 export async function getHarvests() {
