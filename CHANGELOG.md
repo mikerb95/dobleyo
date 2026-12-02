@@ -2,6 +2,22 @@
 
 ---
 
+## 2026-12-01: Datos de entrega del checkout en la guía y aviso de novedades (Agente: Claude)
+
+### Contexto
+La guía de Envia salía con la dirección en un solo campo de texto (barrio e indicaciones vacíos), el panel volvía a elegir transportadora sin saber cuál vio el cliente y el cliente no se enteraba de las novedades de entrega hasta que el paquete se devolvía.
+
+### Cambios
+- **Checkout** (`src/components/commerce/CheckoutView.astro`): campos opcionales de barrio, "Apto, torre o referencia" y nota para la entrega. El celular pasa a ser obligatorio: con +57 debe tener 10 dígitos y empezar por 3, y si se escribe el indicativo dentro del número se quita. Textos EN en `src/i18n/ui.ts`.
+- **Cotización guardada**: el token firmado de `POST /api/shipping/checkout-quote` ahora lleva la oferta (transportadora, servicio y días) dentro de la firma (`signQuote`/`readQuoteToken` en `server/services/checkoutShipping.js`; los tokens viejos sin oferta siguen valiendo). `POST /api/orders` guarda la oferta en `customer_orders` (`quoted_carrier_id`, `quoted_carrier_name`, `quoted_eta_days`, `quoted_shipping_cost_cop`), también con envío gratis. Valida el celular con `isValidCustomerPhone()`.
+- **Migración** `server/migrations/add_order_delivery_details.js`: columnas de barrio, indicaciones, nota y cotización en `customer_orders`.
+- **Guía**: Envia recibe barrio e indicaciones en `district` y `reference`. Mipaquete e Interrapidísimo los reciben dentro de la dirección (`addressWithDetails`). Los comentarios de la guía llevan la referencia del pedido y, si el admin no escribe nada, la nota del cliente (`guideComments`).
+- **`/admin/envios`**: el modal de guía muestra celular, dirección, barrio, indicaciones, nota y lo cotizado al cliente. Si hay oferta guardada, cotiza solo y deja seleccionada la misma transportadora: queda solo "Generar guía". Si ya no aparece, avisa. El detalle del envío también muestra barrio, indicaciones y nota.
+- **Novedades**: cuando el rastreo trae un evento nuevo de intento fallido, error en la dirección o no entregable, además de la alerta ntfy al equipo, el cliente recibe `sendShippingIssueEmail` con la dirección registrada y un botón de WhatsApp (`WHATSAPP_URL`, por defecto el del sitio). Pérdida, daño, rechazo, devolución y cancelación siguen solo para el equipo. No se escribe si el mismo refresco ya trae el pedido entregado. Un correo por novedad distinta (clave de idempotencia por pedido y novedad).
+- Tests: token con oferta, oferta con envío gratis, guía con barrio y nota, correo de novedad y celular válido.
+
+---
+
 ## 2026-12-01: Tiempo de entrega estimado en el checkout (Agente: Claude)
 
 ### Cambios
