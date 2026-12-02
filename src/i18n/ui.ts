@@ -27,6 +27,8 @@ export const UI_EN: Record<string, string> = {
   "Se calcula en el checkout": "Calculated at checkout",
   "Calculando…": "Calculating…",
   "Según la ciudad": "Depends on your city",
+  "Entrega estimada: 1 día": "Estimated delivery: 1 day",
+  "Entrega estimada: {days} días": "Estimated delivery: {days} days",
   "Te faltan": "Add",
   "Le faltan": "Add",
   "para envío gratis": "more for free delivery",

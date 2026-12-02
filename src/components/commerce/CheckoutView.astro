@@ -1,6 +1,7 @@
 ---
 // Vista compartida ES/EN. Los textos en inglés están en src/i18n/ui.ts.
 import { trUi } from "../../i18n/ui.ts";
+import Icon from "../Icon.astro";
 import { activePaymentProvider, codEnabled, PAYMENT_PROVIDER_LABEL } from "../../../server/utils/paymentProvider.js";
 
 interface Props { lang?: "es" | "en"; }
@@ -233,6 +234,10 @@ const cod = codEnabled();
               <span>{tr("Envío")}</span>
               <span id="sumShipping">—</span>
             </div>
+            <p id="sumEta" class="co-sum-eta" hidden>
+              <Icon name="truck" size={14} />
+              <span id="sumEtaText"></span>
+            </p>
           </div>
 
           <div id="shipNote" class="co-ship-note" style="display:none;">
@@ -378,6 +383,8 @@ import { trUi } from '../../i18n/ui.ts';
         const sumShipping = document.getElementById('sumShipping');
         const sumTotal    = document.getElementById('sumTotal');
         const shipNote    = document.getElementById('shipNote');
+        const sumEta      = document.getElementById('sumEta');
+        const sumEtaText  = document.getElementById('sumEtaText');
         const payBtn      = document.getElementById('payBtn');
         const payBtnText  = document.getElementById('payBtnText');
         const payError    = document.getElementById('payError');
@@ -467,7 +474,9 @@ import { trUi } from '../../i18n/ui.ts';
 
         function requestQuote() {
           const dane = selectedDane();
-          if (!dane || isFreeShipping()) { quotePromise = null; quoteLoading = false; renderSummary(); return Promise.resolve(); }
+          // Con envío gratis también se cotiza: el costo no se cobra, pero el
+          // tiempo de entrega estimado sale de la misma cotización.
+          if (!dane) { quotePromise = null; quoteLoading = false; renderSummary(); return Promise.resolve(); }
           if (currentQuote()) { renderSummary(); return Promise.resolve(); }
           const key = quoteKey();
           if (quotePromise && quotePromise.key === key) return quotePromise;
@@ -538,6 +547,15 @@ import { trUi } from '../../i18n/ui.ts';
           sumShipping.style.fontWeight = free ? '600' : '';
           sumTotal.textContent = fmt(tot);
           shipNote.style.display = free ? 'flex' : 'none';
+
+          // Tiempo de entrega de la oferta de Envia. Con tarifa fija no hay estimado.
+          const eta = currentQuote() && Number(currentQuote().etaDays);
+          sumEta.hidden = !(eta > 0);
+          if (eta > 0) {
+            sumEtaText.textContent = eta === 1
+              ? tr('Entrega estimada: 1 día')
+              : tr('Entrega estimada: {days} días', { days: eta });
+          }
 
           const mbTotal = document.getElementById('coMbTotal');
           if (mbTotal) mbTotal.textContent = fmt(tot);
@@ -778,7 +796,8 @@ import { trUi } from '../../i18n/ui.ts';
 
           try {
             // El total que va a Wompi incluye el envío: esperar la cotización en curso.
-            await requestQuote();
+            // Con envío gratis la cotización solo da el tiempo estimado: no se espera.
+            if (!isFreeShipping()) await requestQuote();
             const quote = currentServerTotals() || currentQuote();
             const currentCart = window.Cart.getCart();
             const res = await fetch('/api/orders', {
@@ -1434,6 +1453,17 @@ import { trUi } from '../../i18n/ui.ts';
       font-size: .875rem;
       color: var(--muted-fg);
     }
+
+    .co-sum-eta {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: .35rem;
+      margin: -.25rem 0 0;
+      font-size: .78rem;
+      color: var(--muted-fg);
+    }
+    .co-sum-eta[hidden] { display: none; }
 
     .co-ship-note {
       display: flex;
