@@ -15,6 +15,7 @@ import {
     packageWeightKg,
     quoteCheckoutShipping,
     signQuote,
+    carrierFromQuote,
 } from '../services/checkoutShipping.js';
 import { findMunicipality } from '../utils/coLocations.js';
 import {
@@ -347,7 +348,8 @@ shippingRouter.post('/checkout-quote',
                     source: quote.source,
                     etaDays: quote.etaDays,
                     freeFrom: FREE_SHIPPING_FROM_COP,
-                    token: signQuote({ daneCode, weightKg, isCod, cost: quote.cost }),
+                    carrier: quote.source === 'envia' ? quote.carrier : null,
+                    token: signQuote({ daneCode, weightKg, isCod, cost: quote.cost, carrier: carrierFromQuote(quote) }),
                 },
             });
         } catch (err) {

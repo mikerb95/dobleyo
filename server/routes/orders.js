@@ -113,6 +113,20 @@ const verifyPaymentLimiter = rateLimit({
 // espacios y puntuación de nombres. Nada de HTML.
 const PLACE_NAME_RE = /^[\p{L}\p{M}\d .,'()-]{2,80}$/u;
 
+/**
+ * Teléfono del comprador tal como lo arma el checkout ("+57 300 000 0000").
+ * Con indicativo de Colombia (o sin indicativo) exige celular: 10 dígitos que
+ * empiezan por 3. Otros países: entre 6 y 15 dígitos.
+ */
+export function isValidCustomerPhone(value) {
+    const raw = String(value || '').trim();
+    const match = raw.match(/^\+(\d{1,4})\s*(.*)$/);
+    const code = match ? match[1] : '57';
+    const digits = (match ? match[2] : raw).replace(/\D/g, '');
+    if (code === '57') return /^3\d{9}$/.test(digits);
+    return digits.length >= 6 && digits.length <= 15;
+}
+
 // ─── POST /api/orders ─────────────────────────────────────────────────────
 // Crea una orden en estado pending_payment y devuelve la URL de pago Wompi
 
@@ -123,7 +137,10 @@ ordersRouter.post('/',
     [
         body('customerName').trim().notEmpty().withMessage('Nombre requerido'),
         body('customerEmail').isEmail().withMessage('Correo inválido'),
-        body('customerPhone').optional().trim(),
+        // Teléfono "+57 300 000 0000": la transportadora llama a este número si hay
+        // una novedad, así que en Colombia debe ser un celular (10 dígitos, empieza por 3).
+        body('customerPhone').optional({ values: 'falsy' }).trim().custom(isValidCustomerPhone)
+            .withMessage('Ingrese un celular válido de 10 dígitos'),
         // Documento del comprador: lo exige Interrapidísimo para la guía. Opcional
         // en el API para no romper clientes viejos. PA = pasaporte.
         body('customerDocumentType').optional({ values: 'falsy' }).isIn(['CC', 'CE', 'NI', 'TI', 'PA']).withMessage('Tipo de documento inválido'),
@@ -135,7 +152,11 @@ ordersRouter.post('/',
             .matches(PLACE_NAME_RE).withMessage('Departamento inválido'),
         // DANE de la ciudad elegida en el checkout (Envia.com cotiza con él).
         body('shippingDaneCode').optional({ values: 'falsy' }).matches(/^\d{5}$/).withMessage('Ciudad inválida'),
-        body('shippingQuoteToken').optional({ values: 'falsy' }).isString().isLength({ max: 200 }),
+        body('shippingQuoteToken').optional({ values: 'falsy' }).isString().isLength({ max: 400 }),
+        // Barrio, indicaciones y nota: van a la guía de Envia (district, reference y comentarios).
+        body('shippingNeighborhood').optional({ values: 'falsy' }).trim().isLength({ max: 80 }).withMessage('Barrio demasiado largo'),
+        body('shippingReference').optional({ values: 'falsy' }).trim().isLength({ max: 120 }).withMessage('Indicaciones demasiado largas'),
+        body('shippingNotes').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).withMessage('Nota demasiado larga'),
         body('items').isArray({ min: 1, max: 50 }).withMessage('El carrito está vacío'),
         body('items.*.productId').notEmpty(),
         body('items.*.quantity').isInt({ min: 1, max: 100 }).withMessage('Cantidad inválida'),
@@ -159,6 +180,7 @@ ordersRouter.post('/',
                 customerName, customerEmail, customerPhone,
                 customerDocumentType, customerDocumentNumber,
                 shippingAddress, shippingZip, shippingDaneCode, shippingQuoteToken,
+                shippingNeighborhood, shippingReference, shippingNotes,
                 items, notes, couponCode, currency = 'COP', paymentMethod = 'wompi', lang, expectedTotal
             } = req.body;
             const isUSD = currency === 'USD';
@@ -307,14 +329,16 @@ ordersRouter.post('/',
             const discountedSubtotal = subtotal - discountAmount;
             // Envío: USD gratis (MVP). En COP gratis desde $120.000; si no, lo cotizado
             // con Envia.com para el DANE del destino (tarifa fija si no hay cotización).
-            const shipping = isUSD ? 0 : (await resolveOrderShipping({
+            // quote: la oferta de Envia que vio el cliente (transportadora, días y
+            // costo de la guía), aunque el envío le salga gratis.
+            const { shipping, quote: shippingQuote } = isUSD ? { shipping: 0, quote: null } : await resolveOrderShipping({
                 discountedSubtotal,
                 daneCode: municipality?.code || null,
                 items: normalizedItems,
                 products: productsResult.rows,
                 isCod,
                 quoteToken: shippingQuoteToken,
-            })).shipping;
+            });
             const total = discountedSubtotal + shipping;
 
             // Mitigaciones antifraude para contraentrega: tope de monto, límite de
@@ -372,6 +396,7 @@ ordersRouter.post('/',
                         weightKg: packageWeightKg(normalizedItems, productsResult.rows),
                         isCod,
                         cost: shipping,
+                        carrier: shippingQuote,
                     })
                     : null;
                 return res.status(409).json({
@@ -435,8 +460,10 @@ ordersRouter.post('/',
                 customer_document_type, customer_document_number,
                 shipping_address, shipping_city, shipping_department, shipping_zip, shipping_dane_code,
                 subtotal_cop, shipping_cop, discount_amount_cop, total_cop, currency,
-                discount_code, notes, user_id, payment_method, expected_amount_cents)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                discount_code, notes, user_id, payment_method, expected_amount_cents,
+                shipping_neighborhood, shipping_reference, shipping_notes,
+                quoted_carrier_id, quoted_carrier_name, quoted_eta_days, quoted_shipping_cost_cop)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              RETURNING id, reference`,
                     [ref, initialStatus, customerName, customerEmail, customerPhone || null,
                         customerDocumentNumber ? (customerDocumentType || 'CC') : null,
@@ -444,7 +471,10 @@ ordersRouter.post('/',
                         shippingAddress, shippingCity, shippingDepartment || null, shippingZip || null, municipality?.code || null,
                         subtotal, shipping, discountAmount, total, currency,
                         appliedCode, notes || null,
-                        req.user?.id || null, isCod ? 'cod' : null, expectedAmountCents]
+                        req.user?.id || null, isCod ? 'cod' : null, expectedAmountCents,
+                        shippingNeighborhood || null, shippingReference || null, shippingNotes || null,
+                        shippingQuote?.carrierId || null, shippingQuote?.carrierName || null,
+                        shippingQuote?.etaDays || null, shippingQuote?.cost ?? null]
                 );
 
                 const { id, reference: createdRef } = orderResult.rows[0];
