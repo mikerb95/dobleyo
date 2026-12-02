@@ -44,7 +44,7 @@ vi.mock('../../services/mlStock.js', () => ({
     scheduleStockSync: vi.fn(),
 }));
 
-import { ordersRouter } from '../orders.js';
+import { ordersRouter, isValidCustomerPhone } from '../orders.js';
 import { query } from '../../db.js';
 
 // App Express mínima
@@ -427,5 +427,19 @@ describe('GET /api/orders/:ref', () => {
             trackingUrl: expect.stringContaining('240012345678'),
         });
         expect(res.body.data.shipment.events).toHaveLength(1);
+    });
+});
+
+describe('isValidCustomerPhone', () => {
+    it('en Colombia exige celular de 10 dígitos que empiece por 3', () => {
+        expect(isValidCustomerPhone('+57 300 123 4567')).toBe(true);
+        expect(isValidCustomerPhone('3001234567')).toBe(true);
+        expect(isValidCustomerPhone('+57 601 234 5678')).toBe(false); // fijo de Bogotá
+        expect(isValidCustomerPhone('+57 300 123')).toBe(false);
+    });
+
+    it('en otros países acepta entre 6 y 15 dígitos', () => {
+        expect(isValidCustomerPhone('+1 415 555 0101')).toBe(true);
+        expect(isValidCustomerPhone('+34 123')).toBe(false);
     });
 });

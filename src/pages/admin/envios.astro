@@ -167,6 +167,10 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         }
         .pg-envios .alert-warn { background: var(--c-warning-bg); color: var(--c-warning); border: 1px solid var(--c-warning-border); }
         .pg-envios .alert-err { background: var(--c-error-bg); color: var(--danger); border: 1px solid var(--c-error-border); }
+        .pg-envios .alert-info { background: var(--c-info-bg); color: var(--color-text); border: 1px solid color-mix(in oklab, var(--c-info) 35%, transparent); }
+        .pg-envios .alert-info dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; margin: 0; }
+        .pg-envios .alert-info dt { color: var(--muted); }
+        .pg-envios .alert-info dd { margin: 0; }
 
         .pg-envios .quote-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.5rem; }
         .pg-envios .quote-table th, .pg-envios .quote-table td { padding: 0.5rem 0.6rem; text-align: left; border-bottom: 1px solid var(--rule); }
@@ -397,7 +401,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                     </div>
                     <div class="form-field">
                         <label for="fComments">Comentarios</label>
-                        <input type="text" id="fComments" placeholder="Opcional" />
+                        <input type="text" id="fComments" placeholder="Opcional: si se deja vacío va la nota del cliente" />
                     </div>
                 </div>
 
@@ -783,7 +787,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                         <div><dt>Paquete</dt><dd>${s.package_weight_kg ?? "-"} kg · ${s.package_length_cm ?? "-"}×${s.package_width_cm ?? "-"}×${s.package_height_cm ?? "-"} cm</dd></div>
                         <div><dt>Valor declarado</dt><dd>${s.declared_value_cop != null ? fmtCOP(Number(s.declared_value_cop)) : "-"}</dd></div>
                         <div><dt>Destinatario</dt><dd>${esc(s.customer_name)}<br>${esc(s.customer_phone ?? "")}</dd></div>
-                        <div><dt>Dirección</dt><dd>${esc(s.shipping_address)}<br>${esc(s.shipping_city)}${s.shipping_department ? `, ${esc(s.shipping_department)}` : ""}</dd></div>
+                        <div><dt>Dirección</dt><dd>${esc(s.shipping_address)}${s.shipping_neighborhood ? `<br>Barrio ${esc(s.shipping_neighborhood)}` : ""}${s.shipping_reference ? `<br>${esc(s.shipping_reference)}` : ""}<br>${esc(s.shipping_city)}${s.shipping_department ? `, ${esc(s.shipping_department)}` : ""}</dd></div>
+                        ${s.shipping_notes ? `<div><dt>Nota del cliente</dt><dd>${esc(s.shipping_notes)}</dd></div>` : ""}
                         <div><dt>Creado</dt><dd>${fmtDate(s.created_at)}</dd></div>
                         <div><dt>Último seguimiento</dt><dd>${fmtDate(s.tracking_updated_at)}</dd></div>
                     </dl>
@@ -938,10 +943,13 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         // ── Modal cotizar / crear ────────────────────────────────
         let currentOrderId: number | null = null;
         let selectedQuote: any = null;
+        // Oferta de Envia que vio el cliente en el checkout (se preselecciona al cotizar).
+        let customerCarrierId: string | null = null;
 
         async function openQuoteModal(orderId: number, ref: string) {
             currentOrderId = orderId;
             selectedQuote = null;
+            customerCarrierId = null;
             document.getElementById("modalTitle")!.textContent = `Cotizar envío · ${ref}`;
             document.getElementById("modalAlert")!.innerHTML = "";
             document.getElementById("quoteResults")!.innerHTML = "";
@@ -962,6 +970,23 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                 }
 
                 const alertBox = document.getElementById("modalAlert")!;
+                const o = suggestion.order;
+                customerCarrierId = o.quoted_carrier_id || null;
+                // Datos de entrega del checkout: barrio, indicaciones y nota viajan a la guía.
+                const deliveryRows: string[] = [];
+                if (o.quoted_carrier_name) {
+                    const extra = [
+                        o.quoted_shipping_cost_cop != null ? fmtCOP(Number(o.quoted_shipping_cost_cop)) : "",
+                        o.quoted_eta_days ? `${o.quoted_eta_days} ${Number(o.quoted_eta_days) === 1 ? "día" : "días"}` : "",
+                    ].filter(Boolean).join(" · ");
+                    deliveryRows.push(`<dt>Cotizado al cliente</dt><dd>${esc(o.quoted_carrier_name)}${extra ? ` · ${extra}` : ""}</dd>`);
+                }
+                deliveryRows.push(`<dt>Celular</dt><dd>${esc(o.customer_phone || "Sin celular")}</dd>`);
+                deliveryRows.push(`<dt>Dirección</dt><dd>${esc(o.shipping_address)}</dd>`);
+                if (o.shipping_neighborhood) deliveryRows.push(`<dt>Barrio</dt><dd>${esc(o.shipping_neighborhood)}</dd>`);
+                if (o.shipping_reference) deliveryRows.push(`<dt>Indicaciones</dt><dd>${esc(o.shipping_reference)}</dd>`);
+                if (o.shipping_notes) deliveryRows.push(`<dt>Nota del cliente</dt><dd>${esc(o.shipping_notes)}</dd>`);
+                alertBox.innerHTML = `<div class="alert-box alert-info"><dl>${deliveryRows.join("")}</dl></div>`;
                 if (suggestion.missingWeights?.length) {
                     alertBox.innerHTML += `<div class="alert-box alert-warn">Productos sin peso registrado: ${esc(suggestion.missingWeights.join(", "))}. Verifique el peso antes de cotizar.</div>`;
                 }
@@ -984,6 +1009,12 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
             }
 
             document.getElementById("modalBack")!.classList.add("open");
+
+            // Con la oferta del checkout y el DANE resuelto se cotiza de una vez:
+            // la transportadora queda seleccionada y solo falta "Generar guía".
+            if (customerCarrierId && (document.getElementById("fDane") as HTMLSelectElement).value) {
+                document.getElementById("btnQuote")?.click();
+            }
         }
 
         document.getElementById("btnQuote")?.addEventListener("click", async () => {
@@ -1032,7 +1063,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                     </table>
                 `;
 
-                resultsEl.querySelectorAll(".quote-row").forEach((row) => {
+                const rows = resultsEl.querySelectorAll(".quote-row");
+                rows.forEach((row) => {
                     row.addEventListener("click", () => {
                         resultsEl.querySelectorAll(".quote-row").forEach((r) => r.classList.remove("selected"));
                         row.classList.add("selected");
@@ -1045,6 +1077,14 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                         (document.getElementById("btnCreateShipment") as HTMLButtonElement).disabled = false;
                     });
                 });
+
+                // Preseleccionar la transportadora que vio el cliente, si sigue disponible.
+                const match = customerCarrierId ? quotes.findIndex((q: any) => q.deliveryCompanyId === customerCarrierId) : -1;
+                if (match >= 0) {
+                    (rows[match] as HTMLElement).click();
+                } else if (customerCarrierId) {
+                    resultsEl.insertAdjacentHTML("afterbegin", `<div class="alert-box alert-warn">La transportadora cotizada al cliente ya no aparece. Elija otra.</div>`);
+                }
             } catch (err: any) {
                 resultsEl.innerHTML = `<div class="alert-box alert-err">${esc(err.message)}</div>`;
             }

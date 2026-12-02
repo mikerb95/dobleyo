@@ -6,7 +6,7 @@ import { logger } from '../logger.js';
 import { query } from '../db.js';
 import { authenticateToken, requireRole } from '../auth.js';
 import { logAudit, logSystemAudit } from '../services/audit.js';
-import { sendShippingNotificationEmail, sendOrderStatusEmail } from '../services/email.js';
+import { sendShippingNotificationEmail, sendOrderStatusEmail, sendShippingIssueEmail } from '../services/email.js';
 import { sendConfirmationEmailForOrder, reconcilePendingPayments } from '../services/orderPayments.js';
 import { notifyShippingIssue } from '../services/alerts.js';
 import {
@@ -108,11 +108,29 @@ function handleMipaqueteError(res, err, fallbackMsg) {
     return res.status(500).json({ success: false, error: fallbackMsg });
 }
 
+/**
+ * Dirección en una sola línea con barrio e indicaciones, para las APIs que no
+ * tienen campos aparte (Mipaquete, Interrapidísimo).
+ */
+export function addressWithDetails(order) {
+    const parts = [order.shipping_address];
+    if (order.shipping_neighborhood) parts.push(`Barrio ${order.shipping_neighborhood}`);
+    if (order.shipping_reference) parts.push(order.shipping_reference);
+    return parts.filter(Boolean).join(', ');
+}
+
+/** Comentarios de la guía: referencia del pedido, lo que escriba el admin o la nota del cliente. */
+export function guideComments(order, comments) {
+    return [`Pedido ${order.reference}`, comments || order.shipping_notes].filter(Boolean).join(' · ');
+}
+
 async function getOrderWithItems(orderId) {
     const orderResult = await query(
         `SELECT id, reference, status, currency, customer_name, customer_email, customer_phone,
                 customer_document_type, customer_document_number,
-                shipping_address, shipping_city, shipping_department, shipping_dane_code, subtotal_cop, payment_method
+                shipping_address, shipping_city, shipping_department, shipping_dane_code, subtotal_cop, payment_method,
+                shipping_neighborhood, shipping_reference, shipping_notes,
+                quoted_carrier_id, quoted_carrier_name, quoted_eta_days, quoted_shipping_cost_cop
          FROM customer_orders WHERE id = ?`,
         [orderId]
     );
@@ -548,8 +566,8 @@ shippingRouter.post('/create',
             const payload = {
                 adminTransactionData: { saleValue: paymentMode === 'cod' ? declaredValueCop : 0 },
                 channel: 'DobleYo Café',
-                comments: comments || '',
-                description: comments || `Pedido ${order.reference}`,
+                comments: comments || order.shipping_notes || '',
+                description: guideComments(order, comments),
                 deliveryCompany: deliveryCompanyId,
                 locate: {
                     originDaneCode: ORIGIN_DANE,
@@ -571,7 +589,7 @@ shippingRouter.post('/create',
                     surname: receiverSurname,
                     cellPhone: (order.customer_phone || '').replace(/\D/g, '').slice(-10),
                     email: order.customer_email,
-                    destinationAddress: order.shipping_address,
+                    destinationAddress: addressWithDetails(order),
                     prefix: '+57',
                     nit: '-',
                     nitType: '-',
@@ -671,7 +689,7 @@ async function createInterShipment(req, res, { order, shipmentId, collectionValu
             declaredValue: declaredValueCop,
             contents: 'Café',
             applyCod: paymentMode === 'cod',
-            notes: comments || `Pedido ${order.reference}`,
+            notes: guideComments(order, comments),
             receiver: {
                 documentType: receiverDocumentType,
                 documentNumber: receiverDocumentNumber,
@@ -679,7 +697,7 @@ async function createInterShipment(req, res, { order, shipmentId, collectionValu
                 firstSurname: firstSurname || name,
                 secondSurname: rest.join(' '),
                 phone: (order.customer_phone || '').replace(/\D/g, '').slice(-10),
-                address: order.shipping_address,
+                address: addressWithDetails(order),
                 daneCode: destinyDaneCode,
                 email: order.customer_email,
             },
@@ -758,6 +776,8 @@ async function createEnviaShipment(req, res, { order, shipmentId, collectionValu
                 email: order.customer_email,
                 phone: order.customer_phone,
                 street: order.shipping_address,
+                district: order.shipping_neighborhood,
+                reference: order.shipping_reference,
                 daneCode: destinyDaneCode,
                 identificationNumber: req.body.receiverDocumentNumber || order.customer_document_number,
             },
@@ -765,7 +785,7 @@ async function createEnviaShipment(req, res, { order, shipmentId, collectionValu
             declaredValue: declaredValueCop,
             contents: 'Café',
             codAmount: collectionValueCop,
-            comments: comments || `Pedido ${order.reference}`,
+            comments: guideComments(order, comments),
         });
     } catch (err) {
         await query(`UPDATE shipments SET status = 'error', error_detail = ? WHERE id = ?`,
@@ -834,7 +854,8 @@ shippingRouter.get('/:id/detail', authenticateToken, requireRole('admin'), async
     try {
         const result = await query(
             `SELECT s.*, o.reference, o.customer_name, o.customer_email, o.customer_phone,
-                    o.shipping_address, o.shipping_city, o.shipping_department, o.shipping_cop
+                    o.shipping_address, o.shipping_city, o.shipping_department, o.shipping_cop,
+                    o.shipping_neighborhood, o.shipping_reference, o.shipping_notes
              FROM shipments s JOIN customer_orders o ON o.id = s.order_id
              WHERE s.id = ?`,
             [req.params.id]
@@ -1037,9 +1058,48 @@ export function isShippingIssueEvent(ev) {
     return /\bno\s+entregado\b|entrega\s+fallida|intento\s+de\s+entrega|novedad|devuel|devoluci|retorno|cancelado/.test(text);
 }
 
+// Novedades en las que el cliente puede ayudar (intento fallido, error en la
+// dirección, no entregable). Pérdida, daño, rechazo, devolución y cancelación
+// las gestiona el equipo: no se le escribe al cliente por esas.
+export function isCustomerActionableIssue(ev) {
+    if (!isShippingIssueEvent(ev)) return false;
+    const text = `${ev?.updateState || ''} ${ev?.description || ''}`.toLowerCase();
+    if (/perdid|dañad|rechaz|devuel|devoluci|retorno|cancelad/.test(text)) return false;
+    return /\bno\s+entregado\b|entrega\s+fallida|intentos?\s+de\s+entrega|direcci[oó]n|no\s+entregable|novedad/.test(text);
+}
+
+/**
+ * Evento nuevo de novedad: alerta al equipo (ntfy) y, si el cliente puede
+ * resolverla, le escribe para que confirme la dirección. No escribe si el mismo
+ * refresco ya trae el pedido como entregado.
+ */
+function handleShippingIssue(shipment, ev, { guideNumber, deliveryCompanyName, newStatus }) {
+    notifyShippingIssue({
+        reference:    shipment.reference,
+        customerName: shipment.customer_name,
+        guideNumber,
+        state:        ev.updateState,
+        description:  ev.description,
+    });
+    if (newStatus === 'delivered' || !shipment.customer_email || !isCustomerActionableIssue(ev)) return;
+    const address = [
+        addressWithDetails(shipment),
+        [shipment.shipping_city, shipment.shipping_department].filter(Boolean).join(', '),
+    ].filter(Boolean).join(' · ');
+    sendShippingIssueEmail(shipment.customer_email, shipment.customer_name, {
+        reference: shipment.reference,
+        guideNumber,
+        deliveryCompanyName,
+        issue: String(ev.updateState || '').replace(/^Novedad:\s*/i, '') || ev.description,
+        address,
+    }).catch((err) => logger.error({ err, reference: shipment.reference }, '[Shipping] Error enviando correo de novedad'));
+}
+
 async function refreshShipment(shipmentId, source) {
     const shipmentResult = await query(
-        `SELECT s.*, o.reference, o.customer_name, o.customer_email
+        `SELECT s.*, o.reference, o.customer_name, o.customer_email,
+                o.shipping_address, o.shipping_city, o.shipping_department,
+                o.shipping_neighborhood, o.shipping_reference
          FROM shipments s JOIN customer_orders o ON o.id = s.order_id
          WHERE s.id = ?`,
         [shipmentId]
@@ -1095,13 +1155,7 @@ async function refreshShipment(shipmentId, source) {
             // historial de tracking, así que notificar fuera de este guard mandaría
             // la misma novedad una y otra vez.
             if (isShippingIssueEvent(ev)) {
-                notifyShippingIssue({
-                    reference:    shipment.reference,
-                    customerName: shipment.customer_name,
-                    guideNumber,
-                    state:        ev.updateState,
-                    description:  ev.description,
-                });
+                handleShippingIssue(shipment, ev, { guideNumber, deliveryCompanyName, newStatus });
             }
         }
     }
@@ -1162,12 +1216,10 @@ async function refreshInterShipment(shipment, source) {
             [shipment.id, source, ev.updateState || null, ev.description || null, ev.date || null]
         );
         if (isShippingIssueEvent(ev)) {
-            notifyShippingIssue({
-                reference:    shipment.reference,
-                customerName: shipment.customer_name,
-                guideNumber:  shipment.guide_number,
-                state:        ev.updateState,
-                description:  ev.description,
+            handleShippingIssue(shipment, ev, {
+                guideNumber: shipment.guide_number,
+                deliveryCompanyName: shipment.delivery_company_name,
+                newStatus,
             });
         }
     }
@@ -1211,12 +1263,10 @@ async function refreshEnviaShipment(shipment, source) {
             [shipment.id, source, ev.updateState || null, ev.description || null, ev.date || null]
         );
         if (isShippingIssueEvent(ev)) {
-            notifyShippingIssue({
-                reference:    shipment.reference,
-                customerName: shipment.customer_name,
-                guideNumber:  shipment.guide_number,
-                state:        ev.updateState,
-                description:  ev.description,
+            handleShippingIssue(shipment, ev, {
+                guideNumber: shipment.guide_number,
+                deliveryCompanyName: shipment.delivery_company_name,
+                newStatus,
             });
         }
     }

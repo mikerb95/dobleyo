@@ -124,7 +124,7 @@ export function stateForDane(code) {
     return DANE_TO_STATE[normalizeDane(code).slice(0, 2)] || null;
 }
 
-function buildAddress({ name, company, email, phone, street, daneCode, identificationNumber, reference }) {
+function buildAddress({ name, company, email, phone, street, district, daneCode, identificationNumber, reference }) {
     const dane = normalizeDane(daneCode);
     return {
         name: String(name || '').slice(0, 60),
@@ -134,7 +134,7 @@ function buildAddress({ name, company, email, phone, street, daneCode, identific
         phone: String(phone || '').replace(/\D/g, '').slice(-10),
         street: String(street || '').slice(0, 120),
         number: '',
-        district: '',
+        district: district ? String(district).slice(0, 60) : '',
         city: dane,
         state: stateForDane(dane),
         country: 'CO',

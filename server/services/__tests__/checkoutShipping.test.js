@@ -99,14 +99,67 @@ describe('resolveOrderShipping', () => {
         const items = [{ productId: 1, quantity: 2 }];
 
         expect(await ship.resolveOrderShipping({ discountedSubtotal: 120000, daneCode: '05001', items, products }))
-            .toEqual({ shipping: 0, source: 'free' });
+            .toEqual({ shipping: 0, source: 'free', quote: null });
 
         const token = ship.signQuote({ daneCode: '05001', weightKg: 1, isCod: false, cost: 16700 });
         expect(await ship.resolveOrderShipping({ discountedSubtotal: 50000, daneCode: '05001', items, products, isCod: false, quoteToken: token }))
-            .toEqual({ shipping: 16700, source: 'quote' });
+            .toEqual({ shipping: 16700, source: 'quote', quote: null });
 
         expect(await ship.resolveOrderShipping({ discountedSubtotal: 50000, daneCode: null, items, products }))
-            .toEqual({ shipping: ship.FLAT_SHIPPING_COP, source: 'flat' });
+            .toEqual({ shipping: ship.FLAT_SHIPPING_COP, source: 'flat', quote: null });
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('devuelve la oferta firmada, también con envío gratis', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const products = [{ id: 1, weight: 500, weight_unit: 'g' }];
+        const items = [{ productId: 1, quantity: 2 }];
+        const carrier = { carrierId: 'envia:coordinadora:ground', carrierName: 'Coordinadora · Ground', etaDays: 3 };
+        const token = ship.signQuote({ daneCode: '05001', weightKg: 1, isCod: false, cost: 16700, carrier });
+
+        expect(await ship.resolveOrderShipping({ discountedSubtotal: 50000, daneCode: '05001', items, products, isCod: false, quoteToken: token }))
+            .toEqual({ shipping: 16700, source: 'quote', quote: { ...carrier, cost: 16700 } });
+        expect(await ship.resolveOrderShipping({ discountedSubtotal: 130000, daneCode: '05001', items, products, isCod: false, quoteToken: token }))
+            .toEqual({ shipping: 0, source: 'free', quote: { ...carrier, cost: 16700 } });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('sin token recotiza y guarda la oferta de Envia', async () => {
+        vi.stubGlobal('fetch', vi.fn()
+            .mockResolvedValueOnce(rateResponse('coordinadora', 15000))
+            .mockResolvedValueOnce(rateResponse('servientrega', 17000)));
+        const products = [{ id: 1, weight: 2, weight_unit: 'kg' }];
+        const r = await ship.resolveOrderShipping({ discountedSubtotal: 40000, daneCode: '17001', items: [{ productId: 1, quantity: 1 }], products, isCod: false });
+        expect(r).toEqual({
+            shipping: 15000,
+            source: 'envia',
+            quote: { carrierId: 'envia:coordinadora:ground', carrierName: 'coordinadora · ground', etaDays: 3, cost: 15000 },
+        });
+    });
+});
+
+describe('token con oferta', () => {
+    const quote = { daneCode: '05001', weightKg: 1, isCod: false, cost: 15300 };
+    const carrier = { carrierId: 'envia:servientrega:ground', carrierName: 'Servientrega · Ground', etaDays: 2 };
+
+    it('lleva la oferta firmada y cabe en el límite del API', () => {
+        const token = ship.signQuote({ ...quote, carrier });
+        expect(token.length).toBeLessThan(400);
+        expect(ship.readQuoteToken(token, quote)).toEqual({ cost: 15300, carrier });
+        expect(ship.verifyQuoteToken(token, quote)).toBe(15300);
+    });
+
+    it('rechaza una oferta cambiada en el navegador', () => {
+        const token = ship.signQuote({ ...quote, carrier });
+        const parts = token.split('.');
+        const fake = Buffer.from(JSON.stringify({ i: 'envia:otra:ground', n: 'Otra' })).toString('base64url');
+        expect(ship.readQuoteToken([...parts.slice(0, 3), fake].join('.'), quote)).toBeNull();
+        // Quitar la oferta también invalida la firma.
+        expect(ship.readQuoteToken(parts.slice(0, 3).join('.'), quote)).toBeNull();
+    });
+
+    it('acepta tokens viejos sin oferta', () => {
+        expect(ship.readQuoteToken(ship.signQuote(quote), quote)).toEqual({ cost: 15300, carrier: null });
     });
 });

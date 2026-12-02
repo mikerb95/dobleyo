@@ -110,7 +110,7 @@ const cod = codEnabled();
 
               <!-- Teléfono con selector de país -->
               <div class="co-field">
-                <label class="co-label" for="fPhone">{tr("Teléfono")}</label>
+                <label class="co-label" for="fPhone">{tr("Celular")} <span class="co-req">*</span></label>
                 <div class="co-phone-wrap">
                   <button type="button" class="co-phone-trigger" id="phoneTrigger" aria-expanded="false" aria-haspopup="listbox" aria-label={tr("Seleccionar código de país")}>
                     <span id="phoneFlag">🇨🇴</span>
@@ -118,8 +118,9 @@ const cod = codEnabled();
                     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>
                   <div class="co-phone-dropdown" id="phoneDropdown" role="listbox" style="display:none;"></div>
-                  <input id="fPhone" type="tel" class="co-input co-input--phone-field" placeholder="300 000 0000" inputmode="tel" autocomplete="tel-national" />
+                  <input id="fPhone" type="tel" class="co-input co-input--phone-field" placeholder="300 000 0000" inputmode="tel" autocomplete="tel-national" required aria-describedby="fPhoneHelp" />
                 </div>
+                <p class="co-input-help" id="fPhoneHelp">{tr("La transportadora le llama a este número si necesita ubicarle.")}</p>
               </div>
             </div>
 
@@ -127,7 +128,19 @@ const cod = codEnabled();
               <label class="co-label" for="fAddr">{tr("Dirección de entrega")} <span class="co-req">*</span></label>
               <div class="co-input-wrap">
                 <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5C5.52 1.5 3.5 3.52 3.5 6c0 3.5 4.5 8.5 4.5 8.5S12.5 9.5 12.5 6c0-2.48-2.02-4.5-4.5-4.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
-                <input id="fAddr" type="text" class="co-input" placeholder="Calle 123 # 45-67, Apto 8" required autocomplete="street-address" />
+                <input id="fAddr" type="text" class="co-input" placeholder="Calle 123 # 45-67" required autocomplete="address-line1" maxlength="120" />
+              </div>
+            </div>
+
+            <!-- Barrio e indicaciones: van aparte a la guía de Envia (district y reference) -->
+            <div class="co-field-row">
+              <div class="co-field">
+                <label class="co-label" for="fNeighborhood">{tr("Barrio")} <span class="co-opt">{tr("(opcional)")}</span></label>
+                <input id="fNeighborhood" type="text" class="co-input" placeholder={tr("Ej.: Chapinero Alto")} autocomplete="address-level3" maxlength="80" />
+              </div>
+              <div class="co-field">
+                <label class="co-label" for="fAddrRef">{tr("Apto, torre o referencia")} <span class="co-opt">{tr("(opcional)")}</span></label>
+                <input id="fAddrRef" type="text" class="co-input" placeholder={tr("Ej.: Torre 2, apto 504")} autocomplete="address-line2" maxlength="120" />
               </div>
             </div>
 
@@ -153,6 +166,11 @@ const cod = codEnabled();
                   <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </div>
               </div>
+            </div>
+
+            <div class="co-field">
+              <label class="co-label" for="fShipNote">{tr("Nota para la entrega")} <span class="co-opt">{tr("(opcional)")}</span></label>
+              <input id="fShipNote" type="text" class="co-input" placeholder={tr("Ej.: dejar en portería, llamar antes de llegar")} maxlength="200" />
             </div>
           </form>
         </section>
@@ -746,7 +764,7 @@ import { trUi } from '../../i18n/ui.ts';
         fDocTypeEl.addEventListener('change', syncDocInput);
         syncDocInput();
 
-        ['fName', 'fEmail', 'fAddr', 'fDocNumber'].forEach(id => {
+        ['fName', 'fEmail', 'fPhone', 'fAddr', 'fDocNumber'].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.addEventListener('input', () => clearError(el));
         });
@@ -764,9 +782,16 @@ import { trUi } from '../../i18n/ui.ts';
           const fEmail     = document.getElementById('fEmail').value.trim();
           const fPhoneRaw  = document.getElementById('fPhone').value.trim();
           const fAddr      = document.getElementById('fAddr').value.trim();
+          const fNeighborhood = document.getElementById('fNeighborhood').value.trim();
+          const fAddrRef   = document.getElementById('fAddrRef').value.trim();
+          const fShipNote  = document.getElementById('fShipNote').value.trim();
           const fDept      = fDeptEl.value;
           const fCity      = fCityEl.value;
-          const fPhone     = fPhoneRaw ? `${selectedCountry.code} ${fPhoneRaw}` : undefined;
+          // Si escribió el indicativo dentro del número (57 300...), se quita.
+          const isCoPhone  = selectedCountry.code === '+57';
+          let phoneDigits  = fPhoneRaw.replace(/\D/g, '');
+          if (isCoPhone && /^57\d{10}$/.test(phoneDigits)) phoneDigits = phoneDigits.slice(2);
+          const fPhone     = fPhoneRaw ? `${selectedCountry.code} ${isCoPhone ? phoneDigits : fPhoneRaw}` : undefined;
           const paymentMethod = getPaymentMethod();
 
           let hasError = false;
@@ -783,8 +808,11 @@ import { trUi } from '../../i18n/ui.ts';
           if (!fAddr)  { setError(document.getElementById('fAddr'),  tr('Campo obligatorio')); hasError = true; }
           if (!fDept)  { setError(fDeptEl, tr('Selecciona un departamento')); hasError = true; }
           if (!fCity)  { setError(fCityEl, tr('Selecciona una ciudad')); hasError = true; }
-          if (paymentMethod === 'cod' && !fPhoneRaw) {
-            setError(document.getElementById('fPhone'), tr('Requerido para contraentrega')); hasError = true;
+          // En Colombia, celular de 10 dígitos que empieza por 3 (la transportadora llama ahí).
+          if (!fPhoneRaw) {
+            setError(document.getElementById('fPhone'), tr('Campo obligatorio')); hasError = true;
+          } else if (isCoPhone ? !/^3\d{9}$/.test(phoneDigits) : (phoneDigits.length < 6 || phoneDigits.length > 15)) {
+            setError(document.getElementById('fPhone'), tr('Ingrese un celular válido de 10 dígitos')); hasError = true;
           }
           if (hasError) return;
 
@@ -811,6 +839,9 @@ import { trUi } from '../../i18n/ui.ts';
                 customerDocumentType:   fDocType,
                 customerDocumentNumber: fDocNumber,
                 shippingAddress:    fAddr,
+                shippingNeighborhood: fNeighborhood || undefined,
+                shippingReference:  fAddrRef || undefined,
+                shippingNotes:      fShipNote || undefined,
                 shippingCity:       fCity,
                 shippingDepartment: fDept || undefined,
                 shippingDaneCode:   selectedDane() || undefined,
@@ -1121,6 +1152,7 @@ import { trUi } from '../../i18n/ui.ts';
       letter-spacing: .01em;
     }
     .co-req { color: var(--accent); }
+    .co-opt { font-weight: 400; color: var(--muted-fg); }
     .co-input-wrap { position: relative; }
     .co-input-icon {
       position: absolute;

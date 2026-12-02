@@ -454,6 +454,42 @@ export const sendShippingNotificationEmail = async (email, customerName, shipmen
   });
 };
 
+// WhatsApp de servicio al cliente (el mismo del sitio).
+const WHATSAPP_URL = process.env.WHATSAPP_URL || 'https://wa.me/573204981580';
+
+/**
+ * Novedad en la entrega (intento fallido, dirección con error, no entregable).
+ * Le muestra al cliente la dirección registrada para que la confirme o la
+ * corrija antes de que el paquete se devuelva. Un correo por novedad distinta.
+ */
+export const sendShippingIssueEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, issue, address }) => {
+  const trackUrl = `${SITE_URL}/confirmacion?ref=${encodeURIComponent(reference)}`;
+  return sendEmail({
+    to: email,
+    subject: `Novedad en la entrega de su pedido ${reference}`,
+    category: 'order_shipping_issue',
+    idempotencyKey: `order-issue/${reference}/${String(issue || 'novedad').slice(0, 60)}`,
+    html: layout({
+      preheader: 'La transportadora no pudo entregar su pedido. Ayúdenos a confirmar los datos.',
+      heading: 'Necesitamos confirmar su entrega',
+      body: `
+        ${p(greeting(customerName))}
+        ${p('La transportadora reportó una novedad al intentar entregar su pedido. Para que no se devuelva, revise que la dirección esté completa y que podamos comunicarnos con usted.')}
+        ${infoBox([
+          ['Pedido', esc(reference)],
+          ['Novedad', esc(issue || 'Entrega no realizada')],
+          ...(deliveryCompanyName ? [['Transportadora', esc(deliveryCompanyName)]] : []),
+          ...(guideNumber ? [['Número de guía', esc(guideNumber)]] : []),
+          ['Dirección registrada', esc(address || '')],
+        ], 'danger')}
+        ${p('Si algún dato está mal o falta una indicación (apartamento, torre, barrio o punto de referencia), escríbanos por WhatsApp o responda este correo y lo gestionamos con la transportadora.')}
+        ${button(WHATSAPP_URL, 'Escribir por WhatsApp')}
+        ${small(`También puede seguir su pedido en <a href="${trackUrl}" style="color:${C.caramel};">esta página</a>.`)}
+      `,
+    }),
+  });
+};
+
 const ORDER_STATUS_COPY = {
   delivered: {
     subject: (ref) => `Su pedido ${ref} fue entregado`,

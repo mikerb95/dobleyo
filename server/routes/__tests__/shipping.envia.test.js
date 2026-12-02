@@ -18,6 +18,8 @@ vi.mock('../../services/audit.js', () => ({
 vi.mock('../../services/email.js', () => ({
     sendShippingNotificationEmail: vi.fn().mockResolvedValue({ success: true }),
     sendOrderConfirmationEmail: vi.fn().mockResolvedValue({ success: true }),
+    sendOrderStatusEmail: vi.fn().mockResolvedValue({ success: true }),
+    sendShippingIssueEmail: vi.fn().mockResolvedValue({ success: true }),
 }));
 vi.mock('../../services/alerts.js', () => ({ notifyShippingIssue: vi.fn() }));
 vi.mock('../../services/mipaquete.js', () => ({
@@ -78,6 +80,8 @@ process.env.ENVIA_WEBHOOK_TOKEN = 'hook_test';
 const { query } = await import('../../db.js');
 const mipaquete = await import('../../services/mipaquete.js');
 const envia = await import('../../services/envia.js');
+const email = await import('../../services/email.js');
+const alerts = await import('../../services/alerts.js');
 
 let app;
 beforeAll(async () => {
@@ -150,6 +154,28 @@ describe('POST /api/shipping/create (Envia.com)', () => {
             JSON.stringify(['https://s3.envia.com/l.pdf']), 'https://envia.com/t/9988776655', 'pickup_requested', 77]);
     });
 
+    it('manda barrio, indicaciones y la nota del cliente a la guía', async () => {
+        query.mockResolvedValueOnce({ rows: [{
+            ...paidOrder,
+            shipping_neighborhood: 'Laureles', shipping_reference: 'Torre 2, apto 504', shipping_notes: 'Dejar en portería',
+        }] });
+        query.mockResolvedValueOnce({ rows: [] });
+        query.mockResolvedValueOnce({ rows: [{ id: 79 }] });
+        query.mockResolvedValue({ rows: [] });
+        envia.createEnviaLabel.mockResolvedValueOnce({ trackingNumber: '111', labelUrl: null, trackUrl: null, totalPrice: 12000, carrier: 'coordinadora', service: 'ground' });
+        envia.requestEnviaPickup.mockResolvedValueOnce({ confirmation: 'PK-2' });
+
+        const res = await request(app).post('/api/shipping/create').send({
+            ...quoteBody, deliveryCompanyId: 'envia:coordinadora:ground',
+        });
+
+        expect(res.status).toBe(201);
+        expect(envia.createEnviaLabel).toHaveBeenCalledWith(expect.objectContaining({
+            receiver: expect.objectContaining({ street: 'Cra 18 # 10-45', district: 'Laureles', reference: 'Torre 2, apto 504' }),
+            comments: 'Pedido DY-1 · Dejar en portería',
+        }));
+    });
+
     it('deja el envío en error si Envia rechaza la guía', async () => {
         query.mockResolvedValueOnce({ rows: [paidOrder] });
         query.mockResolvedValueOnce({ rows: [] });
@@ -198,5 +224,59 @@ describe('POST /api/shipping/envia/webhook', () => {
         expect(res.status).toBe(200);
         expect(query.mock.calls[0][1]).toEqual(['9988776655']);
         expect(query.mock.calls[1][0]).toContain('raw_payload');
+    });
+});
+
+describe('novedades de entrega (Envia.com)', () => {
+    const shipmentRow = {
+        id: 3, order_id: 5, provider: 'envia', guide_number: '9988776655', status: 'in_transit',
+        delivery_company_name: 'Coordinadora · Terrestre',
+        reference: 'DY-1', customer_name: 'Ana Gómez', customer_email: 'ana@test.co',
+        shipping_address: 'Cra 18 # 10-45', shipping_city: 'Medellín', shipping_department: 'Antioquia',
+        shipping_neighborhood: 'Laureles', shipping_reference: null,
+    };
+
+    function refreshWith(events, status = 'in_transit') {
+        query.mockResolvedValueOnce({ rows: [shipmentRow] });     // envío + pedido
+        query.mockResolvedValue({ rows: [] });                    // updates, eventos
+        envia.trackEnvia.mockResolvedValueOnce(new Map([['9988776655', { statusId: 21 }]]));
+        envia.enviaGuideToEvents.mockReturnValueOnce(events);
+        envia.mapEnviaStatus.mockReturnValueOnce(status);
+        return request(app).post('/api/shipping/3/refresh');
+    }
+
+    it('le escribe al cliente si hay error en la dirección', async () => {
+        const res = await refreshWith([{ updateState: 'Novedad: Error en la dirección', description: null, date: null }]);
+
+        expect(res.status).toBe(200);
+        expect(alerts.notifyShippingIssue).toHaveBeenCalled();
+        expect(email.sendShippingIssueEmail).toHaveBeenCalledWith('ana@test.co', 'Ana Gómez', expect.objectContaining({
+            reference: 'DY-1',
+            guideNumber: '9988776655',
+            issue: 'Error en la dirección',
+            address: 'Cra 18 # 10-45, Barrio Laureles · Medellín, Antioquia',
+        }));
+    });
+
+    it('no le escribe por pérdida o devolución: solo alerta al equipo', async () => {
+        await refreshWith([{ updateState: 'Novedad: Perdido', description: null, date: null }]);
+        expect(alerts.notifyShippingIssue).toHaveBeenCalled();
+        expect(email.sendShippingIssueEmail).not.toHaveBeenCalled();
+    });
+
+    it('no le escribe si el mismo refresco ya trae el pedido entregado', async () => {
+        await refreshWith([{ updateState: 'Novedad: 1 intento de entrega', description: null, date: null }], 'delivered');
+        expect(email.sendShippingIssueEmail).not.toHaveBeenCalled();
+    });
+});
+
+describe('isCustomerActionableIssue', () => {
+    it('distingue las novedades que el cliente puede resolver', async () => {
+        const { isCustomerActionableIssue } = await import('../shipping.js');
+        expect(isCustomerActionableIssue({ updateState: 'Novedad: 2 intentos de entrega' })).toBe(true);
+        expect(isCustomerActionableIssue({ updateState: 'Entrega fallida', description: 'Dirección incompleta' })).toBe(true);
+        expect(isCustomerActionableIssue({ updateState: 'Novedad: Rechazado por el destinatario' })).toBe(false);
+        expect(isCustomerActionableIssue({ updateState: 'Devuelto al remitente' })).toBe(false);
+        expect(isCustomerActionableIssue({ updateState: 'En tránsito' })).toBe(false);
     });
 });
