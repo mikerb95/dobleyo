@@ -98,6 +98,8 @@ const steps = [
   { name: 'MercadoLibre: centralizador de stock', run: () => runFn('create_ml_stock_sync.js', 'createMlStockSync') },
   // Asistente con IA del panel: conversaciones, consumo, auditoría y topes (docs/plan-asistente.md).
   { name: 'Asistente del panel', run: () => runFn('create_asistente_tables.js', 'createAsistenteTables') },
+  // Barrio, indicaciones, nota y cotización de Envia elegida en el checkout.
+  { name: 'Datos de entrega y cotización en customer_orders', run: () => runFn('add_order_delivery_details.js', 'addOrderDeliveryDetails') },
 ];
 
 async function runAll() {

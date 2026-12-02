@@ -14,7 +14,9 @@ import { findMunicipality } from '../utils/coLocations.js';
  *
  * El precio mostrado viaja firmado (HMAC) del checkout al POST /api/orders, así
  * el cliente paga exactamente lo que vio y el servidor no confía en un número
- * que venga del navegador.
+ * que venga del navegador. El token también lleva la oferta elegida
+ * (transportadora, servicio y días) para que el pedido la guarde y /admin/envios
+ * genere la guía con la misma.
  */
 
 export const FREE_SHIPPING_FROM_COP = 120000;
@@ -66,30 +68,65 @@ function sign(data, expiresAt) {
     return crypto.createHmac('sha256', signingKey()).update(`${data}|${expiresAt}`).digest('base64url');
 }
 
-export function signQuote(quote, now = Date.now()) {
-    const expiresAt = now + QUOTE_TTL_MS;
-    return `${quote.cost}.${expiresAt}.${sign(payload(quote), expiresAt)}`;
+// Oferta elegida, compacta para que el token quepa en el pedido.
+function encodeCarrier(carrier) {
+    if (!carrier?.carrierId) return '';
+    const data = { i: String(carrier.carrierId).slice(0, 80), n: String(carrier.carrierName || '').slice(0, 80) };
+    if (Number(carrier.etaDays) > 0) data.e = Math.round(Number(carrier.etaDays));
+    return Buffer.from(JSON.stringify(data)).toString('base64url');
 }
 
-/** Devuelve el costo firmado si el token corresponde a este destino/peso/pago; si no, null. */
-export function verifyQuoteToken(token, { daneCode, weightKg, isCod }, now = Date.now()) {
+function decodeCarrier(meta) {
+    if (!meta) return null;
+    try {
+        const data = JSON.parse(Buffer.from(meta, 'base64url').toString('utf8'));
+        if (!data?.i) return null;
+        return { carrierId: String(data.i), carrierName: data.n ? String(data.n) : null, etaDays: Number(data.e) > 0 ? Number(data.e) : null };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Token `costo.vence.firma[.oferta]`. La oferta ({ carrierId, carrierName,
+ * etaDays }) es opcional y entra en la firma.
+ */
+export function signQuote(quote, now = Date.now()) {
+    const expiresAt = now + QUOTE_TTL_MS;
+    const meta = encodeCarrier(quote.carrier);
+    const data = payload(quote) + (meta ? `|${meta}` : '');
+    return `${quote.cost}.${expiresAt}.${sign(data, expiresAt)}${meta ? `.${meta}` : ''}`;
+}
+
+/**
+ * Lee un token que corresponda a este destino/peso/pago. Devuelve
+ * { cost, carrier } (carrier puede ser null) o null si no es válido.
+ */
+export function readQuoteToken(token, { daneCode, weightKg, isCod }, now = Date.now()) {
     if (!token || !signingKey()) return null;
-    const [costStr, expStr, mac] = String(token).split('.');
+    const [costStr, expStr, mac, meta = ''] = String(token).split('.');
     const cost = Number(costStr);
     const expiresAt = Number(expStr);
     if (!Number.isInteger(cost) || cost < 0 || !Number.isFinite(expiresAt) || expiresAt < now || !mac) return null;
-    const expected = Buffer.from(sign(payload({ daneCode, weightKg, isCod, cost }), expiresAt));
+    const data = payload({ daneCode, weightKg, isCod, cost }) + (meta ? `|${meta}` : '');
+    const expected = Buffer.from(sign(data, expiresAt));
     const given = Buffer.from(mac);
     if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
-    return cost;
+    return { cost, carrier: decodeCarrier(meta) };
+}
+
+/** Devuelve el costo firmado si el token corresponde a este destino/peso/pago; si no, null. */
+export function verifyQuoteToken(token, opts, now = Date.now()) {
+    const read = readQuoteToken(token, opts, now);
+    return read ? read.cost : null;
 }
 
 /**
  * Cotiza el envío pagado (sin aplicar el umbral de envío gratis).
- * Devuelve { cost, source: 'envia' | 'flat', carrier, etaDays }.
+ * Devuelve { cost, source: 'envia' | 'flat', carrier, carrierId, etaDays }.
  */
 export async function quoteCheckoutShipping({ daneCode, weightKg, isCod = false, collectionCop = 0, declaredValueCop = 0 }) {
-    const flat = { cost: FLAT_SHIPPING_COP, source: 'flat', carrier: null, etaDays: null };
+    const flat = { cost: FLAT_SHIPPING_COP, source: 'flat', carrier: null, carrierId: null, etaDays: null };
     const origin = process.env.ENVIA_ORIGIN_DANE || process.env.MIPAQUETE_ORIGIN_DANE;
     if (!isEnviaConfigured() || !origin || !findMunicipality(daneCode)) return flat;
 
@@ -119,6 +156,7 @@ export async function quoteCheckoutShipping({ daneCode, weightKg, isCod = false,
             cost: roundUpTo100(best.total),
             source: 'envia',
             carrier: best.deliveryCompanyName,
+            carrierId: best.deliveryCompanyId,
             etaDays: best.shippingTime ? Math.max(1, Math.round(best.shippingTime / 1440)) : null,
         };
         cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
@@ -129,22 +167,33 @@ export async function quoteCheckoutShipping({ daneCode, weightKg, isCod = false,
     }
 }
 
+/** Oferta de Envia en el formato que guarda el pedido (null con tarifa fija). */
+export function carrierFromQuote(quote) {
+    if (!quote || quote.source !== 'envia' || !quote.carrierId) return null;
+    return { carrierId: quote.carrierId, carrierName: quote.carrier || null, etaDays: quote.etaDays || null };
+}
+
 /**
  * Envío de un pedido en COP. Usa el token firmado si coincide; si no, cotiza.
- * Devuelve { shipping, source }.
+ * Devuelve { shipping, source, quote }: quote es la oferta de Envia que vio el
+ * cliente ({ carrierId, carrierName, etaDays, cost }) o null. Con envío gratis
+ * shipping es 0, pero quote conserva lo que cuesta la guía.
  */
 export async function resolveOrderShipping({ discountedSubtotal, daneCode, items, products, isCod, quoteToken }) {
-    if (discountedSubtotal >= FREE_SHIPPING_FROM_COP) return { shipping: 0, source: 'free' };
-    if (!daneCode) return { shipping: FLAT_SHIPPING_COP, source: 'flat' };
+    const free = discountedSubtotal >= FREE_SHIPPING_FROM_COP;
+    if (!daneCode) return { shipping: free ? 0 : FLAT_SHIPPING_COP, source: free ? 'free' : 'flat', quote: null };
 
     const weightKg = packageWeightKg(items, products);
-    const signed = verifyQuoteToken(quoteToken, { daneCode, weightKg, isCod });
-    if (signed != null) return { shipping: signed, source: 'quote' };
+    const signed = readQuoteToken(quoteToken, { daneCode, weightKg, isCod });
+    const signedQuote = signed?.carrier ? { ...signed.carrier, cost: signed.cost } : null;
+    if (free) return { shipping: 0, source: 'free', quote: signedQuote };
+    if (signed) return { shipping: signed.cost, source: 'quote', quote: signedQuote };
 
     const quote = await quoteCheckoutShipping({
         daneCode, weightKg, isCod,
         collectionCop: discountedSubtotal + FLAT_SHIPPING_COP,
         declaredValueCop: discountedSubtotal,
     });
-    return { shipping: quote.cost, source: quote.source };
+    const carrier = carrierFromQuote(quote);
+    return { shipping: quote.cost, source: quote.source, quote: carrier ? { ...carrier, cost: quote.cost } : null };
 }
