@@ -2,6 +2,14 @@
 
 ---
 
+## 2026-12-01: Tiempo de entrega estimado en el checkout (Agente: Claude)
+
+### Cambios
+- **Resumen del checkout** (`src/components/commerce/CheckoutView.astro`): debajo de la línea de envío aparece "Entrega estimada: N días" con el `etaDays` de la oferta de Envia que ya devolvía `POST /api/shipping/checkout-quote`. Se oculta con tarifa fija (sin estimado) o mientras no hay ciudad. Textos EN en `src/i18n/ui.ts`.
+- Con envío gratis ahora también se cotiza al elegir la ciudad, solo para tener el estimado: el costo sigue en cero (el servidor aplica el umbral antes de leer el token) y el botón de pagar no espera esa cotización.
+
+---
+
 ## 2026-11-30: App de registro paso a paso para el celular (Agente: Claude)
 
 ### Contexto
