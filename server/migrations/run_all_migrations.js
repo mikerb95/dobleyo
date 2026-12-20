@@ -100,6 +100,8 @@ const steps = [
   { name: 'Asistente del panel', run: () => runFn('create_asistente_tables.js', 'createAsistenteTables') },
   // Barrio, indicaciones, nota y cotización de Envia elegida en el checkout.
   { name: 'Datos de entrega y cotización en customer_orders', run: () => runFn('add_order_delivery_details.js', 'addOrderDeliveryDetails') },
+  // App de ingreso con IA: ficha técnica en products y caché de fichas leídas.
+  { name: 'Ingreso de productos con IA', run: () => runFn('add_ingreso_productos.js', 'addIngresoProductos') },
 ];
 
 async function runAll() {

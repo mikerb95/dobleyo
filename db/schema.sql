@@ -127,6 +127,15 @@ CREATE TABLE IF NOT EXISTS products (
     dimensions VARCHAR(100), -- Dimensiones para accesorios
     meta_keywords TEXT, -- SEO
     meta_description TEXT, -- SEO
+    -- Ficha técnica (app de ingreso, migración add_ingreso_productos.js)
+    variety TEXT, -- Para cafés: Geisha, Caturra, Pink Bourbon...
+    altitude_min INTEGER, -- msnm
+    altitude_max INTEGER, -- msnm
+    producer TEXT,
+    farm TEXT,
+    sca_score REAL,
+    brand TEXT, -- Para accesorios: marca
+    description_en TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL
 );
