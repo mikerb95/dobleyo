@@ -1,5 +1,5 @@
 /**
- * Scripts de la homepage: newsletter del hero/bloque + botones "+" del grid showcase.
+ * Scripts de la homepage: newsletter del bloque + botones de compra de la vitrina y el estante de cacao.
  * Externalizado (servido desde 'self') para cumplir la CSP estricta sin 'unsafe-inline'.
  */
 
@@ -41,16 +41,16 @@ function initHomeNewsletter() {
   });
 }
 
-// Botones "+" del grid showcase → carrito
+// Botones de compra de la portada (vitrina de cafés y estante de cacao) → carrito
 function initHomeShowcase() {
-  const grid = document.querySelector(".cs-grid");
-  if (!grid || grid.dataset.jsInit) return;
-  grid.dataset.jsInit = "1";
-  grid.addEventListener("click", (e) => {
-    const btn = e.target.closest(".btn-add");
-    if (!btn) return;
-    const { id, name, price, image } = btn.dataset;
-    if (id && name && price && image && window.Cart) {
+  document.querySelectorAll("[data-shop-grid]").forEach((grid) => {
+    if (grid.dataset.jsInit) return;
+    grid.dataset.jsInit = "1";
+    grid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-add]");
+      if (!btn || btn.disabled) return;
+      const { id, name, price, image } = btn.dataset;
+      if (!(id && name && price && image && window.Cart)) return;
       window.Cart.addToCart({
         id,
         name,
@@ -58,10 +58,17 @@ function initHomeShowcase() {
         image,
         qty: 1,
       });
-      // feedback visual breve
-      btn.classList.add("cs-card__add--added");
-      setTimeout(() => btn.classList.remove("cs-card__add--added"), 900);
-    }
+      // Confirmación breve: color y, si el botón tiene texto, "Agregado"
+      const label = btn.querySelector("[data-add-label]");
+      const original = label ? label.textContent : null;
+      if (label) label.textContent = label.dataset.added || original;
+      btn.classList.add("is-added");
+      clearTimeout(btn._addedTimer);
+      btn._addedTimer = setTimeout(() => {
+        btn.classList.remove("is-added");
+        if (label) label.textContent = original;
+      }, 1400);
+    });
   });
 }
 

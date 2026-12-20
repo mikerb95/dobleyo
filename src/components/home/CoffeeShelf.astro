@@ -1,0 +1,465 @@
+---
+/**
+ * Vitrina de cafés de la portada (solo ES): el producto primero, justo debajo
+ * del hero. Cada tarjeta enlaza a su ficha, cambia a la foto de ambiente al
+ * pasar el cursor y se compra desde aquí con "Agregar al carrito". La última
+ * celda invita a la suscripción con el descuento real del entorno.
+ *
+ * El clic de los botones lo maneja public/assets/js/home.js ([data-shop-grid]).
+ */
+import Stars from "../Stars.astro";
+import Icon from "../Icon.astro";
+import { getRating, formatWeight, stockLabel, getStockLevel } from "../../lib/products.ts";
+import { formatCop } from "../../lib/money.ts";
+
+interface Props {
+  products: any[];
+  subDiscount: number;
+}
+
+const { products, subDiscount } = Astro.props;
+
+// Primera foto de ambiente de la galería (columna `images`, JSON)
+const altImage = (p: any): string | null => {
+  try {
+    const list = typeof p.images === "string" ? JSON.parse(p.images) : p.images;
+    return Array.isArray(list) && typeof list[0] === "string" ? list[0] : null;
+  } catch {
+    return null;
+  }
+};
+
+// Primera frase de la descripción. No corta en "m.s.n.m. en": solo parte
+// cuando tras el punto viene mayúscula.
+const lead = (text: unknown): string | null => {
+  if (typeof text !== "string" || !text.trim()) return null;
+  return text.trim().split(/\.\s+(?=[A-ZÁÉÍÓÚÑ])/)[0].replace(/\.?$/, ".");
+};
+
+const roastLabel = (r: unknown) => (typeof r === "string" && r ? `Tueste ${r.toLowerCase()}` : null);
+---
+
+<section class="shop" aria-labelledby="shopTitle">
+  <div class="container">
+    <header class="shop__head">
+      <div>
+        <p class="shop__eyebrow">Cafés de origen</p>
+        <h2 id="shopTitle" class="shop__title">Origen único, tueste fresco</h2>
+      </div>
+      <a href="/tienda" class="shop__all">
+        Ver toda la tienda <Icon name="arrow-right" size={16} />
+      </a>
+    </header>
+
+    <div class="shop__grid" data-count={products.length} data-shop-grid>
+      {products.map((p) => {
+        const href = `/producto/${p.id}`;
+        const alt = altImage(p);
+        const rating = getRating(p);
+        const weight = formatWeight(p, "es");
+        const level = getStockLevel(p);
+        const stock = stockLabel(p, "es");
+        const meta = [p.origin, p.process, roastLabel(p.roast)].filter(Boolean);
+        const desc = lead(p.description);
+        return (
+          <article class="pc">
+            <a href={href} class:list={["pc__media", { "pc__media--swap": alt }]} tabindex="-1" aria-hidden="true">
+              <img src={p.image} alt="" class="pc__img" loading="lazy" width="600" height="600" />
+              {alt && <img src={alt} alt="" class="pc__img pc__img--alt" loading="lazy" width="600" height="600" />}
+              {p.bestseller ? <span class="pc__flag">Más vendido</span> : p.new ? <span class="pc__flag pc__flag--new">Nuevo</span> : null}
+              {stock && <span class={`pc__stock pc__stock--${level}`}>{stock}</span>}
+            </a>
+            <div class="pc__body">
+              {meta.length > 0 && (
+                <p class="pc__meta">
+                  {meta.map((m, i) => (
+                    <>
+                      {i > 0 && <span class="pc__dot" aria-hidden="true" />}
+                      <span>{m}</span>
+                    </>
+                  ))}
+                </p>
+              )}
+              <h3 class="pc__name"><a href={href}>{p.name}</a></h3>
+              {rating && (
+                <Stars value={rating.value} count={rating.count} fromReviews={rating.fromReviews} lang="es" />
+              )}
+              {desc && <p class="pc__desc">{desc}</p>}
+              <div class="pc__buy">
+                <p class="pc__price">
+                  <strong>{formatCop(p.price, "es")}</strong>
+                  {weight && <span>{weight}</span>}
+                </p>
+                <button
+                  type="button"
+                  class="pc__add"
+                  data-add
+                  data-id={p.id}
+                  data-name={p.name}
+                  data-price={p.price}
+                  data-image={p.image}
+                  disabled={level === "out" || undefined}
+                >
+                  <Icon name="package" size={18} />
+                  <span data-add-label data-added="Agregado">{level === "out" ? "Agotado" : "Agregar al carrito"}</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+
+      <aside class="sub" aria-labelledby="subTitle">
+        <img
+          src="/assets/img/cafe/pitalito-sidra-molino.webp"
+          alt=""
+          class="sub__photo"
+          loading="lazy"
+          width="600"
+          height="600"
+        />
+        <div class="sub__body">
+          <p class="sub__eyebrow">Suscripción</p>
+          <h3 id="subTitle" class="sub__title">Que nunca le falte café</h3>
+          <p class="sub__text">
+            Elija su café y reciba bolsas recién tostadas en casa. Pause o cancele cuando quiera.
+          </p>
+
+          <!-- Calendario de envíos: una bolsa hoy, otra el día 15 y otra el 30 -->
+          <svg class="sub__plan" viewBox="0 0 240 62" aria-hidden="true">
+            <path class="sub__plan-line" d="M20 24 H220" />
+            {[20, 120, 220].map((x) => (
+              <g transform={`translate(${x} 24)`}>
+                <path class="sub__plan-bag" d="M-8 -9 h16 l1.5 20 a2 2 0 0 1 -2 2 h-15 a2 2 0 0 1 -2 -2 z" />
+                <path class="sub__plan-seal" d="M-8 -5 h16" />
+                <circle class="sub__plan-dot" cy="3" r="2.4" />
+              </g>
+            ))}
+            <text x="20" y="56">Hoy</text>
+            <text x="120" y="56">Día 15</text>
+            <text x="220" y="56">Día 30</text>
+          </svg>
+
+          <ul class="sub__perks">
+            <li><Icon name="percent" size={16} /> {subDiscount} % de descuento en cada envío</li>
+            <li><Icon name="calendar" size={16} /> Cada 15 o 30 días</li>
+            <li><Icon name="truck" size={16} /> Despacho a todo el país</li>
+          </ul>
+          <a href="/suscripcion" class="sub__cta">
+            Armar mi suscripción <Icon name="arrow-right" size={16} />
+          </a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+  .shop {
+    padding: var(--space-12) 0;
+  }
+  .shop__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin-bottom: var(--space-8);
+  }
+  .shop__eyebrow {
+    margin: 0 0 var(--space-2);
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .shop__title {
+    margin: 0;
+    font-size: clamp(1.6rem, 3.4vw, 2.4rem);
+    line-height: 1.1;
+    color: var(--coffee);
+  }
+  .shop__all {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .shop__all:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Móvil: una columna. Tableta: dos y la suscripción a lo ancho.
+     Escritorio: cafés grandes y la suscripción más angosta al lado. */
+  .shop__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+  @media (min-width: 768px) {
+    .shop__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .shop__grid[data-count="2"] .sub { grid-column: 1 / -1; }
+  }
+  @media (min-width: 1024px) {
+    .shop__grid[data-count="1"] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+    .shop__grid[data-count="2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); }
+    .shop__grid[data-count="3"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .shop__grid[data-count="2"] .sub { grid-column: auto; }
+  }
+
+  /* ---------- Tarjeta de café ---------- */
+  .pc {
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
+  }
+  .pc:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-3px);
+  }
+  .pc__media {
+    position: relative;
+    display: block;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--cream);
+  }
+  .pc__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity .5s var(--ease), transform .6s var(--ease);
+  }
+  .pc__img--alt { opacity: 0; }
+  .pc:hover .pc__img { transform: scale(1.03); }
+  .pc:hover .pc__media--swap .pc__img--alt { opacity: 1; }
+
+  .pc__flag {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    padding: .3rem .65rem;
+    border-radius: var(--radius-sm);
+    background: var(--coffee);
+    color: var(--accent-contrast);
+    font-family: var(--font-body);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .pc__flag--new { background: var(--leaf); }
+  .pc__stock {
+    position: absolute;
+    bottom: var(--space-4);
+    left: var(--space-4);
+    padding: .25rem .6rem;
+    border-radius: 99px;
+    font-family: var(--font-body);
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .pc__stock--low { background: var(--warning-bg); color: var(--caramel-deep); border: 1px solid var(--warning-border); }
+  .pc__stock--out { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); }
+
+  .pc__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-5);
+  }
+  .pc__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .2rem .5rem;
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .pc__dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .5;
+  }
+  .pc__name {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+    line-height: 1.15;
+    color: var(--coffee);
+  }
+  .pc__name a { color: inherit; text-decoration: none; }
+  .pc__name a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .pc__desc {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--muted-fg);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .pc__buy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: auto;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+  .pc__price {
+    display: flex;
+    align-items: baseline;
+    gap: .45rem;
+    margin: 0;
+    font-family: var(--font-body);
+  }
+  .pc__price strong { font-size: 1.3rem; color: var(--coffee); }
+  .pc__price span { font-size: var(--text-sm); color: var(--muted-fg); }
+  .pc__add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 46px;
+    padding: 0 1.15rem;
+    border: none;
+    border-radius: 99px;
+    background: var(--coffee);
+    color: var(--accent-contrast);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background var(--dur) var(--ease), transform .15s var(--ease);
+  }
+  .pc__add:hover { background: var(--accent); }
+  .pc__add:active { transform: scale(.97); }
+  .pc__add:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .pc__add.is-added { background: var(--leaf); }
+  .pc__add:disabled { background: var(--border); color: var(--muted-fg); cursor: not-allowed; }
+  @media (max-width: 479px) {
+    .pc__add { flex: 1 1 100%; }
+  }
+
+  /* ---------- Suscripción ---------- */
+  .sub {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--espresso);
+    color: rgba(var(--cream-rgb), .78);
+  }
+  .sub__photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .sub__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+  /* Escritorio: la foto ocupa el alto que sobra para alinear con los cafés */
+  @media (min-width: 1024px) {
+    .sub__photo { flex: 1 1 0; min-height: 150px; aspect-ratio: auto; }
+  }
+  /* Tableta con la suscripción a lo ancho: foto a la izquierda */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .shop__grid[data-count="2"] .sub { flex-direction: row; }
+    .shop__grid[data-count="2"] .sub__photo { width: 42%; aspect-ratio: auto; }
+    .shop__grid[data-count="2"] .sub__body { flex: 1; }
+  }
+  .sub__eyebrow {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--caramel);
+  }
+  .sub__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+    line-height: 1.1;
+    color: var(--cream);
+  }
+  .sub__text { margin: 0; font-size: var(--text-sm); line-height: 1.6; }
+
+  .sub__plan { width: 100%; max-width: 260px; margin: var(--space-1) 0 0; overflow: visible; }
+  .sub__plan-line { stroke: rgba(var(--cream-rgb), .25); stroke-width: 1.5; stroke-dasharray: 4 5; fill: none; }
+  .sub__plan-bag { fill: var(--cream); }
+  .sub__plan-seal { stroke: var(--espresso); stroke-width: 1.2; }
+  .sub__plan-dot { fill: var(--caramel); }
+  .sub__plan text {
+    fill: rgba(var(--cream-rgb), .7);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-anchor: middle;
+  }
+
+  .sub__perks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .sub__perks li { display: flex; align-items: center; gap: .55rem; color: var(--cream); }
+  .sub__perks :global(svg) { color: var(--caramel); flex-shrink: 0; }
+
+  .sub__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 46px;
+    margin-top: var(--space-2);
+    padding: 0 1.25rem;
+    border-radius: 99px;
+    background: var(--cream);
+    color: var(--espresso);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background var(--dur) var(--ease);
+  }
+  .sub__cta:hover { background: var(--caramel); color: var(--accent-contrast); }
+  .sub__cta:focus-visible { outline: 2px solid var(--caramel); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pc, .pc__img, .pc__add { transition: none; }
+    .pc:hover, .pc:hover .pc__img { transform: none; }
+  }
+</style>

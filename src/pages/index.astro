@@ -1,24 +1,17 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import Stars from "../components/Stars.astro";
 import HomeHero from "../components/home/HomeHero.astro";
 import OriginStrip from "../components/home/OriginStrip.astro";
 import TraceJourney from "../components/home/TraceJourney.astro";
 import Manifesto from "../components/home/Manifesto.astro";
 import HomeFarms from "../components/home/HomeFarms.astro";
 import WhyGrid from "../components/home/WhyGrid.astro";
+import CoffeeShelf from "../components/home/CoffeeShelf.astro";
+import CacaoShelf from "../components/home/CacaoShelf.astro";
 import { getFeaturedLot } from "../lib/lot.server.ts";
 import { products as staticProducts } from "../data/products.ts";
 import { getCanonicalUrl, getHreflangPair } from "../i18n/index.ts";
 import { reviewAggregateSql } from "../lib/products.server.ts";
-import {
-  getRating,
-  getNotes,
-  formatWeight,
-  stockLabel,
-  getStockLevel,
-} from "../lib/products.ts";
-import { SHOW_CUPPING } from "../lib/flags.ts";
 
 const _hreflang = getHreflangPair("/");
 
@@ -45,8 +38,8 @@ let coffeeProducts: any[] = [];
 try {
   const { query } = await import("../../server/db.js");
   const result = await query(
-    `SELECT p.id, p.slug, p.name, p.origin, p.process, p.roast, p.price, p.rating,
-            p.tasting_notes, p.weight, p.weight_unit,
+    `SELECT p.id, p.slug, p.name, p.description, p.origin, p.process, p.roast, p.price, p.rating,
+            p.tasting_notes, p.weight, p.weight_unit, p.images,
             p.is_bestseller AS bestseller, p.is_new AS new, p.image_url AS image,
             p.stock_quantity AS stock,
             ${reviewAggregateSql("p")}
@@ -65,6 +58,23 @@ if (!coffeeProducts.length) {
     .filter((p) => p.category === "Cafés")
     .slice(0, 3);
 }
+
+// Línea de cacao para el estante (sin fallback: si la BD no responde, no se muestra)
+let cacaoProducts: any[] = [];
+try {
+  const { query } = await import("../../server/db.js");
+  const result = await query(
+    `SELECT id, name, price, weight, weight_unit, image_url AS image, stock_quantity AS stock
+     FROM products
+     WHERE is_active = 1 AND category = 'cacao'
+     ORDER BY is_bestseller DESC, price ASC
+     LIMIT 5`
+  );
+  cacaoProducts = result.rows;
+} catch (_) {}
+
+// Descuento de suscriptor: el mismo que aplica /suscripcion
+const subDiscount = parseInt(process.env.SUBSCRIPTION_DISCOUNT_PERCENT || "10", 10);
 
 // Fincas destacadas
 let featuredFarms: any[] = [];
@@ -108,7 +118,7 @@ try {
     `SELECT r.reviewer_name, r.rating, r.comment, p.name AS product_name
      FROM product_reviews r
      JOIN products p ON p.id = r.product_id
-     WHERE r.is_approved = 1 AND r.comment IS NOT NULL AND r.comment != ''
+     WHERE r.is_approved = 1 AND p.is_active = 1 AND r.comment IS NOT NULL AND r.comment != ''
      ORDER BY r.created_at DESC LIMIT 3`
   );
   featuredReviews = result.rows;
@@ -126,82 +136,38 @@ try {
 
   <OriginStrip lang="es" />
 
-  <!-- Cafés en venta -->
-  <section class="cs-section" aria-labelledby="csSectionTitle">
-    <div class="cs-header container">
-      <div>
-        <p class="cs-eyebrow">Nuestros cafés</p>
-        <h2 id="csSectionTitle" class="cs-title">Origen único, tueste fresco</h2>
-      </div>
-      <a href="/tienda" class="cs-all-link">Ver todos los productos →</a>
-    </div>
+  <!-- Tienda primero: cafés (con suscripción) y cacao -->
+  <CoffeeShelf products={coffeeProducts} subDiscount={subDiscount} />
 
-    <div class="cs-grid container">
-      {
-        coffeeProducts.map((p) => {
-          const rating = getRating(p);
-          const notes = SHOW_CUPPING ? getNotes(p, "es") : [];
-          const weight = formatWeight(p, "es");
-          const stockLevel = getStockLevel(p);
-          const stock = stockLabel(p, "es");
-          return (
-          <article class="cs-card">
-            <div class="cs-card__img-wrap">
-              <img src={p.image} alt={p.name} class="cs-card__img" loading="lazy" width="400" height="480" />
-              {p.bestseller && <span class="cs-card__flag">Más vendido</span>}
-              {p.new && !p.bestseller && <span class="cs-card__flag cs-card__flag--new">Nuevo</span>}
-              {stock && (
-                <span class={`cs-card__stock cs-card__stock--${stockLevel}`}>{stock}</span>
-              )}
-            </div>
-            <div class="cs-card__body">
-              <p class="cs-card__meta">
-                {p.origin}
-                {p.process && <span class="cs-card__dot" aria-hidden="true">·</span>}
-                {p.process && <span>{p.process}</span>}
-              </p>
-              <h3 class="cs-card__name">{p.name}</h3>
-              {rating && (
-                <Stars
-                  value={rating.value}
-                  count={rating.count}
-                  fromReviews={rating.fromReviews}
-                  lang="es"
-                />
-              )}
-              {notes.length > 0 && (
-                <ul class="cs-card__notes" aria-label="Notas de cata">
-                  {notes.map((n) => (
-                    <li class="cs-card__note">{n}</li>
-                  ))}
-                </ul>
-              )}
-              <div class="cs-card__footer">
-                <span class="cs-card__pricing">
-                  <span class="cs-card__price">${p.price.toLocaleString("es-CO")}</span>
-                  {weight && <span class="cs-card__weight">{weight}</span>}
-                </span>
-                <button
-                  class="cs-card__add btn-add"
-                  aria-label={`Agregar ${p.name} al carrito`}
-                  data-id={p.id}
-                  data-name={p.name}
-                  data-price={p.price}
-                  data-image={p.image}
-                  disabled={stockLevel === "out" || undefined}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                  </svg>
-                </button>
+  <CacaoShelf products={cacaoProducts} />
+
+  <!-- Reseñas -->
+  {featuredReviews.length > 0 && (
+    <section class="reviews-home" aria-labelledby="reviewsHomeTitle">
+      <div class="container">
+        <div class="reviews-home-header">
+          <p class="reviews-eyebrow">Lo que dicen nuestros clientes</p>
+          <h2 id="reviewsHomeTitle" class="reviews-home-title">Reseñas verificadas</h2>
+        </div>
+        <div class="reviews-home-grid">
+          {featuredReviews.map((r: any) => (
+            <div class="review-home-card">
+              <div class="review-home-card__stars" aria-label={`${r.rating} estrellas`}>
+                {"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}
+              </div>
+              <p class="review-home-card__comment">"{r.comment}"</p>
+              <div class="review-home-card__meta">
+                <strong>{r.reviewer_name}</strong>
+                {r.product_name && <span>sobre {r.product_name}</span>}
               </div>
             </div>
-          </article>
-          );
-        })
-      }
-    </div>
-  </section>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <WhyGrid lang="es" lot={featuredLot} />
 
   <!-- Del grano a tu taza: el recorrido del lote destacado -->
   <TraceJourney lang="es" lot={featuredLot} />
@@ -209,8 +175,6 @@ try {
   <Manifesto lang="es" />
 
   <HomeFarms lang="es" farms={featuredFarms} />
-
-  <WhyGrid lang="es" lot={featuredLot} />
 
   <!-- Kits de regalo -->
   {featuredKits.length > 0 && (
@@ -307,32 +271,6 @@ try {
     </section>
   )}
 
-  <!-- Reseñas -->
-  {featuredReviews.length > 0 && (
-    <section class="reviews-home" aria-labelledby="reviewsHomeTitle">
-      <div class="container">
-        <div class="reviews-home-header">
-          <p class="reviews-eyebrow">Lo que dicen nuestros clientes</p>
-          <h2 id="reviewsHomeTitle" class="reviews-home-title">Reseñas verificadas</h2>
-        </div>
-        <div class="reviews-home-grid">
-          {featuredReviews.map((r: any) => (
-            <div class="review-home-card">
-              <div class="review-home-card__stars" aria-label={`${r.rating} estrellas`}>
-                {"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}
-              </div>
-              <p class="review-home-card__comment">"{r.comment}"</p>
-              <div class="review-home-card__meta">
-                <strong>{r.reviewer_name}</strong>
-                {r.product_name && <span>sobre {r.product_name}</span>}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )}
-
   <!-- Script: newsletter de home -->
   <!-- Newsletter + botones "+" del grid (externalizado por CSP estricta) -->
   <script is:inline src="/assets/js/home.js"></script>
@@ -340,219 +278,6 @@ try {
     import "../scripts/home/index.ts";
   </script>
   <style>
-    /* =============================================
-       COFFEE SECTION
-    ============================================= */
-    .cs-section {
-      padding: 4rem 0;
-      border-top: 1px solid var(--border);
-    }
-    .cs-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 1rem;
-      margin-bottom: 2.5rem;
-      flex-wrap: wrap;
-    }
-    .cs-eyebrow {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: .7rem;
-      font-weight: 600;
-      letter-spacing: .14em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin: 0 0 .5rem;
-    }
-    .cs-title {
-      font-size: clamp(1.4rem, 3vw, 2rem);
-      color: var(--coffee);
-      margin: 0;
-      line-height: 1.1;
-    }
-    .cs-all-link {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: .85rem;
-      font-weight: 600;
-      color: var(--accent);
-      text-decoration: none;
-      white-space: nowrap;
-      padding-bottom: 1px;
-      border-bottom: 1px solid transparent;
-      transition: border-color .15s;
-    }
-    .cs-all-link:hover { border-bottom-color: var(--accent); }
-
-    .cs-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1.5rem;
-    }
-    @media (max-width: 1024px) { .cs-grid { grid-template-columns: repeat(2, 1fr); gap: 1rem; } }
-    @media (max-width: 480px)  { .cs-grid { grid-template-columns: 1fr; gap: 1rem; } }
-
-    .cs-card {
-      display: flex;
-      flex-direction: column;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: .875rem;
-      overflow: hidden;
-      transition: box-shadow .2s ease, transform .2s ease;
-    }
-    .cs-card:hover {
-      box-shadow: 0 8px 32px rgba(37,26,20,.1);
-      transform: translateY(-3px);
-    }
-
-    .cs-card__img-wrap {
-      position: relative;
-      overflow: hidden;
-      background: var(--cream);
-      aspect-ratio: 4 / 5;
-    }
-    .cs-card__img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transition: transform .4s ease;
-    }
-    .cs-card:hover .cs-card__img { transform: scale(1.04); }
-
-    .cs-card__flag {
-      position: absolute;
-      top: .875rem;
-      left: .875rem;
-      background: var(--coffee);
-      color: var(--accent-contrast);
-      font-family: 'Inter', sans-serif;
-      font-size: .65rem;
-      font-weight: 700;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      padding: .25rem .6rem;
-      border-radius: .25rem;
-    }
-    .cs-card__flag--new { background: var(--leaf); }
-
-    /* Señal de disponibilidad: abajo a la izquierda para no chocar con el flag */
-    .cs-card__stock {
-      position: absolute;
-      bottom: .875rem;
-      left: .875rem;
-      font-family: var(--font-body);
-      font-size: .68rem;
-      font-weight: 700;
-      letter-spacing: .04em;
-      padding: .25rem .55rem;
-      border-radius: 99px;
-      backdrop-filter: blur(4px);
-    }
-    .cs-card__stock--low {
-      background: var(--warning-bg);
-      color: var(--caramel-deep);
-      border: 1px solid var(--warning-border);
-    }
-    .cs-card__stock--out {
-      background: var(--danger-bg);
-      color: var(--danger);
-      border: 1px solid var(--danger);
-    }
-
-    .cs-card__body {
-      padding: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: .375rem;
-      flex: 1;
-    }
-    .cs-card__meta {
-      font-family: 'Inter', sans-serif;
-      font-size: .72rem;
-      font-weight: 600;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin: 0;
-    }
-    .cs-card__dot { margin: 0 .2rem; opacity: .5; }
-    .cs-card__name {
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: var(--coffee);
-      margin: 0;
-      line-height: 1.2;
-    }
-    /* Notas de cata: la señal que distingue un café de especialidad de un genérico */
-    .cs-card__notes {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .35rem;
-      list-style: none;
-      margin: .15rem 0 0;
-      padding: 0;
-    }
-    .cs-card__note {
-      font-family: var(--font-body);
-      font-size: .7rem;
-      font-weight: 600;
-      letter-spacing: .02em;
-      color: var(--leaf);
-      background: var(--leaf-bg);
-      padding: .2rem .5rem;
-      border-radius: 99px;
-    }
-
-    .cs-card__footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: auto;
-      padding-top: .875rem;
-      border-top: 1px solid var(--border);
-    }
-    .cs-card__pricing {
-      display: flex;
-      align-items: baseline;
-      gap: .4rem;
-    }
-    .cs-card__price {
-      font-family: 'Inter', sans-serif;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--coffee);
-    }
-    .cs-card__weight {
-      font-family: var(--font-body);
-      font-size: .78rem;
-      color: var(--muted-fg);
-    }
-    .cs-card__add {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: var(--coffee);
-      color: var(--accent-contrast);
-      border: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background .15s, transform .15s;
-      flex-shrink: 0;
-    }
-    .cs-card__add:hover { background: var(--accent); }
-    .cs-card__add:disabled {
-      background: var(--border);
-      color: var(--muted-fg);
-      cursor: not-allowed;
-    }
-    .cs-card__add--added {
-      background: var(--leaf);
-      transform: scale(.92);
-    }
-
     /* =============================================
        KITS DE REGALO
     ============================================= */
@@ -777,9 +502,9 @@ try {
     /* =============================================
        RESEÑAS EN HOME
     ============================================= */
+    /* Va justo después del estante de cacao (fondo arena): aquí sin fondo */
     .reviews-home {
       padding: 5rem 0;
-      background: var(--sand);
       border-top: 1px solid var(--border);
     }
     .reviews-home-header {

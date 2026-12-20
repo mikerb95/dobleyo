@@ -2,6 +2,20 @@
 
 ---
 
+## 2026-12-20: Portada con más aire de tienda (Agente: Claude)
+
+### Contexto
+Después del hero la portada mostraba dos cafés en una rejilla de tres (con un hueco), sin enlace a la ficha, y luego un recorrido largo de historia antes de cualquier otra cosa para comprar. El hero no se tocó (se trabaja aparte).
+
+### Cambios
+- **`src/components/home/CoffeeShelf.astro`**: vitrina de cafés más grande. Cada tarjeta enlaza a la ficha, cambia a la foto de ambiente (`images`) al pasar el cursor, muestra origen, proceso, tueste, la primera frase de la descripción, precio y peso, y un botón "Agregar al carrito" con texto. La celda que antes quedaba vacía es ahora una tarjeta de suscripción con foto, calendario de envíos en SVG y el descuento real de `SUBSCRIPTION_DISCOUNT_PERCENT`.
+- **`src/components/home/CacaoShelf.astro`**: estante con la línea de cacao (hasta 5 productos) que se compra desde la portada. En móvil es una fila con scroll horizontal; en escritorio, cinco columnas.
+- **Nuevo orden** (`src/pages/index.astro`): hero, franja de origen, cafés, cacao, reseñas, "Por qué elegirnos", recorrido del grano, manifiesto, fincas, kits, newsletter y blog.
+- **Reseñas**: solo de productos activos. Las aprobadas eran de cafés y accesorios dados de baja (una hablaba de trazabilidad), así que la sección no aparece hasta que haya reseñas de productos en venta.
+- `public/assets/js/home.js` maneja los botones de las dos rejillas (`[data-shop-grid]`, `[data-add]`) y confirma con "Agregado"; `src/scripts/home/grids.ts` anima las rejillas nuevas.
+
+---
+
 ## 2026-12-01: Datos de entrega del checkout en la guía y aviso de novedades (Agente: Claude)
 
 ### Contexto
