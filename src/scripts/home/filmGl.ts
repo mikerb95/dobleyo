@@ -135,11 +135,14 @@ void main() {
   // la base, y arriba queda una más leve para el rótulo de la toma.
   if (uMobile > 0.5) {
     float low = smoothstep(0.3, 0.78, q.y);
-    col = mix(col, ESPRESSO * 0.7, low * 0.84);
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, ESPRESSO * 0.7, low * (0.74 + 0.2 * lum));
     col = mix(col, ESPRESSO * 0.75, smoothstep(0.24, 0.0, q.y) * 0.5);
   } else {
     float pool = 1.0 - smoothstep(0.0, 1.0, length((q - vec2(0.18, 0.58)) / vec2(0.62, 0.95)));
-    col = mix(col, ESPRESSO * 0.75, pool * 0.74);
+    // Más sombra donde la imagen es clara (grano verde, filtrado)
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, ESPRESSO * 0.75, pool * (0.62 + 0.3 * lum));
     // Base: une el hero con la barra de capítulos
     col = mix(col, ESPRESSO * 0.7, smoothstep(0.72, 1.0, q.y) * 0.65);
   }
@@ -269,6 +272,7 @@ export function createFilmGl(canvas: HTMLCanvasElement): FilmGl | null {
   let boxW = 1;
   let boxH = 1;
   const times: number[] = [];
+  let pendingResize = false;
 
   return {
     upload(video) {
@@ -298,6 +302,10 @@ export function createFilmGl(canvas: HTMLCanvasElement): FilmGl | null {
     },
     draw(v, vidW, vidH) {
       const g = gl!;
+      if (pendingResize) {
+        pendingResize = false;
+        this.resize();
+      }
       g.viewport(0, 0, canvas.width, canvas.height);
       g.activeTexture(g.TEXTURE0);
       g.bindTexture(g.TEXTURE_2D, live);
@@ -326,7 +334,9 @@ export function createFilmGl(canvas: HTMLCanvasElement): FilmGl | null {
       times.length = 0;
       if (avg > 24 && dpr > 0.75) {
         dpr = Math.max(0.75, dpr - 0.25);
-        this.resize();
+        // Cambiar el tamaño del lienzo lo borra: se aplica al empezar el
+        // próximo draw, no ahora (si no, se ve un cuadro negro).
+        pendingResize = true;
       }
     },
     destroy() {

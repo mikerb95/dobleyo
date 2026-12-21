@@ -127,7 +127,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
   @media (min-width: 768px) {
     .hf {
       background-image: url("/assets/img/hero-film.webp");
-      min-height: clamp(600px, calc(100svh - var(--page-offset-top, 136px)), 940px);
+      /* Cabe en la primera pantalla también en portátiles de 720 px de alto */
+      min-height: clamp(520px, calc(100svh - var(--page-offset-top, 136px)), 940px);
     }
   }
 
@@ -219,7 +220,18 @@ const pad = (n: number) => String(n).padStart(2, "0");
     display: grid;
     gap: .2rem;
     white-space: nowrap;
+    isolation: isolate;
     will-change: transform;
+  }
+  /* Sombra difusa detrás del rótulo: se lee también sobre las tomas claras
+     (grano verde, filtrado) sin ponerle una caja */
+  .hf__label::before {
+    content: "";
+    position: absolute;
+    inset: -18px -28px;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgba(var(--espresso-rgb), .62), rgba(var(--espresso-rgb), 0));
+    pointer-events: none;
   }
   .hf__label-meta {
     font-size: .68rem;
@@ -251,7 +263,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
   }
   .hf__title {
     font-family: var(--font-display);
-    font-size: clamp(2.3rem, 1.3rem + 4.4vw, 5.6rem);
+    /* Tope por alto de pantalla: en un portátil bajo el titular no empuja la
+       barra de capítulos fuera de la primera pantalla */
+    font-size: min(clamp(2.3rem, 1.3rem + 4.4vw, 5.6rem), 8.4svh);
     line-height: .98;
     letter-spacing: -.02em;
     font-weight: 600;
@@ -394,10 +408,18 @@ const pad = (n: number) => String(n).padStart(2, "0");
   /* El botón flotante de WhatsApp vive en la esquina inferior derecha: la
      barra le deja su espacio para que no tape el contador. */
   .hf__rail { padding-right: max(1.25rem, 84px); }
+  /* Mediano: los cinco nombres no caben enteros; se ve solo el del capítulo
+     activo, que toma el espacio que necesita */
+  @media (max-width: 1023px) {
+    .hf__chapter-name { display: none; }
+    .hf__chapter.is-active .hf__chapter-name { display: block; }
+    .hf__chapters li:has(.is-active) { flex: 0 0 auto; min-width: 8.5rem; }
+  }
   @media (max-width: 767px) {
     .hf__rail { gap: .75rem; padding-bottom: 1rem; }
-    /* El rótulo de la toma ya dice dónde va: la barra muestra solo números */
-    .hf__chapter-name { display: none; }
+    /* Móvil: el rótulo de la toma ya dice dónde va; la barra, solo números */
+    .hf__chapter.is-active .hf__chapter-name { display: none; }
+    .hf__chapters li:has(.is-active) { flex: var(--span) 1 0; min-width: 0; }
   }
   @media (min-width: 1024px) {
     .hf__rail { padding: 0 max(2.5rem, 96px) 1.75rem 2.5rem; gap: 1.5rem; }

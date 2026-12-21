@@ -247,7 +247,9 @@ export const hero: Piece = (addCleanup) => {
     const g = geometry(anchor, d, lw, lh);
     const bottom = boxH - 96; // la barra de capítulos
     if (g.lx < M || g.lx + lw > boxW - M || g.ly < M || g.ly + lh > bottom) return false;
-    if (anchor[1] > bottom || anchor[1] < M) return false;
+    // La retícula entera dentro de la caja: en pantallas verticales el video
+    // horizontal se recorta mucho y el detalle puede quedar en el borde
+    if (anchor[1] > bottom || anchor[1] < M + 20 || anchor[0] < M + 20 || anchor[0] > boxW - M - 20) return false;
     const hit = (x0: number, y0: number, x1: number, y1: number, pad: number) =>
       x1 > copyRect.left - pad && x0 < copyRect.right + pad && y1 > copyRect.top - pad && y0 < copyRect.bottom + pad;
     return !hit(g.lx, g.ly, g.lx + lw, g.ly + lh, 20) && !hit(anchor[0] - 20, anchor[1] - 20, anchor[0] + 20, anchor[1] + 20, 24);
