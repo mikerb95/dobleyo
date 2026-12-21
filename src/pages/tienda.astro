@@ -4,7 +4,7 @@ import ProductCard from "../components/ProductCard.astro";
 import ShopHero from "../components/shop/ShopHero.astro";
 import { products as staticProducts } from "../data/products";
 import { getCanonicalUrl, getHreflangPair } from "../i18n/index.ts";
-import { reviewAggregateSql } from "../lib/products.server.ts";
+import { reviewAggregateSql, sqlFichaTecnica, tieneFichaTecnica } from "../lib/products.server.ts";
 
 const _hreflang = getHreflangPair("/tienda");
 
@@ -12,6 +12,7 @@ const _hreflang = getHreflangPair("/tienda");
 let products: any[] = [];
 try {
   const { query } = await import("../../server/db.js");
+  const ficha = sqlFichaTecnica(await tieneFichaTecnica());
   const result = await query(
     `SELECT
        p.id, p.slug, p.name, p.category, p.origin, p.process, p.roast,
@@ -22,7 +23,7 @@ try {
        p.is_fast       AS fast,
        p.image_url     AS image,
        p.stock_quantity AS stock,
-       (SELECT MAX(l.score) FROM lots l WHERE l.product_id = p.id AND l.score IS NOT NULL) AS sca_score,
+       ${ficha.puntaje} AS sca_score,
        ${reviewAggregateSql("p")}
      FROM products p
      WHERE p.is_active = 1

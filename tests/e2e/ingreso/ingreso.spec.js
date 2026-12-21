@@ -55,6 +55,9 @@ test('café: escribe, la IA llena, avisa del parecido y crea el producto', async
   await page.getByRole('button', { name: 'Ninguno, es un producto nuevo' }).click();
   await page.getByRole('button', { name: 'Guardar producto' }).click();
   await expect(page.getByRole('heading', { name: 'Producto creado' })).toBeVisible();
+  // Queda oculto: la app no carga la foto, se pone en Productos del panel.
+  await expect(page.getByText(/oculto en la tienda/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ponerle la foto en Productos' })).toHaveAttribute('href', '/admin/productos');
   await captura(page, '5-listo');
 
   const p = await fila("SELECT * FROM products WHERE name = 'Pitalito Sidra Honey'");
@@ -81,6 +84,34 @@ test('accesorio parecido a uno existente: suma unidades sin crear duplicado', as
 
   const despues = Number((await fila("SELECT stock_quantity s FROM products WHERE id = 'e2e-prensa-hario'")).s);
   expect(despues).toBe(antes + 5);
+});
+
+test('café que se vende por presentaciones: no suma unidades sueltas y lleva al panel', async ({ page }) => {
+  await db.execute(`INSERT OR IGNORE INTO products (id, name, category, origin, variety, price, stock_quantity, is_active)
+                    VALUES ('e2e-sidra-reserva', 'Pitalito Sidra Reserva', 'cafe', 'Pitalito, Huila', 'Sidra', 60000, 0, 1)`);
+  if (!(await fila("SELECT 1 FROM product_variants WHERE product_id = 'e2e-sidra-reserva'"))) {
+    await db.execute(`INSERT INTO product_variants (product_id, size_label, price_cop, stock_quantity)
+                      VALUES ('e2e-sidra-reserva', '250 g', 60000, 4), ('e2e-sidra-reserva', '500 g', 112000, 2)`);
+  }
+
+  await page.goto('/admin/ingreso');
+  await page.getByRole('button', { name: /^Café/ }).click();
+  await page.getByRole('button', { name: /Escribir o dictar/ }).click();
+  await page.getByRole('textbox', { name: 'Datos del producto' }).fill('Sidra de Pitalito, Huila, en bolsas de 250 y 500 g.');
+  await page.getByRole('button', { name: 'Llenar el formulario' }).click();
+
+  const item = page.getByRole('listitem').filter({ hasText: 'Pitalito Sidra Reserva' });
+  await expect(item).toContainText('se vende por presentaciones');
+  await item.getByRole('button', { name: 'Es este' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Pitalito Sidra Reserva se vende por presentaciones' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pitalito Sidra Reserva se vende por presentaciones' })).toBeFocused();
+  await expect(page.getByLabel('Unidades que ingresan')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Abrir Productos en el panel' })).toHaveAttribute('href', '/admin/productos');
+  await captura(page, '7-presentaciones');
+
+  const total = await fila("SELECT SUM(stock_quantity) s FROM product_variants WHERE product_id = 'e2e-sidra-reserva'");
+  expect(Number(total.s)).toBe(6);
 });
 
 test('sin IA a mano: el formulario pide los datos mínimos', async ({ page }) => {

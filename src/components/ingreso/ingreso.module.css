@@ -57,6 +57,7 @@
 .topTitle {
   flex: 1;
   min-width: 0;
+  outline: none;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -101,7 +102,8 @@
 .brand {
   font-family: var(--rg-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--rg-primary);
 }
 
@@ -115,12 +117,16 @@
 
 /* ── Pregunta y opciones ────────────────────────────────────────────────── */
 
+.question:focus {
+  outline: none;
+}
+
 .question {
   font-family: var(--rg-display);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 26px;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--rg-primary);
   margin: 8px 0;
 }
@@ -259,8 +265,9 @@
 .sectionTitle {
   margin: 0;
   font-family: var(--rg-display);
-  font-size: 19px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--rg-primary);
 }
 
@@ -455,7 +462,9 @@
 .similarTitle {
   margin: 0 0 4px;
   font-family: var(--rg-display);
-  font-size: 19px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--rg-primary);
 }
 
@@ -703,6 +712,12 @@
 .micBtn:focus-visible {
   outline: 3px solid var(--rg-focus);
   outline-offset: 2px;
+}
+
+.acciones {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
 }
 
 /* ── Listo ──────────────────────────────────────────────────────────────── */

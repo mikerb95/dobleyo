@@ -52,7 +52,8 @@ import IngresoApp from "../../components/ingreso/IngresoApp.jsx";
         --rg-shadow: 0 1px 2px color-mix(in oklab, var(--rg-primary) 10%, transparent);
 
         --rg-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-        --rg-display: "Fraunces Variable", Georgia, serif;
+        /* Sin serifas: los títulos usan la misma Inter, con más peso. */
+        --rg-display: var(--rg-ui);
         --rg-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
       }
 

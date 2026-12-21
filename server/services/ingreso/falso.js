@@ -47,12 +47,27 @@ const ACCESORIO = {
   aviso: null,
 };
 
-/** Imita la respuesta de messages.parse() con el resultado ya validado. */
+// Solo pruebas: respuestas forzadas (cortada, rechazada...) que se devuelven
+// en orden antes de las normales.
+const forzadas = [];
+
+/** Solo pruebas: la próxima llamada al modelo simulado devuelve esta respuesta. */
+export function forzarRespuesta(respuesta) {
+  forzadas.push(respuesta);
+}
+
+/** Lectura de ejemplo por tipo, ya como objeto (para pruebas). */
+export function lecturaDeEjemplo(tipo) {
+  return structuredClone(tipo === 'accesorio' ? ACCESORIO : CAFE);
+}
+
+/** Imita la respuesta de messages.create() con salida estructurada: el JSON va como texto. */
 export async function lectorFalso(tipo) {
+  if (forzadas.length) return { model: 'claude-sonnet-5-5', usage: USO, ...forzadas.shift() };
   return {
     model: 'claude-sonnet-5-5',
     stop_reason: 'end_turn',
     usage: USO,
-    parsed_output: structuredClone(tipo === 'accesorio' ? ACCESORIO : CAFE),
+    content: [{ type: 'text', text: JSON.stringify(lecturaDeEjemplo(tipo)) }],
   };
 }

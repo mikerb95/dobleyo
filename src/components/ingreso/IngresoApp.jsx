@@ -9,8 +9,8 @@
 // Nada se guarda sin que la persona lo revise y toque "Guardar".
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import "@fontsource-variable/fraunces";
 import { fetchWithSession, refreshSession } from "../../lib/api.js";
+import { frasePendiente } from "../../../server/services/ingreso/normalizar.js";
 import Icon from "../registro/Icon.jsx";
 import { reducirFoto } from "./imagen.js";
 import { SECCIONES, aEnvio, aFormulario, formatoPesos, formularioVacio, margen } from "./campos.js";
@@ -18,7 +18,9 @@ import s from "./ingreso.module.css";
 
 const BORRADOR = "dy-ingreso:borrador";
 const MAX_BYTES = 4 * 1024 * 1024;
-const CAMPOS_TEXTO = ["name", "name_en", "description", "description_en", "meta_description"];
+// "Redactar con IA" reescribe los textos; los nombres solo los llena si están vacíos.
+const TEXTOS_IA = ["description", "description_en", "meta_description"];
+const NOMBRES_IA = ["name", "name_en"];
 const TIPO_LABEL = { cafe: "Café", accesorio: "Accesorio" };
 
 class ErrorApi extends Error {}
@@ -104,7 +106,7 @@ function Barra({ titulo, subtitulo, onAtras }) {
             <Icon name="grid" />
           </a>
         )}
-        <div className={s.topTitle}>
+        <div className={s.topTitle} data-titulo tabIndex={-1}>
           <span>{titulo}</span>
           {subtitulo && <small>{subtitulo}</small>}
         </div>
@@ -136,7 +138,7 @@ function Aviso({ tono = "info", children }) {
   );
 }
 
-function Campo({ def, valor, dudoso, onChange }) {
+function Campo({ def, valor, dudoso, extra, onChange }) {
   const id = `f-${def.id}`;
   const comun = { id, name: def.id, value: valor ?? "", onChange: (e) => onChange(def.id, e.target.value) };
   let control;
@@ -191,6 +193,7 @@ function Campo({ def, valor, dudoso, onChange }) {
       {def.kind === "cop" && valor !== "" && valor != null && <small className={s.fieldHint}>{formatoPesos(valor)}</small>}
       {def.hint && def.kind !== "cop" && <small className={s.fieldHint}>{def.hint}</small>}
       {def.kind === "cop" && def.hint && (valor === "" || valor == null) && <small className={s.fieldHint}>{def.hint}</small>}
+      {extra && <small className={s.fieldHint}>Al guardar se agrega al final: {extra}</small>}
       {def.max && <small className={s.counter}>{String(valor ?? "").length}/{def.max}</small>}
     </div>
   );
@@ -207,7 +210,12 @@ function Parecidos({ lista, onSumar, onDescartar }) {
             <div className={s.similarText}>
               <strong>{p.name}</strong>
               <small>
-                {[p.origin || p.brand, p.variety, `${p.stock} en stock`, p.isActive ? null : "oculto"].filter(Boolean).join(" · ")}
+                {[
+                  p.origin || p.brand,
+                  p.variety,
+                  p.presentaciones ? "se vende por presentaciones" : `${p.stock} en inventario`,
+                  p.isActive ? null : "oculto",
+                ].filter(Boolean).join(" · ")}
               </small>
             </div>
             <button type="button" className={s.btnSmall} onClick={() => onSumar(p)}>Es este</button>
@@ -254,9 +262,21 @@ export default function IngresoApp() {
     } catch { /* modo privado */ }
   }, [pantalla, tipo, form, dudosos, lectura]);
 
+  // Al cambiar de pantalla: arriba, sin el error anterior, y el foco en el
+  // título para que el lector de pantalla anuncie dónde quedó la persona.
+  const primeraPantalla = useRef(true);
   useEffect(() => {
     setError(null);
     window.scrollTo({ top: 0 });
+    if (primeraPantalla.current) {
+      primeraPantalla.current = false;
+      return undefined;
+    }
+    const id = requestAnimationFrame(() => {
+      const titulo = document.querySelector("main h1") ?? document.querySelector("[data-titulo]");
+      titulo?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
   }, [pantalla]);
 
   const ir = useCallback((siguiente) => {
@@ -312,11 +332,15 @@ export default function IngresoApp() {
       setParecidos(lista);
       return lista;
     } catch {
+      setParecidos([]);
       return [];
     }
   }
 
   function aplicarLectura(r) {
+    // Otra ficha, otra búsqueda de parecidos: no arrastrar la del producto anterior.
+    setParecidos([]);
+    setParecidosVistos(false);
     setLectura({ fuente: r.fuente, aviso: r.aviso, valido: r.valido, desdeCache: r.desdeCache });
     if (r.valido && r.borrador) {
       setForm((f) => ({ ...f, ...aFormulario(r.borrador), category: tipo }));
@@ -378,10 +402,12 @@ export default function IngresoApp() {
     try {
       const r = await enviarJson(`/leer?tipo=${tipo}`, { campos: aEnvio(form) });
       if (!r.valido || !r.borrador) throw new ErrorApi(r.aviso || "La IA no pudo redactar con esos datos.");
-      // Solo los textos: los datos técnicos los dejó así la persona.
+      // Solo los textos: los datos técnicos los dejó así la persona, y el
+      // nombre que ya escribió no se toca.
       setForm((f) => {
         const n = { ...f };
-        for (const k of CAMPOS_TEXTO) if (r.borrador[k]) n[k] = r.borrador[k];
+        for (const k of TEXTOS_IA) if (r.borrador[k]) n[k] = r.borrador[k];
+        for (const k of NOMBRES_IA) if (r.borrador[k] && !String(f[k] ?? "").trim()) n[k] = r.borrador[k];
         return n;
       });
     } catch (err) {
@@ -443,7 +469,7 @@ export default function IngresoApp() {
   // ── Pantallas ──────────────────────────────────────────────────────────
 
   if (sesion === "cargando") {
-    return <div className={s.screen}><div className={s.center}><span className={s.spinner} aria-label="Cargando" /></div></div>;
+    return <div className={s.screen}><div className={s.center}><span className={s.spinner} role="status" aria-label="Cargando" /></div></div>;
   }
   if (sesion === "error") {
     return (
@@ -463,7 +489,7 @@ export default function IngresoApp() {
           <a className={s.iconBtn} href="/admin/inventario" aria-label="Ir al inventario del panel"><Icon name="grid" /></a>
         </header>
         <main className={s.main}>
-          <h1 className={s.question}>¿Qué va a ingresar a la tienda?</h1>
+          <h1 className={s.question} tabIndex={-1}>¿Qué va a ingresar a la tienda?</h1>
           <p className={s.hint}>Tómele una foto a la ficha técnica o al empaque y la IA llena el formulario. Usted revisa antes de guardar.</p>
           <div className={s.options}>
             <Opcion icon="bean" label="Café" hint="Bolsa, ficha técnica o empaque" onClick={() => elegirTipo("cafe")} />
@@ -487,7 +513,7 @@ export default function IngresoApp() {
       <div className={s.screen}>
         <Barra titulo={`Nuevo: ${TIPO_LABEL[tipo]}`} onAtras={atras} />
         <main className={s.main}>
-          <h1 className={s.question}>¿Cómo quiere llenar la ficha?</h1>
+          <h1 className={s.question} tabIndex={-1}>¿Cómo quiere llenar la ficha?</h1>
           {error && <Aviso tono="error">{error}</Aviso>}
           <div className={s.options}>
             <Opcion icon="camera" label="Tomar una foto" hint={tipo === "cafe" ? "De la ficha técnica o de la bolsa" : "De la caja o del producto"} disabled={!iaLista} onClick={() => inputFoto.current?.click()} />
@@ -508,7 +534,7 @@ export default function IngresoApp() {
       <div className={s.screen}>
         <Barra titulo={`Nuevo: ${TIPO_LABEL[tipo]}`} onAtras={atras} />
         <main className={s.main}>
-          <h1 className={s.question}>Cuéntenos del producto</h1>
+          <h1 className={s.question} tabIndex={-1}>Cuéntenos del producto</h1>
           <p className={s.hint}>
             {tipo === "cafe"
               ? "Ej.: Geisha de la finca El Mirador en Pitalito, Huila, a 1.800 metros, lavado, tueste medio, notas a jazmín y durazno, bolsa de 250 g."
@@ -534,7 +560,7 @@ export default function IngresoApp() {
           <div className={s.reading}>
             {vista ? <img src={vista} alt="Foto que se está leyendo" className={s.preview} /> : <span className={s.docIcon}><Icon name="file" size={40} /></span>}
             <span className={s.spinner} aria-hidden="true" />
-            <p className={s.readingText}>La IA está leyendo la ficha. Tarda unos segundos.</p>
+            <p className={s.readingText} role="status">La IA está leyendo la ficha. Tarda unos segundos.</p>
           </div>
         </main>
       </div>
@@ -544,19 +570,39 @@ export default function IngresoApp() {
   if (pantalla === "reabastecer" && reabastecer) {
     const p = reabastecer.producto;
     const cant = Number(reabastecer.cantidad);
+    const unidades = (n) => `${n} ${n === 1 ? "unidad" : "unidades"}`;
+    if (p.presentaciones > 0) {
+      return (
+        <div className={s.screen}>
+          <Barra titulo="Sumar unidades" subtitulo={p.name} onAtras={atras} />
+          <main className={s.main}>
+            <h1 className={s.question} tabIndex={-1}>{p.name} se vende por presentaciones</h1>
+            <p className={s.hint}>
+              Tiene {p.presentaciones === 1 ? "1 presentación activa" : `${p.presentaciones} presentaciones activas`} (por
+              ejemplo 250 g o 500 g) y la tienda vende cada una por separado. Las unidades se suman a cada presentación
+              desde Productos en el panel. No se creó ningún producto nuevo.
+            </p>
+            <div className={s.acciones}>
+              <a className={s.btnPrimary} href="/admin/productos">Abrir Productos en el panel</a>
+              <button type="button" className={s.btnGhost} onClick={atras}>Volver</button>
+            </div>
+          </main>
+        </div>
+      );
+    }
     return (
       <div className={s.screen}>
         <Barra titulo="Sumar unidades" subtitulo={p.name} onAtras={atras} />
         <main className={s.main}>
-          <h1 className={s.question}>¿Cuántas unidades entran de {p.name}?</h1>
-          <p className={s.hint}>Hoy hay {p.stock} en stock. No se crea un producto nuevo.</p>
+          <h1 className={s.question} tabIndex={-1}>¿Cuántas unidades entran de {p.name}?</h1>
+          <p className={s.hint}>Hoy hay {unidades(p.stock)} en el inventario. No se crea un producto nuevo.</p>
           {error && <Aviso tono="error">{error}</Aviso>}
           <div className={s.field}>
             <label className={s.fieldLabel} htmlFor="r-cant">Unidades que ingresan</label>
             <div className={s.control}>
               <input id="r-cant" inputMode="numeric" value={reabastecer.cantidad} onChange={(e) => setReabastecer((r) => ({ ...r, cantidad: e.target.value.replace(/[^\d]/g, "") }))} />
             </div>
-            {cant > 0 && <small className={s.fieldHint}>Quedarán {p.stock + cant} en stock.</small>}
+            {cant > 0 && <small className={s.fieldHint}>Quedarán {unidades(p.stock + cant)}.</small>}
           </div>
           <div className={s.field}>
             <label className={s.fieldLabel} htmlFor="r-costo">Costo por unidad (opcional)</label>
@@ -568,7 +614,7 @@ export default function IngresoApp() {
         </main>
         <footer className={s.foot}>
           <button type="button" className={s.btnPrimary} disabled={ocupado || !(cant > 0)} onClick={confirmarReabastecer}>
-            {ocupado ? "Guardando..." : `Sumar ${cant > 0 ? cant : ""} unidades`}
+            {ocupado ? "Guardando..." : `Sumar ${cant > 0 ? cant : ""} ${cant === 1 ? "unidad" : "unidades"}`}
           </button>
         </footer>
       </div>
@@ -581,14 +627,18 @@ export default function IngresoApp() {
         <main className={s.main}>
           <div className={s.done}>
             <span className={s.doneIcon}><Icon name="check" size={36} /></span>
-            <h1 className={s.question}>{listo.tipo === "creado" ? "Producto creado" : "Unidades sumadas"}</h1>
+            <h1 className={s.question} tabIndex={-1}>{listo.tipo === "creado" ? "Producto creado" : "Unidades sumadas"}</h1>
             <p className={s.hint}>
               {listo.tipo === "creado"
-                ? `${listo.name} quedó en el inventario${listo.isActive ? " y ya se ve en la tienda" : ", oculto en la tienda hasta que lo active"}.`
+                ? listo.isActive
+                  ? `${listo.name} quedó en el inventario y ya se ve en la tienda.`
+                  : `${listo.name} quedó en el inventario, oculto en la tienda. Para publicarlo, póngale la foto y actívelo en Productos del panel.`
                 : `${listo.name}: el stock pasó de ${listo.antes} a ${listo.despues}.`}
             </p>
             <button type="button" className={s.btnPrimary} onClick={reiniciar}>Ingresar otro producto</button>
-            <a className={s.btnGhost} href="/admin/inventario">Ver el inventario</a>
+            {listo.tipo === "creado"
+              ? <a className={s.btnGhost} href="/admin/productos">Ponerle la foto en Productos</a>
+              : <a className={s.btnGhost} href="/admin/inventario">Ver el inventario</a>}
           </div>
         </main>
       </div>
@@ -630,7 +680,14 @@ export default function IngresoApp() {
               )}
             </div>
             {sec.campos.map((def) => (
-              <Campo key={def.id} def={def} valor={form[def.id]} dudoso={dudosos.includes(def.id)} onChange={cambiar} />
+              <Campo
+                key={def.id}
+                def={def}
+                valor={form[def.id]}
+                dudoso={dudosos.includes(def.id)}
+                extra={def.id === "description" ? frasePendiente({ ...form, category: tipo }) : null}
+                onChange={cambiar}
+              />
             ))}
             {sec.titulo === "Venta e inventario" && m != null && (
               <p className={s.margin} data-bajo={m < 30 || undefined}>Margen: {m} %</p>

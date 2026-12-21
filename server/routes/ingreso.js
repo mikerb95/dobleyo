@@ -127,6 +127,9 @@ ingresoRouter.post('/reabastecer', async (req, res) => {
     }
     const r = await sumarStock({ productId, cantidad, costo }, usuarioId(req));
     if (!r) throw new ErrorIngreso(404, 'Ese producto ya no existe.');
+    if (r.conPresentaciones) {
+      throw new ErrorIngreso(409, 'Este producto se vende por presentaciones (250 g, 500 g...). Sume las unidades a cada presentación desde Productos en el panel.');
+    }
     res.json({ success: true, data: r });
   } catch (err) {
     responderError(res, err, 'reabastecer');

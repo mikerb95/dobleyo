@@ -5,7 +5,11 @@
 // - La foto llega ya reducida desde el celular (lado mayor de 1.568 px).
 // - Del PDF con texto se manda solo el texto; el PDF escaneado va como documento.
 // - La misma ficha (misma huella SHA-256) no se paga dos veces: se guarda en
-//   `ingreso_analisis` y se devuelve de ahí.
+//   `ingreso_analisis` la lectura cruda del modelo y se vuelve a normalizar al
+//   leerla. La clave incluye la versión de las instrucciones y del esquema:
+//   si cambian, la ficha se vuelve a leer.
+// - El gasto se registra ANTES de validar la respuesta: una respuesta cortada
+//   o rechazada también se cobró y cuenta para el tope.
 // - Comparte con el asistente del panel el registro de consumo y los topes
 //   diarios de gasto (empresa y persona).
 
@@ -34,7 +38,7 @@ export const IMAGENES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_BYTES = 4 * 1024 * 1024; // Vercel corta el cuerpo en 4,5 MB
 const MAX_PAGINAS_ESCANEADAS = 4;
 const MAX_CARACTERES_TEXTO = 24_000;
-const MIN_CARACTERES_PDF = 150; // menos que esto: PDF escaneado (solo imágenes)
+const MIN_CARACTERES_PDF = 120; // menos letras y números que esto: PDF escaneado (solo imágenes)
 
 /** 'real' con clave, 'falso' en pruebas (nunca en producción), o null. */
 export function modoDelLector(env = process.env) {
@@ -51,11 +55,19 @@ async function leerPdf(buffer) {
   const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
   try {
-    const r = await parser.getText();
+    // Sin las marcas "-- 1 of 12 --" que pdf-parse pone entre páginas: en un
+    // PDF escaneado largo sumaban más caracteres que el umbral y el PDF pasaba
+    // por "con texto", y al modelo le llegaban solo esas marcas.
+    const r = await parser.getText({ pageJoiner: '' });
     return { texto: String(r.text ?? '').replace(/\s+\n/g, '\n').trim(), paginas: Number(r.total ?? r.pages?.length ?? 0) };
   } finally {
     await parser.destroy();
   }
+}
+
+/** Letras y números de un texto (lo que cuenta para saber si un PDF trae texto). */
+function caracteresUtiles(texto) {
+  return (String(texto).match(/[\p{L}\p{N}]/gu) ?? []).length;
 }
 
 /**
@@ -97,7 +109,7 @@ export async function prepararMaterial(tipo, entrada) {
       logger.warn({ err: err.message }, '[ingreso] PDF ilegible');
       throw new ErrorIngreso(422, 'No se pudo abrir el PDF. Pruebe con una foto de la ficha.');
     }
-    if (pdf.texto.length >= MIN_CARACTERES_PDF) {
+    if (caracteresUtiles(pdf.texto) >= MIN_CARACTERES_PDF) {
       if (pdf.texto.length > MAX_CARACTERES_TEXTO) {
         throw new ErrorIngreso(422, 'El PDF es muy largo para una ficha. Suba solo la página de la ficha técnica.');
       }
@@ -116,37 +128,63 @@ export async function prepararMaterial(tipo, entrada) {
   throw new ErrorIngreso(415, 'Ese tipo de archivo no se puede leer. Use una foto (JPG, PNG o WebP) o un PDF.');
 }
 
+// Formato de salida por tipo (JSON Schema + validación con zod) y versión de
+// lo que se le pide al modelo. Si cambia el prompt, el esquema o el modelo,
+// cambia la versión y las lecturas guardadas dejan de servir.
+const FORMATOS = Object.fromEntries(TIPOS.map((t) => [t, betaZodOutputFormat(ESQUEMAS[t])]));
+const VERSIONES = Object.fromEntries(
+  TIPOS.map((t) => [t, huellaDe(JSON.stringify([MODELO, SISTEMA[t], FORMATOS[t].schema]))]),
+);
+
+/** Clave de la caché: versión de las instrucciones + material. */
+export function claveDeCache(tipo, material) {
+  return huellaDe(`${VERSIONES[tipo]}\n${instruccion(material.fuente)}\n${material.huella}`);
+}
+
 let cliente = null;
 function clienteApi() {
   cliente ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 90_000, maxRetries: 2 });
   return cliente;
 }
 
+// `create` y no `parse`: `parse` valida dentro del SDK y lanza un error antes
+// de que se pueda registrar el gasto. Aquí se registra primero y se valida
+// después con el mismo esquema (FORMATOS[tipo].parse).
 async function llamarModelo(tipo, material, modo) {
   if (modo === 'falso') return lectorFalso(tipo);
-  return clienteApi().beta.messages.parse({
+  return clienteApi().beta.messages.create({
     model: MODELO,
     max_tokens: 8000,
     system: [{ type: 'text', text: SISTEMA[tipo], cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: [...material.bloques, { type: 'text', text: instruccion(material.fuente) }] }],
     // Leer una ficha no pide razonar mucho: esfuerzo bajo, menos tokens.
     thinking: { type: 'adaptive' },
-    output_config: { effort: 'low', format: betaZodOutputFormat(ESQUEMAS[tipo]) },
-    // Si el modelo declina por un falso positivo de seguridad, la API
-    // reintenta con otro modelo dentro de la misma llamada.
-    betas: ['server-side-fallback-2026-07-01'],
+    output_config: { effort: 'low', format: FORMATOS[tipo] },
+    // Salida estructurada (la misma cabecera que agrega `parse`) y, si el
+    // modelo declina por un falso positivo de seguridad, la API reintenta con
+    // otro modelo dentro de la misma llamada.
+    betas: ['structured-outputs-2025-12-15', 'server-side-fallback-2026-07-01'],
     fallbacks: 'default',
   });
 }
 
-async function desdeCache(huella, tipo) {
-  const { rows } = await query('SELECT resultado FROM ingreso_analisis WHERE huella = ? AND tipo = ?', [huella, tipo]);
+/** Lectura cruda guardada (validada otra vez con el esquema), o null. */
+async function desdeCache(clave, tipo) {
+  const { rows } = await query('SELECT resultado FROM ingreso_analisis WHERE huella = ? AND tipo = ?', [clave, tipo]);
   if (!rows.length) return null;
   try {
-    return JSON.parse(rows[0].resultado);
+    const r = ESQUEMAS[tipo].safeParse(JSON.parse(rows[0].resultado));
+    return r.success ? r.data : null;
   } catch {
     return null;
   }
+}
+
+/** De la lectura del modelo a lo que recibe el celular. */
+function resultadoDe(tipo, lectura) {
+  return lectura.es_ficha_valida
+    ? { valido: true, aviso: lectura.aviso ?? null, ...borradorDesdeLectura(tipo, lectura) }
+    : { valido: false, aviso: lectura.aviso || 'Eso no parece una ficha de este tipo de producto.', borrador: null, dudosos: [] };
 }
 
 /**
@@ -156,9 +194,10 @@ async function desdeCache(huella, tipo) {
 export async function leerFicha({ usuarioId, tipo, entrada }) {
   if (!TIPOS.includes(tipo)) throw new ErrorIngreso(400, 'Tipo de producto no válido.');
   const material = await prepararMaterial(tipo, entrada);
+  const clave = claveDeCache(tipo, material);
 
-  const guardado = await desdeCache(material.huella, tipo);
-  if (guardado) return { ...guardado, fuente: material.fuente, desdeCache: true, costoUsd: 0 };
+  const guardada = await desdeCache(clave, tipo);
+  if (guardada) return { ...resultadoDe(tipo, guardada), fuente: material.fuente, desdeCache: true, costoUsd: 0 };
 
   const modo = modoDelLector();
   if (!modo) throw new ErrorIngreso(503, 'La lectura con IA no está configurada todavía. Puede llenar el formulario a mano.');
@@ -190,21 +229,24 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
     .registrar({ usuarioId, conversacionId: `ingreso:${material.huella.slice(0, 16)}`, modelo, usage: msg.usage })
     .catch((err) => logger.error({ err }, '[ingreso] No se pudo registrar el consumo'));
 
+  const incompleta = 'La respuesta de la IA llegó incompleta. Intente de nuevo.';
   if (msg.stop_reason === 'refusal') throw new ErrorIngreso(422, 'La IA no pudo procesar este material. Llene el formulario a mano.');
-  if (msg.stop_reason === 'max_tokens' || !msg.parsed_output) {
-    throw new ErrorIngreso(502, 'La respuesta de la IA llegó incompleta. Intente de nuevo.');
-  }
+  if (msg.stop_reason === 'max_tokens') throw new ErrorIngreso(502, incompleta);
 
-  const lectura = msg.parsed_output;
-  const resultado = lectura.es_ficha_valida
-    ? { valido: true, aviso: lectura.aviso ?? null, ...borradorDesdeLectura(tipo, lectura) }
-    : { valido: false, aviso: lectura.aviso || 'Eso no parece una ficha de este tipo de producto.', borrador: null, dudosos: [] };
+  let lectura;
+  try {
+    const texto = (msg.content ?? []).find((b) => b.type === 'text')?.text ?? '';
+    lectura = FORMATOS[tipo].parse(texto);
+  } catch (err) {
+    logger.warn({ err: err.message, stop: msg.stop_reason }, '[ingreso] La respuesta no cumple el esquema');
+    throw new ErrorIngreso(502, incompleta);
+  }
 
   await query(
     `INSERT OR REPLACE INTO ingreso_analisis (huella, tipo, fuente, modelo, resultado, costo_usd, usuario_id)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [material.huella, tipo, material.fuente, modelo, JSON.stringify(resultado), costo, usuarioId],
+    [clave, tipo, material.fuente, modelo, JSON.stringify(lectura), costo, usuarioId],
   ).catch((err) => logger.warn({ err: err.message }, '[ingreso] No se pudo guardar la lectura en caché'));
 
-  return { ...resultado, fuente: material.fuente, desdeCache: false, costoUsd: costo };
+  return { ...resultadoDe(tipo, lectura), fuente: material.fuente, desdeCache: false, costoUsd: costo };
 }

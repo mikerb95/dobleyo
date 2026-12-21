@@ -147,24 +147,28 @@ export function altitudTexto(min, max) {
 }
 
 /**
- * Descripción final del accesorio: la redactada más una frase con los datos
- * técnicos que no tienen columna propia (modelo, capacidad, material).
+ * Frase con los datos técnicos del accesorio que no tienen columna propia
+ * (modelo, capacidad, material) y que la descripción todavía no menciona.
+ * El celular la muestra debajo de la descripción ANTES de guardar, para que
+ * lo guardado sea lo que la persona vio. null si no falta nada.
+ *
+ * En el café no se agrega nada: el detalle del proceso sirve para redactar,
+ * y si debe verse, lo menciona la descripción.
  */
-export function descripcionFinal(d) {
-  const base = limpio(d.description, 1200) ?? '';
-  if (d.category !== 'accesorio') {
-    // El detalle del proceso (honey rojo, 72 h) no tiene columna: va al texto si falta.
-    const detalle = limpio(d.process_detail, 120);
-    if (!detalle || base.toLowerCase().includes(detalle.toLowerCase())) return base || null;
-    return [base, `Proceso: ${detalle}.`].filter(Boolean).join(' ');
-  }
+export function frasePendiente(d) {
+  if (d?.category !== 'accesorio') return null;
+  const texto = (limpio(d.description, 1200) ?? '').toLowerCase();
   const datos = [
-    d.model && `Modelo: ${limpio(d.model, 80)}`,
-    d.capacity && `Capacidad: ${limpio(d.capacity, 40)}`,
-    d.material && `Material: ${limpio(d.material, 120)}`,
-  ].filter(Boolean);
-  const pendientes = datos.filter((x) => !base.toLowerCase().includes(x.split(': ')[1].toLowerCase()));
-  return [base, pendientes.length ? `${pendientes.join('. ')}.` : ''].filter(Boolean).join(' ') || null;
+    ['Modelo', limpio(d.model, 80)],
+    ['Capacidad', limpio(d.capacity, 40)],
+    ['Material', limpio(d.material, 120)],
+  ].filter(([, v]) => v && !texto.includes(v.toLowerCase()));
+  return datos.length ? `${datos.map(([k, v]) => `${k}: ${v}`).join('. ')}.` : null;
+}
+
+/** Descripción que se guarda: la revisada más la frase pendiente, si la hay. */
+export function descripcionFinal(d) {
+  return [limpio(d.description, 1200), frasePendiente(d)].filter(Boolean).join(' ') || null;
 }
 
 /** Slug sin acentos para la URL pública. */
@@ -192,7 +196,7 @@ export function validarProducto(d) {
   if (!name) errores.push('Escriba el nombre del producto.');
 
   const price = entero(d?.price);
-  if (!Number.isInteger(price) || price < 0) errores.push('Escriba el precio de venta en pesos, sin puntos ni decimales.');
+  if (!Number.isInteger(price) || price < 1) errores.push('Escriba el precio de venta en pesos, mayor que cero y sin puntos ni decimales.');
   else if (price > 20_000_000) errores.push('Revise el precio: parece demasiado alto.');
 
   const cost = entero(d?.cost);
@@ -222,6 +226,7 @@ export function validarProducto(d) {
 
   const esCafe = category === 'cafe';
   const department = esCafe ? limpio(d?.department, 40) : null;
+  const imageUrl = /^https:\/\//.test(String(d?.image_url ?? '')) ? String(d.image_url).slice(0, 500) : null;
   const producto = {
     category,
     name,
@@ -234,8 +239,10 @@ export function validarProducto(d) {
     stock_quantity: stock,
     stock_min: stockMin,
     weight,
-    is_active: d?.is_active ? 1 : 0,
-    image_url: /^https:\/\//.test(String(d?.image_url ?? '')) ? String(d.image_url).slice(0, 500) : null,
+    // Sin foto no se publica: la tienda no tiene imagen de respaldo y el
+    // producto saldría roto. Se activa desde Productos al ponerle la foto.
+    is_active: d?.is_active && imageUrl ? 1 : 0,
+    image_url: imageUrl,
     // Café
     origin: esCafe ? origenDe(d?.municipality, department) : null,
     subcategory: esCafe ? department : (TIPOS_ACCESORIO[d?.subcategory] ? d.subcategory : 'otro'),

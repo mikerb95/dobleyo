@@ -12,7 +12,6 @@ const COMERCIO = {
     { id: "cost", label: "Costo por unidad", kind: "cop", hint: "Lo que le costó cada unidad. Sirve para ver el margen." },
     { id: "stock_quantity", label: "Unidades que ingresan", kind: "int", required: true },
     { id: "stock_min", label: "Avisar cuando queden", kind: "int", hint: "Stock mínimo antes de la alerta." },
-    { id: "is_active", label: "Mostrar en la tienda de una vez", kind: "check", hint: "Déjelo apagado si todavía falta la foto del producto." },
   ],
 };
 
@@ -46,7 +45,7 @@ export const SECCIONES = {
       campos: [
         { id: "variety", label: "Variedad", kind: "text", list: ["Caturra", "Castillo", "Colombia", "Típica", "Bourbon", "Pink Bourbon", "Geisha", "Sidra", "Tabi", "Pacamara"] },
         { id: "process", label: "Proceso", kind: "text", list: PROCESOS.filter((p) => p !== "Otro") },
-        { id: "process_detail", label: "Detalle del proceso", kind: "text", hint: "Ej.: honey rojo, fermentación de 72 h." },
+        { id: "process_detail", label: "Detalle del proceso", kind: "text", hint: "Ej.: honey rojo, fermentación de 72 h. Sirve para redactar la descripción; no se guarda aparte." },
         { id: "roast", label: "Tueste", kind: "select", options: opciones(TUESTES) },
         { id: "sca_score", label: "Puntaje SCA", kind: "dec", unit: "pts" },
         { id: "notes_es", label: "Notas de cata", kind: "text", hint: "Separadas por comas." },
@@ -75,11 +74,12 @@ export const SECCIONES = {
   ],
 };
 
+// El producto nuevo siempre queda oculto: la app no carga la foto, y sin foto
+// la tienda lo mostraría roto. Se activa desde Productos en el panel.
 export function formularioVacio(tipo) {
   return {
     category: tipo,
     subcategory: tipo === "accesorio" ? "otro" : "",
-    is_active: false,
     stock_min: 3,
   };
 }

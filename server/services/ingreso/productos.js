@@ -40,21 +40,39 @@ export function parecidos(candidatos, borrador, max = 4) {
     .slice(0, max);
 }
 
+/** Cuántas presentaciones activas (250 g, 500 g, molido...) tiene cada producto. */
+async function presentacionesDe(ids) {
+  if (!ids.length) return new Map();
+  const { rows } = await query(
+    `SELECT product_id, COUNT(*) AS n FROM product_variants
+      WHERE is_active = 1 AND product_id IN (${ids.map(() => '?').join(', ')})
+      GROUP BY product_id`,
+    ids,
+  );
+  return new Map(rows.map((r) => [r.product_id, Number(r.n)]));
+}
+
 export async function buscarParecidos(borrador) {
   const category = borrador.category === 'accesorio' ? 'accesorio' : 'cafe';
   const { rows } = await query(
-    `SELECT id, name, origin, variety, farm, brand, price, stock_quantity, stock_reserved, is_active, image_url, weight
+    `SELECT id, name, origin, variety, farm, brand, price, stock_quantity, is_active, image_url, weight
        FROM products WHERE category = ? ORDER BY updated_at DESC, created_at DESC LIMIT 500`,
     [category],
   );
-  return parecidos(rows, borrador).map((p) => ({
+  const lista = parecidos(rows, borrador);
+  const presentaciones = await presentacionesDe(lista.map((p) => p.id));
+  return lista.map((p) => ({
     id: p.id,
     name: p.name,
     origin: p.origin ?? null,
     variety: p.variety ?? null,
     brand: p.brand ?? null,
     price: Number(p.price) || 0,
-    stock: Number(p.stock_quantity) - Number(p.stock_reserved || 0),
+    // Unidades físicas, las mismas que muestra "el stock pasó de X a Y".
+    stock: Number(p.stock_quantity) || 0,
+    // Con presentaciones activas la tienda vende por presentación: las
+    // unidades no se suman al producto sino a cada presentación (panel).
+    presentaciones: presentaciones.get(p.id) ?? 0,
     isActive: Number(p.is_active) === 1,
     imageUrl: p.image_url ?? null,
     weight: p.weight == null ? null : Number(p.weight),
@@ -110,11 +128,21 @@ export async function crearProducto(p, usuarioId) {
 /**
  * Suma unidades a un producto existente. El UPDATE es atómico (stock + n) para
  * no pisar una venta que entre al mismo tiempo; el costo solo cambia si viene.
+ *
+ * Un producto con presentaciones activas vende por presentación (su
+ * disponible es la suma de ellas, ver routes/stock.js): sumarle al producto no
+ * pondría nada a la venta. Devuelve { conPresentaciones: true } sin escribir.
  */
 export async function sumarStock({ productId, cantidad, costo }, usuarioId) {
   const resultado = await withTransaction(async (tx) => {
-    const { rows } = await tx.query('SELECT id, name, stock_quantity FROM products WHERE id = ?', [productId]);
+    const { rows } = await tx.query(
+      `SELECT p.id, p.name, p.stock_quantity,
+              (SELECT COUNT(*) FROM product_variants v WHERE v.product_id = p.id AND v.is_active = 1) AS presentaciones
+         FROM products p WHERE p.id = ?`,
+      [productId],
+    );
     if (!rows.length) return null;
+    if (Number(rows[0].presentaciones) > 0) return { conPresentaciones: true, id: productId, name: rows[0].name };
     const antes = Number(rows[0].stock_quantity) || 0;
     await tx.query(
       `UPDATE products SET stock_quantity = stock_quantity + ?, cost = COALESCE(?, cost), updated_at = datetime('now') WHERE id = ?`,
@@ -127,7 +155,7 @@ export async function sumarStock({ productId, cantidad, costo }, usuarioId) {
     );
     return { id: productId, name: rows[0].name, antes, despues: antes + cantidad };
   });
-  if (!resultado) return null;
+  if (!resultado || resultado.conPresentaciones) return resultado;
 
   await logAudit(usuarioId, 'stock_in', 'product', productId, { via: 'app_ingreso', cantidad, costo });
   // Si el producto está publicado en MercadoLibre, se actualiza allá también.

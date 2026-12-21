@@ -3,10 +3,10 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  altitudTexto, borradorDesdeLectura, camposComoTexto, descripcionFinal, limpio, origenDe, slugDe, validarProducto,
+  altitudTexto, borradorDesdeLectura, camposComoTexto, descripcionFinal, frasePendiente, limpio, origenDe, slugDe, validarProducto,
 } from '../normalizar.js';
 import { parecidos, palabrasDe } from '../productos.js';
-import { lectorFalso } from '../falso.js';
+import { lectorFalso, lecturaDeEjemplo } from '../falso.js';
 import { ESQUEMAS } from '../esquemas.js';
 import { medidasReducidas } from '../../../../src/components/ingreso/imagen.js';
 import { aEnvio, aFormulario, margen } from '../../../../src/components/ingreso/campos.js';
@@ -22,10 +22,17 @@ describe('limpio', () => {
 });
 
 describe('borradorDesdeLectura', () => {
-  it('convierte la lectura de café y traduce los campos dudosos', async () => {
-    const { parsed_output } = await lectorFalso('cafe');
-    expect(() => ESQUEMAS.cafe.parse(parsed_output)).not.toThrow();
-    const { borrador, dudosos } = borradorDesdeLectura('cafe', parsed_output);
+  it('el modelo simulado responde JSON como texto, igual que la API, y cumple el esquema', async () => {
+    for (const tipo of ['cafe', 'accesorio']) {
+      const msg = await lectorFalso(tipo);
+      expect(msg.stop_reason).toBe('end_turn');
+      expect(() => ESQUEMAS[tipo].parse(JSON.parse(msg.content[0].text))).not.toThrow();
+    }
+  });
+
+  it('convierte la lectura de café y traduce los campos dudosos', () => {
+    const lectura = lecturaDeEjemplo('cafe');
+    const { borrador, dudosos } = borradorDesdeLectura('cafe', lectura);
     expect(borrador).toMatchObject({ category: 'cafe', department: 'Huila', municipality: 'Pitalito', variety: 'Sidra', altitude_min: 1700, altitude_max: 1850 });
     expect(dudosos).toEqual(['sca_score']);
   });
@@ -63,20 +70,28 @@ describe('validarProducto', () => {
     expect(validarProducto(base).errores).toEqual([]);
   });
 
-  it('arma origen, notas y descripción con el detalle del proceso', () => {
+  it('arma origen y notas, y guarda la descripción tal como se revisó', () => {
     const { producto } = validarProducto({
       ...base, municipality: 'Pitalito', department: 'Huila', notes_es: ['Panela'], notes_en: ['Panela'],
-      description: 'Un café dulce.', process: 'Honey', process_detail: 'honey rojo',
+      description: 'Un café de Pitalito.', process: 'Honey', process_detail: 'honey rojo',
     });
     expect(producto.origin).toBe('Pitalito, Huila');
     expect(producto.subcategory).toBe('Huila');
     expect(JSON.parse(producto.tasting_notes)).toEqual({ es: ['Panela'], en: ['Panela'] });
-    expect(producto.description).toBe('Un café dulce. Proceso: honey rojo.');
+    // El detalle del proceso sirve para redactar; no se pega al texto sin que la persona lo vea.
+    expect(producto.description).toBe('Un café de Pitalito.');
     expect(producto.is_active).toBe(0);
+  });
+
+  it('sin foto no se publica aunque lo pidan; con foto sí', () => {
+    expect(validarProducto({ ...base, is_active: true }).producto.is_active).toBe(0);
+    expect(validarProducto({ ...base, is_active: true, image_url: 'https://dobleyo.cafe/a.webp' }).producto.is_active).toBe(1);
+    expect(validarProducto({ ...base, image_url: 'https://dobleyo.cafe/a.webp' }).producto.is_active).toBe(0);
   });
 
   it('rechaza precios y puntajes imposibles', () => {
     expect(validarProducto({ ...base, price: -1 }).errores).toHaveLength(1);
+    expect(validarProducto({ ...base, price: 0 }).errores).toHaveLength(1);
     expect(validarProducto({ ...base, sca_score: 150 }).errores).toHaveLength(1);
     expect(validarProducto({ ...base, altitude_min: 9000 }).errores).toHaveLength(1);
   });
@@ -109,8 +124,18 @@ describe('ayudas', () => {
     expect(t).toBe('Variedad: Geisha\nNotas: Jazmín, Durazno');
   });
 
-  it('descripción sin detalle repetido', () => {
-    expect(descripcionFinal({ category: 'cafe', description: 'Proceso honey rojo.', process_detail: 'honey rojo' })).toBe('Proceso honey rojo.');
+  it('frase pendiente: solo en accesorios y solo con lo que el texto no dice', () => {
+    expect(frasePendiente({ category: 'cafe', description: 'Un café.', process_detail: 'honey rojo' })).toBeNull();
+    const prensa = { category: 'accesorio', description: 'Prensa de vidrio de 350 ml.', capacity: '350 ml', material: 'Vidrio', model: 'Slim' };
+    expect(frasePendiente(prensa)).toBe('Modelo: Slim.');
+    expect(frasePendiente({ ...prensa, description: 'Prensa Slim de vidrio, 350 ml.' })).toBeNull();
+    expect(frasePendiente({ category: 'accesorio', description: '', capacity: '1 L', material: 'Acero' })).toBe('Capacidad: 1 L. Material: Acero.');
+  });
+
+  it('descripción final: la revisada más la frase pendiente, nada más', () => {
+    expect(descripcionFinal({ category: 'cafe', description: 'Un honey rojo.', process_detail: 'honey rojo' })).toBe('Un honey rojo.');
+    expect(descripcionFinal({ category: 'cafe', description: '  ', process_detail: 'honey rojo' })).toBeNull();
+    expect(descripcionFinal({ category: 'accesorio', description: '', capacity: '1 L' })).toBe('Capacidad: 1 L.');
   });
 });
 

@@ -1142,9 +1142,12 @@ import { trUi } from '../../i18n/ui.ts';
         }
         function renderReview() {
           const f = readForm();
+          // Nombre del documento en el idioma de la página, no la sigla (CC, CE).
+          const docOpt = fDocTypeEl.selectedOptions && fDocTypeEl.selectedOptions[0];
+          const docName = docOpt ? docOpt.textContent.trim() : f.fDocType;
           lines(document.getElementById('coRevContact'), [
             f.fName,
-            `${f.fDocType} ${f.fDocNumber}`,
+            `${docName} ${f.fDocNumber}`,
             [f.fEmail, f.fPhone].filter(Boolean).join(' · '),
           ]);
           lines(document.getElementById('coRevShip'), [
@@ -1359,8 +1362,12 @@ import { trUi } from '../../i18n/ui.ts';
         // Estado inicial: paso 1 y botón/nota según el método preseleccionado
         currentStep = 0;
         showStep(1, { push: false, focus: false });
-        if (location.hash && STEP_HASH.includes(location.hash)) {
-          history.replaceState(history.state, '', checkoutPath + location.search);
+        // Recarga en #envio o #pago: el formulario llega vacío y se vuelve al
+        // paso 1. La entrada queda con #datos y no sin hash, porque el router
+        // de Astro vuelve a montar la página al ir atrás desde una entrada sin
+        // hash, y se perdería lo que el cliente escriba después de recargar.
+        if (location.hash && STEP_HASH.includes(location.hash) && location.hash !== STEP_HASH[1]) {
+          history.replaceState(history.state, '', checkoutPath + location.search + STEP_HASH[1]);
         }
         updatePayMethodUI();
       });

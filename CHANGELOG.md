@@ -45,6 +45,7 @@ El checkout era un solo formulario largo que llevaba directo a pagar. El usuario
   - **Paso 3, Pago**: revisión del comprador y de la entrega con botón Editar para cada parte, método de pago y "Confirmar y pagar".
   - Cada paso valida antes de avanzar (Enter también avanza). El indicador de arriba permite volver a un paso terminado.
   - Atrás y Adelante del navegador cambian de paso sin perder lo escrito (hash por paso con `navigate()` de Astro, ver AGENTS.md 3.13).
+  - Una recarga en `#envio` o `#pago` vuelve al paso 1 y deja la URL en `#datos`: sin hash, ir atrás después de recargar volvía a montar la página y borraba lo escrito.
   - En móvil, el botón de la barra fija hace la acción del paso visible: "Continuar" en los dos primeros y el pago en el último.
   - En el paso 1 el resumen lateral oculta la lista de productos, que ya está en la columna principal.
 - **Tipografía**: títulos, botones y campos del checkout con Inter (`--font-body`), sin serifa.
@@ -53,7 +54,8 @@ El checkout era un solo formulario largo que llevaba directo a pagar. El usuario
 
 ### Verificación
 - Recorrido completo en `/checkout` y `/en/checkout` con datos demo hasta el botón de pago, sin crear el pedido.
-- Validación de cada paso, Atrás y Adelante del navegador con los datos intactos y recarga en `#pago`.
+- Validación de cada paso, Atrás y Adelante del navegador con los datos intactos y recarga en `#pago`, también entrando desde el carrito sin recargar.
+- Indicador de pasos, botones Volver y Editar, y correo inválido al volver a editar.
 - Capturas a 390 px de los tres pasos, sin desbordes.
 - `vitest`: 578 pruebas pasan.
 
