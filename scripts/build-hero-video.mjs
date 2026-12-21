@@ -23,11 +23,18 @@ const SRC = resolve(root, 'public/assets/vids/hero.mp4');
 const OUT = resolve(root, 'public/assets/vids');
 const IMG = resolve(root, 'public/assets/img');
 
-/** Filtro de una toma: recorte en el tiempo, 24 fps exactos y el encuadre pedido. */
+/**
+ * Cada toma entra como una entrada propia con búsqueda (-ss antes de -i): así
+ * ffmpeg solo decodifica sus segundos y no el original entero una vez por toma.
+ */
+function inputs() {
+  // Un margen de 0,3 s: el recorte por fotogramas de abajo fija la duración exacta.
+  return SHOTS.flatMap((s) => ['-ss', String(s.src), '-t', (s.frames / FPS + 0.3).toFixed(3), '-i', SRC]);
+}
+
+/** Filtro de una toma: 24 fps exactos, duración en fotogramas y el encuadre pedido. */
 function segment(i, shot, frameFilter) {
   const parts = [
-    // Un margen de 0,3 s: el recorte por fotogramas de abajo fija la duración exacta.
-    `trim=start=${shot.src}:duration=${(shot.frames / FPS + 0.3).toFixed(3)}`,
     'setpts=PTS-STARTPTS',
     `fps=${FPS}`,
     `trim=end_frame=${shot.frames}`,
@@ -35,7 +42,7 @@ function segment(i, shot, frameFilter) {
   ];
   if (shot.eq) parts.push(shot.eq);
   parts.push(frameFilter(shot));
-  return `[0:v]${parts.join(',')}[s${i}]`;
+  return `[${i}:v]${parts.join(',')}[s${i}]`;
 }
 
 function build(name, frameFilter, crf, maxrate) {
@@ -47,7 +54,7 @@ function build(name, frameFilter, crf, maxrate) {
   execFileSync(
     'ffmpeg',
     [
-      '-v', 'error', '-y', '-i', SRC,
+      '-v', 'error', '-y', ...inputs(),
       '-filter_complex', graph, '-map', '[v]', '-an',
       '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-crf', String(crf),
       '-maxrate', maxrate, '-bufsize', maxrate.replace(/\d+/, (n) => String(Number(n) * 2)),
