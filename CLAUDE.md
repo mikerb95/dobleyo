@@ -81,6 +81,8 @@
 | `server/utils/reviews.js` | `reviewAggregateSql(alias)`: agregados de reseñas aprobadas, compartido Express + SSR |
 | `server/routes/asistente.js` | API del asistente con IA del panel (`/api/asistente`): preguntar y decidir por SSE, buscador sin IA, recientes, topes. Plan en `docs/plan-asistente.md` |
 | `server/services/asistente/` | Bucle propio que pausa para aprobar, herramientas de lectura por rol, escrituras con `preparar`/`ejecutar`, topes de gasto y auditoría |
+| `server/routes/ingreso.js` | API de la app de ingreso (`/api/ingreso`): leer la ficha con IA, productos parecidos, crear producto (siempre oculto sin foto) y sumar unidades. Solo admin |
+| `server/services/ingreso/` | Lector de fichas (una llamada a Claude con salida JSON fija, gasto registrado antes de validar, caché versionada), normalización compartida con el celular y productos parecidos. Reglas en AGENTS.md 3.16 |
 
 ### Frontend — Páginas Públicas
 | Archivo | Propósito |
@@ -114,6 +116,7 @@
 | Archivo | Propósito |
 |---|---|
 | `src/pages/admin/produccion.astro` | **"Qué sigue"**: bandeja de tareas, ficha del lote y pasos guiados (`src/components/workflow/`). Entrada principal de la operación |
+| `src/pages/admin/ingreso.astro` | **App de ingreso (PWA)** para dar de alta cafés y accesorios desde foto, PDF, texto o a mano (`src/components/ingreso/`). El producto queda oculto hasta ponerle la foto en `/admin/productos` |
 | `src/pages/admin/registrar.astro` | **App de registro (PWA)** para el celular: una pregunta por pantalla para inventario inicial, llegada de cosecha y pendientes (`src/components/registro/`). Inventario inicial en `POST /api/coffee/opening-stock` |
 | `server/services/workflowService.js` | Deriva tareas y la historia de cada lote (solo lectura). Textos en `packages/shared/src/workflow.ts` |
 | `src/pages/admin/harvest.astro` | Registro de cosechas (historial por etapa) |

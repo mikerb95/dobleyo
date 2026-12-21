@@ -2,6 +2,37 @@
 
 ---
 
+## 2026-12-21: Correcciones de la auditoría de la app de ingreso (Agente: Claude)
+
+### Contexto
+El usuario pidió auditar la app de ingreso (`/admin/ingreso`) y aprobó corregir todo lo encontrado: 2 problemas altos, 4 medios y 7 menores. En las pruebas apareció uno más, el del PDF escaneado largo.
+
+### Correcciones
+- **Stock de productos con presentaciones**: sumar unidades a un producto que se vende por presentaciones (250 g, 500 g) no ponía nada a la venta, porque la tienda suma el stock de las presentaciones. Ahora `buscarParecidos` cuenta las presentaciones activas, `sumarStock` no escribe y la API responde 409, y el celular explica el caso y lleva a Productos del panel.
+- **Publicar sin foto**: el interruptor "Mostrar en la tienda de una vez" publicaba productos sin imagen y la tarjeta de la tienda salía rota. Se quitó; el servidor guarda oculto todo producto sin `image_url` https y la pantalla final lleva a Productos para ponerle la foto y activarlo.
+- **Gasto de respuestas fallidas**: con `messages.parse()`, una respuesta cortada o que no cumplía el esquema lanzaba un error antes de registrar el consumo y no contaba para el tope. Ahora es `beta.messages.create()`: primero se registra el consumo, después se revisa `stop_reason` y al final se valida el JSON con el mismo esquema.
+- **Caché de lecturas**: la clave no cambiaba al cambiar el prompt o el esquema, y se guardaba el borrador ya normalizado. Ahora se guarda la lectura cruda del modelo y la clave (`claveDeCache`) incluye la versión de modelo, prompt, esquema e instrucción. Las filas anteriores no se usan.
+- **Descripción guardada**: al guardar se pegaba "Proceso: ..." a la descripción del café sin que la persona lo viera. Ya no. En accesorios, lo que se agrega al final (modelo, capacidad, material) se muestra debajo de la descripción antes de guardar (`frasePendiente`, compartida con el servidor).
+- **Datos en la tienda**: las fichas públicas usan la variedad y el puntaje del producto cuando el lote no los trae; la ficha en inglés usa `description_en` si no hay texto fijo; la meta descripción en español sale de `meta_description`. Las consultas pasan por `sqlFichaTecnica()` y `tieneFichaTecnica()` (`src/lib/products.server.ts`): si la migración no hubiera corrido, la tienda sigue como antes en vez de fallar. El puntaje sigue sin mostrarse mientras `SHOW_CUPPING` esté apagado.
+- **PDF escaneado largo**: pdf-parse pone marcas "-- 1 of 12 --" entre páginas. En un escaneo de 11 páginas o más sumaban más de 150 caracteres, el PDF pasaba por "con texto" y al modelo le llegaban solo las marcas. Ahora se leen sin marcas (`pageJoiner: ''`) y el umbral cuenta solo letras y números (120).
+- **Menores**: títulos del celular en Inter (sin serifas, se quitó Fraunces); el precio debe ser mayor que cero; "Redactar con IA" ya no reemplaza el nombre escrito; la lista de parecidos se limpia con cada lectura nueva; al cambiar de pantalla el foco va al título y la espera se anuncia con `role="status"`; "250 g" ya no se parte en dos renglones; el campo "Detalle del proceso" explica para qué sirve.
+- **Documentación**: AGENTS.md 3.16 al día (incluida la aclaración de que los textos redactados pueden nombrar la finca) y la app en el mapa de CLAUDE.md.
+
+### Pruebas
+- 20 de lógica pura, 16 de integración (PDF con texto, escaneado y largo; respuesta cortada, ilegible y rechazada, cada una con su gasto registrado; caché versionada; sin clave; presentaciones; publicar sin foto; precio cero), 2 de las consultas públicas con y sin las columnas nuevas (`src/lib/__tests__/fichaTecnica.test.ts`) y 4 de Playwright en celular simulado (nueva: café con presentaciones). Todas con el modelo simulado (US$0). La prueba sin clave vacía `ANTHROPIC_API_KEY` antes de apagar el modelo simulado, para que ninguna prueba llegue a la API real.
+- En un servidor de prueba con base temporal, las fichas en español e inglés mostraron la variedad del producto sin lote, la descripción en inglés de la app y la meta descripción. `astro build` pasa y el paquete del celular pesa 27,7 KB, sin código de servidor.
+
+### Configuración
+- La clave de la API de Claude quedó configurada en Vercel (Production).
+
+### Pendiente
+- Desplegar. Con el despliegue llegan la app, la clave y la migración: revisar en el log del build la línea "products.variety añadida".
+- Probar en Vercel la subida de foto y PDF como cuerpo binario (solo se probó en local) y leer una ficha real desde el celular.
+- La app no carga la foto del producto (no hay almacenamiento de archivos configurado): se pone en Productos del panel.
+- Fase 2: factura de proveedor con varios ítems.
+
+---
+
 ## 2026-12-21: Revisión del prototipo de mega menú y errores corregidos (Agente: Claude)
 
 ### Contexto

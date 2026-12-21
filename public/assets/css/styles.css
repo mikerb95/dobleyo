@@ -290,6 +290,11 @@ body.has-paper::after {
   .tex {
     display: none
   }
+
+  /* Grabado y sello: cada página les da display propio por breakpoint, por eso el !important. */
+  .motif {
+    display: none !important
+  }
 }
 
 /* Reset de enlaces para evitar color morado en visitados y mantener consistencia */

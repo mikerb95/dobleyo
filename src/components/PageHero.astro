@@ -21,8 +21,8 @@ const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } 
 <section class:list={["page-hero", `page-hero--${align}`, `page-hero--${size}`]}>
   {motif && (
     <>
-      <div class="page-hero__motif page-hero__motif--r" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
-      <div class="page-hero__motif page-hero__motif--l" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
+      <div class="page-hero__motif page-hero__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
+      <div class="page-hero__motif page-hero__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
     </>
   )}
   <div class="page-hero__inner container">

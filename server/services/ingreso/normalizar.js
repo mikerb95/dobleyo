@@ -2,7 +2,8 @@
 // producto que se guarda. Lo determinista (rangos, slugs, descripción final,
 // validación) va aquí, en código, y no en el modelo.
 //
-// Módulo puro: se prueba sin red ni base de datos.
+// Módulo puro: se prueba sin red ni base de datos. El celular también lo
+// importa (frasePendiente): no traiga aquí nada que solo exista en el servidor.
 
 import { DEPARTAMENTOS, PROCESOS, TIPOS_ACCESORIO, TUESTES } from './listas.js';
 

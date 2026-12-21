@@ -579,7 +579,7 @@ export default function IngresoApp() {
             <h1 className={s.question} tabIndex={-1}>{p.name} se vende por presentaciones</h1>
             <p className={s.hint}>
               Tiene {p.presentaciones === 1 ? "1 presentación activa" : `${p.presentaciones} presentaciones activas`} (por
-              ejemplo 250 g o 500 g) y la tienda vende cada una por separado. Las unidades se suman a cada presentación
+              ejemplo 250&nbsp;g o 500&nbsp;g) y la tienda vende cada una por separado. Las unidades se suman a cada presentación
               desde Productos en el panel. No se creó ningún producto nuevo.
             </p>
             <div className={s.acciones}>

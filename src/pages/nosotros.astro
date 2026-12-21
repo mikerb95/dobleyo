@@ -222,11 +222,11 @@ const pageDescription =
   </section>
 
   <!-- ─── CTA ─────────────────────────────────────────────────────── -->
-  <section class="nos-cta">
+  <section class="nos-cta tex-host">
     <span class="tex tex--weave" aria-hidden="true"></span>
     <span class="tex tex--grain-dark" aria-hidden="true"></span>
     <span class="tex tex--mottle-dark" aria-hidden="true"></span>
-    <div class="cta-stamp" aria-hidden="true"><CostalStamp seed={4} /></div>
+    <div class="cta-stamp motif" aria-hidden="true"><CostalStamp seed={4} /></div>
     <div class="nos-cta__inner">
 <p class="folio folio--center folio--dark"><span class="folio__n">04</span><span class="folio__rule"></span><span>Tienda</span></p>
       <h2>Pruebe el origen, taza por taza</h2>
@@ -357,7 +357,7 @@ const pageDescription =
   /* CTA */
   .nos-cta { background: var(--coffee); color: var(--cream); padding: 3rem 1.5rem; text-align: center; }
   /* Sello de costal: entra a sangre por la derecha, tenue, detrás del texto. */
-  .nos-cta { position: relative; isolation: isolate; overflow: hidden; }
+  .nos-cta { overflow: hidden; }
   .cta-stamp {
     position: absolute;
     z-index: -1;
