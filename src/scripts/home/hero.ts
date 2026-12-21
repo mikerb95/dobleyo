@@ -336,12 +336,15 @@ export const hero: Piece = (addCleanup) => {
     lastTick = now;
     if (!videoOk) return;
 
-    // Tiempo del cuadro que se va a pintar
+    // Tiempo del cuadro que se va a pintar. Con requestVideoFrameCallback es
+    // el del último cuadro entregado, no currentTime: tras saltar de capítulo
+    // currentTime cambia antes de que llegue el cuadro nuevo, y el corte se
+    // detectaría sin imagen que congelar.
     let t = video.currentTime;
     let fresh = true;
     if (hasRvfc) {
       fresh = pendingFrame;
-      if (fresh) t = frameTime;
+      t = frameTime;
       pendingFrame = false;
     }
     const i = shotAt(t);

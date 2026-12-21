@@ -55,19 +55,30 @@ vec2 hash2(vec2 p) {
   return vec2(h) / 4294967295.0;
 }
 
-// Worley: distancia al centro del grano más cercano y su valor aleatorio.
-vec2 worley(vec2 p) {
+// Worley: vector al centro del grano más cercano (xy) y su valor aleatorio (z).
+vec3 worley(vec2 p) {
   vec2 i = floor(p), f = fract(p);
-  float best = 9.0; float id = 0.0;
+  float best = 9.0; vec3 res = vec3(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     vec2 g = vec2(x, y);
-    vec2 h = hash2(i + g);
-    // Granos alargados, como café molido grueso
-    vec2 d = (g + h * 0.8 + 0.1 - f) * vec2(1.0, 1.35);
+    vec2 d = g + hash2(i + g) * 0.7 + 0.15 - f;
     float dd = dot(d, d);
-    if (dd < best) { best = dd; id = hash2(i + g + 17.0).x; }
+    if (dd < best) { best = dd; res = vec3(d, hash2(i + g + 17.0).x); }
   }
-  return vec2(sqrt(best), id);
+  return res;
+}
+
+// Grano de café en coordenadas de su celda: elipse girada al azar con el
+// surco al centro. x: 1 dentro del grano; y: 1 sobre el surco; z: 1 en el borde.
+vec3 coffeeBean(vec3 w) {
+  float a = w.z * 6.2832;
+  mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
+  vec2 l = r * w.xy;
+  float e = length(l / vec2(0.42, 0.29));
+  float inside = smoothstep(1.0, 0.9, e);
+  float crease = smoothstep(0.05, 0.015, abs(l.y + 0.05 * sin(l.x * 9.0))) * smoothstep(0.85, 0.5, e);
+  float rim = smoothstep(0.78, 0.92, e) * inside;
+  return vec3(inside, crease, rim);
 }
 
 vec2 coverUv(vec2 p, float zoom) {
@@ -97,14 +108,23 @@ void main() {
   if (uHasPrev > 0.5 && uMix < 1.0) {
     // La toma anterior sigue empujando hacia adelante mientras se deshace
     vec3 prev = texture(uPrev, clamp(coverUv(p, uZoom * (1.0 + 0.05 * uMix)), 0.0, 1.0)).rgb;
-    float grain = max(7.0, uBox.y / 95.0);
-    vec2 w = worley(p / grain);
+    // La toma vieja se parte en granos: primero se abren los huecos entre
+    // ellos (ahí ya se ve la toma nueva), después cada grano se tuesta, se
+    // enciende en el borde y se va. El orden lo da su distancia al punto que
+    // señala la toma nueva, con algo de azar por grano.
+    float grain = max(16.0, uBox.y / 26.0);
+    vec3 w = worley(p / grain);
+    vec3 b = coffeeBean(w);
     float far = length((p - uOrigin) / length(uBox));
-    // Umbral por grano: azar + distancia al origen + forma redondeada del grano
-    float thr = w.y * 0.42 + far * 0.62 + w.x * 0.16;
-    float t = uMix * 1.25;
-    float reveal = smoothstep(thr, thr + 0.025, t);
-    edge = smoothstep(0.09, 0.0, abs(t - thr - 0.03)) * (1.0 - uMix);
+    float thrBean = w.z * 0.36 + far * 0.7;
+    float thr = mix(thrBean - 0.22, thrBean, b.x);
+    float t = uMix * 1.32;
+    float reveal = smoothstep(thr, thr + 0.015, t);
+    float heat = smoothstep(thrBean - 0.18, thrBean, t) * b.x;
+    // El grano se tuesta (y se le marca el surco) justo antes de irse
+    prev = mix(prev, ESPRESSO * 0.7, heat * 0.75);
+    prev *= 1.0 - b.y * smoothstep(thrBean - 0.22, thrBean - 0.1, t) * 0.6;
+    edge = b.z * heat * (1.0 - reveal);
     col = mix(prev, cur, reveal);
   }
 
@@ -125,7 +145,7 @@ void main() {
   }
 
   // Borde encendido de los granos que se están yendo
-  col = mix(col, CARAMEL * 1.25, edge * 0.85);
+  col = mix(col, CARAMEL * 1.3, edge * 0.9);
 
   // Viñeta
   vec2 v = q - 0.5;
