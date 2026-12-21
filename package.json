@@ -32,6 +32,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:asistente": "playwright test -c playwright.asistente.config.js",
+    "test:e2e:ingreso": "playwright test -c playwright.ingreso.config.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "astro check"

@@ -1,0 +1,14 @@
+{
+	"pid": 104475,
+	"port": 4339,
+	"url": "http://127.0.0.1:4339",
+	"urls": {
+		"local": [
+			"http://127.0.0.1:4339/"
+		],
+		"network": [],
+		"networkInterfaceNames": []
+	},
+	"background": true,
+	"startedAt": "2026-12-21T03:40:58.243Z"
+}

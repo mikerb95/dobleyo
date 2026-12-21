@@ -594,6 +594,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-fav strong { font-weight: 600; color: var(--mm-fg); font-variant-numeric: tabular-nums; }
   .mm-pblock .mm-chips { margin-top: .2rem; }
   .mm-pblock--promo { display: flex; gap: .8rem; align-items: flex-start; }
+  .mm-pblock .mm-login { margin-top: .7rem; }
   .mm-pblock--promo svg { color: var(--mm-hi); flex: none; margin-top: 2px; }
 
   /* Cacao */
@@ -831,7 +832,12 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
 
   function publish(tier: Tier, reasons: string[], source: Source) {
     const root = document.getElementById("megaMenu");
-    if (root) root.dataset.decided = tier;
+    if (root) {
+      // También en atributos: quien escuche tarde (diagnóstico) lo lee de aquí.
+      root.dataset.decided = tier;
+      root.dataset.source = source;
+      root.dataset.reasons = JSON.stringify(reasons);
+    }
     document.dispatchEvent(new CustomEvent("mm:tier", { detail: { tier, reasons, source } }));
   }
 

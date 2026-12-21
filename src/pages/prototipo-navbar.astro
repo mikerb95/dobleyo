@@ -1,0 +1,177 @@
+---
+/**
+ * Prototipo de la navbar con mega menú (no está enlazado desde el sitio).
+ * Usa el header real y le agrega el mega menú de src/components/megamenu/.
+ * Sirve para aprobar el diseño antes de llevarlo al header de todo el sitio.
+ * Fuerce un nivel con ?motion=alto, ?motion=medio o ?motion=basico.
+ */
+import Layout from "../layouts/Layout.astro";
+import PageHero from "../components/PageHero.astro";
+import ProductCard from "../components/ProductCard.astro";
+import MegaMenu from "../components/megamenu/MegaMenu.astro";
+import { reviewAggregateSql } from "../lib/products.server.ts";
+
+export const prerender = false;
+
+let products: any[] = [];
+try {
+  const { query } = await import("../../server/db.js");
+  const result = await query(
+    `SELECT p.id, p.slug, p.name, p.category, p.origin, p.process, p.price, p.rating,
+            p.weight, p.weight_unit, p.image_url AS image, p.stock_quantity AS stock,
+            ${reviewAggregateSql("p")}
+     FROM products p
+     WHERE p.is_active = 1
+     ORDER BY p.category = 'cafe' DESC, p.price DESC`
+  );
+  const LABEL: Record<string, string> = { cafe: "Cafés", cacao: "Cacao", accesorio: "Accesorios" };
+  products = result.rows.map((p: any) => ({ ...p, category: LABEL[p.category] ?? p.category }));
+} catch (_) { /* BD no disponible: la página queda con el texto */ }
+
+const tiers = [
+  { id: "alto", label: "Alto", text: "Granos en canvas que se apartan y panel que baja desde el botón." },
+  { id: "medio", label: "Medio", text: "El mismo panel con transiciones CSS y los granos de hoy." },
+  { id: "basico", label: "Básico", text: "Exactamente la navbar actual, sin panel. No descarga nada más." },
+];
+---
+
+<Layout
+  title="Prototipo de navegación · DobleYo Café"
+  description="Prototipo interno de la navegación con mega menú."
+  lang="es"
+  noindex={true}
+>
+  <MegaMenu />
+
+  <div class="proto">
+    <PageHero
+      eyebrow="Prototipo interno"
+      title="Navegación con mega menú"
+      subtitle="Pase el cursor por Tienda, Cacao, Suscripción, Regalos o Blog. Con el teclado: Tab hasta un botón y Flecha abajo."
+    />
+
+    <section class="proto-diag" aria-labelledby="protoDiagTitle">
+      <div class="proto-card">
+        <div class="proto-card__head">
+          <h2 id="protoDiagTitle">Nivel de este equipo</h2>
+          <p class="proto-tier" data-proto-tier>Detectando…</p>
+        </div>
+        <ul class="proto-reasons" data-proto-reasons></ul>
+        <p class="proto-source" data-proto-source></p>
+        <div class="proto-switch" role="group" aria-label="Forzar un nivel">
+          {tiers.map((t) => (
+            <a class="proto-switch__btn" href={`?motion=${t.id}`} data-tier-link={t.id}>
+              <strong>{t.label}</strong>
+              <span>{t.text}</span>
+            </a>
+          ))}
+        </div>
+        <button type="button" class="proto-reset" data-proto-reset>Volver a detectar automáticamente</button>
+      </div>
+    </section>
+
+    {products.length > 0 && (
+      <section class="proto-grid-wrap" aria-label="Productos">
+        <div class="proto-grid">
+          {products.map((p) => <ProductCard product={p} />)}
+        </div>
+      </section>
+    )}
+  </div>
+</Layout>
+
+<style>
+  .proto-diag { margin-block: var(--space-8) var(--space-10); }
+  .proto-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-sm);
+  }
+  .proto-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-4); }
+  .proto-card h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); }
+  .proto-tier { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); color: var(--caramel-deep); }
+  .proto-reasons { margin: var(--space-3) 0 0; padding-left: 1.1rem; color: var(--muted-fg); font-size: var(--text-sm); }
+  .proto-source { margin: var(--space-2) 0 var(--space-5); color: var(--muted-fg); font-size: var(--text-xs); }
+  .proto-switch { display: grid; gap: var(--space-3); }
+  .proto-switch__btn {
+    display: grid;
+    gap: .15rem;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: var(--espresso);
+    text-decoration: none;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .proto-switch__btn span { font-size: var(--text-sm); color: var(--muted-fg); }
+  .proto-switch__btn:hover { background: var(--sand); }
+  .proto-switch__btn.is-current { border-color: var(--caramel); background: rgba(var(--caramel-rgb), .08); }
+  .proto-reset {
+    margin-top: var(--space-4);
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--caramel-deep);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .proto-grid-wrap { margin-bottom: var(--space-16); }
+  .proto-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+
+  @media (min-width: 768px) {
+    .proto-switch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .proto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .proto-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
+
+<script>
+  // Caja de diagnóstico: muestra el nivel y por qué. Lee los atributos que
+  // deja el arranque del mega menú y escucha los cambios (medición, en vivo).
+  const LABEL: Record<string, string> = { alto: "Alto", medio: "Medio", basico: "Básico" };
+  const SOURCE: Record<string, string> = {
+    forzado: "Forzado desde esta página.",
+    guardado: "Decisión guardada en este navegador (se vuelve a medir a los 7 días).",
+    senales: "Según las señales del navegador.",
+    fotogramas: "Según las señales del navegador y la fluidez medida.",
+    "en vivo": "Bajó de nivel durante el uso: la animación perdía fotogramas.",
+  };
+
+  function paint() {
+    const root = document.getElementById("megaMenu");
+    const tierEl = document.querySelector("[data-proto-tier]");
+    if (!root || !tierEl || !root.dataset.decided) return;
+    const tier = root.dataset.decided;
+    tierEl.textContent = LABEL[tier] ?? tier;
+    let reasons: string[] = [];
+    try { reasons = JSON.parse(root.dataset.reasons || "[]"); } catch (_) {}
+    const list = document.querySelector("[data-proto-reasons]");
+    if (list) list.innerHTML = reasons.map((r) => `<li>${r.replace(/</g, "&lt;")}</li>`).join("");
+    const src = document.querySelector("[data-proto-source]");
+    if (src) src.textContent = SOURCE[root.dataset.source ?? ""] ?? "";
+    document.querySelectorAll<HTMLElement>("[data-tier-link]").forEach((a) =>
+      a.classList.toggle("is-current", a.dataset.tierLink === tier)
+    );
+  }
+
+  function init() {
+    paint();
+    document.querySelector("[data-proto-reset]")?.addEventListener("click", () => {
+      try {
+        localStorage.removeItem("dy-nav-tier");
+        sessionStorage.removeItem("dy-nav-tier-override");
+      } catch (_) {}
+      location.href = location.pathname;
+    });
+  }
+
+  document.addEventListener("mm:tier", () => requestAnimationFrame(paint));
+  document.addEventListener("astro:page-load", init);
+</script>

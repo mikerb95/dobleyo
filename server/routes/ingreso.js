@@ -134,5 +134,4 @@ ingresoRouter.post('/reabastecer', async (req, res) => {
 });
 
 // Errores de express.raw (archivo muy pesado, cuerpo cortado) llegan aquí.
-// eslint-disable-next-line no-unused-vars
 ingresoRouter.use((err, req, res, _next) => responderError(res, err, 'cuerpo de la petición'));
