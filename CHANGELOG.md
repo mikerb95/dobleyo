@@ -2,6 +2,23 @@
 
 ---
 
+## 2026-12-21: Prototipo de fondos con textura de papel, superficies y motivos de marca (Agente: Claude)
+
+### Contexto
+El usuario sintió que el fondo crema plano se ve barato cuando una sección queda con poco contenido. Se propuso un sistema por capas y el usuario eligió ver primero un prototipo comparativo, con los tres motivos: grabado botánico, trama del grano y estampado de costal.
+
+### Cambios
+- **Página de prueba `/prototipo-fondos`** (`src/pages/prototipo-fondos.astro`, noindex): la misma página de muestra (portada con aire, tarjetas, banda de cita, columna de métodos y cierre oscuro) con un selector abajo para comparar `Actual`, `Fase 1` y `Fases 1 + 2` (`?v=actual|f1|f2`).
+- **Fase 1**: grano fino y manchas de papel de algodón como máscaras SVG (`feTurbulence`) cuyo color sale de los tokens, y cuatro superficies derivadas con `color-mix` (papel, lino, kraft y espresso). Las tarjetas pasan a ser hojas de papel apoyadas sobre el lino.
+- **Fase 2**: grabado botánico de una rama de cafeto generado en el servidor (`src/lib/engraving.ts`, `src/components/textures/Engraving.astro`: hojas con nervaduras y achurado del lado de sombra, cerezas con sombra en media luna, flores y brote), trama de granos con su hendidura en la banda kraft, puntada de costal, tejido de fique y sello con tinta gastada en el cierre (`src/components/textures/CostalStamp.astro`) y folios editoriales por sección.
+- **Accesibilidad**: con `prefers-contrast: more` o `forced-colors` se quitan texturas y motivos y quedan solo las superficies. Todo lo decorativo va con `aria-hidden`. Ninguna textura carga imágenes ni JS.
+- **Pruebas**: 7 de `engraving.ts` (determinismo, sin `NaN` en los trazos, espejo izquierda/derecha, sombreado de cada pieza). Verificado con capturas a 1440 y 390 px y con clics en el selector.
+
+### Pendiente
+- Aprobación del usuario antes de llevarlo a `styles.css` y a las páginas reales. Al integrar, las superficies van a `:root` y la sección oscura que cierra la página debe empalmar con el footer (que trae `margin-top`).
+
+---
+
 ## 2026-12-20: Prototipo de navbar con mega menú y tres niveles de motion (Agente: Claude)
 
 ### Contexto
