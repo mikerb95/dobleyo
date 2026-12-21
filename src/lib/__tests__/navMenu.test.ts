@@ -13,6 +13,7 @@ import {
   personalBlocks,
   visibleSubscription,
   orderStage,
+  calendarPlan,
   type NavSummary,
   type GiftProduct,
 } from '../navMenu.ts';
@@ -147,5 +148,41 @@ describe('personalBlocks', () => {
     expect(orderStage('paid')).toBe(0);
     expect(orderStage('shipped')).toBe(2);
     expect(orderStage('pending_payment')).toBe(-1);
+  });
+});
+
+describe('calendario de Suscripción', () => {
+  // Rejilla de 35 días; hoy es miércoles (índice 2).
+  const base = { freq: 15, todayIdx: 2, calDays: 35 };
+
+  it('sin suscripción, el primer pedido es hoy y luego cada 15 días', () => {
+    expect(calendarPlan({ ...base, subscribed: false, paused: false, startIdx: null })).toEqual({ kind: 'dates', indices: [2, 17, 32] });
+  });
+
+  it('con suscripción, arranca en su próximo cobro', () => {
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: 9, freq: 30 })).toEqual({ kind: 'dates', indices: [9] });
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: 2 })).toEqual({ kind: 'dates', indices: [2, 17, 32] });
+  });
+
+  it('en pausa no marca pedidos', () => {
+    expect(calendarPlan({ ...base, subscribed: true, paused: true, startIdx: 9 })).toEqual({ kind: 'paused' });
+  });
+
+  it('un cobro vencido no proyecta el ciclo viejo', () => {
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: 0 })).toEqual({ kind: 'processing' });
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: -40 })).toEqual({ kind: 'processing' });
+  });
+
+  it('sin fecha de cobro queda por programar, sin marcas desde hoy', () => {
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: null })).toEqual({ kind: 'unscheduled' });
+  });
+
+  it('un cobro después de la rejilla no deja la lista vacía', () => {
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: 35 })).toEqual({ kind: 'later' });
+    expect(calendarPlan({ ...base, subscribed: true, paused: false, startIdx: 34 })).toEqual({ kind: 'dates', indices: [34] });
+  });
+
+  it('una frecuencia inválida deja un solo pedido, como orderDays()', () => {
+    expect(calendarPlan({ ...base, subscribed: false, paused: false, startIdx: null, freq: 0 })).toEqual({ kind: 'dates', indices: [2] });
   });
 });

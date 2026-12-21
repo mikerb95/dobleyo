@@ -19,25 +19,29 @@ const cod = codEnabled();
 
   <div class="co-page">
 
-    <!-- Barra de progreso -->
-    <div class="co-progress" aria-label={tr("Pasos del proceso de compra")}>
-      <a href="/cart" class="co-step co-step--done">
-        <span class="co-step__dot">
-          <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true"><path d="M1.5 5.5l2.5 2.5 5.5-5.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </span>
-        {tr("Carrito")}
-      </a>
-      <div class="co-step__line co-step__line--done"></div>
-      <div class="co-step co-step--active">
-        <span class="co-step__dot co-step__dot--active">2</span>
-        {tr("Datos & Pago")}
-      </div>
-      <div class="co-step__line"></div>
-      <div class="co-step co-step--pending">
-        <span class="co-step__dot co-step__dot--pending">3</span>
-        {tr("Confirmación")}
-      </div>
-    </div>
+    <!-- Pasos del checkout: Datos, Envío y Pago. Un paso terminado se puede volver a abrir. -->
+    <nav class="co-progress" id="coProgress" aria-label={tr("Pasos del proceso de compra")} style="display:none;">
+      <ol class="co-steps">
+        <li class="co-steps__item" data-state="active">
+          <button type="button" class="co-step" data-goto="1" aria-current="step">
+            <span class="co-step__dot"><span class="co-step__num">1</span><Icon name="check" size={13} class="co-step__check" /></span>
+            <span class="co-step__label">{tr("Datos")}</span>
+          </button>
+        </li>
+        <li class="co-steps__item" data-state="pending">
+          <button type="button" class="co-step" data-goto="2" disabled>
+            <span class="co-step__dot"><span class="co-step__num">2</span><Icon name="check" size={13} class="co-step__check" /></span>
+            <span class="co-step__label">{tr("Envío")}</span>
+          </button>
+        </li>
+        <li class="co-steps__item" data-state="pending">
+          <button type="button" class="co-step" data-goto="3" disabled>
+            <span class="co-step__dot"><span class="co-step__num">3</span><Icon name="check" size={13} class="co-step__check" /></span>
+            <span class="co-step__label">{tr("Pago")}</span>
+          </button>
+        </li>
+      </ol>
+    </nav>
 
     <!-- Carrito vacío -->
     <div id="cartEmpty" class="co-empty" style="display:none;">
@@ -46,193 +50,291 @@ const cod = codEnabled();
     </div>
 
     <!-- Layout checkout -->
-    <div id="checkoutLayout" class="co-layout" style="display:none;" data-provider={provider}>
+    <div id="checkoutLayout" class="co-layout" style="display:none;" data-provider={provider} data-step="1">
 
-      <!-- Columna formulario -->
+      <!-- Columna de los pasos -->
       <div class="co-form-col">
 
-        <!-- Aviso de sesión: usuario registrado o invitado -->
-        <div id="coAuthBanner" class="co-auth-banner" style="display:none;">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 13.5c0-2.76 2.46-5 5.5-5s5.5 2.24 5.5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          <span id="coAuthBannerText"></span>
-        </div>
+        <!-- ── Paso 1: productos y datos del comprador ───────────────────── -->
+        <section class="co-panel" id="coStep1" data-panel="1" aria-labelledby="coStep1Title">
+          <header class="co-panel__head">
+            <p class="co-panel__eyebrow">{tr("Paso 1 de 3")}</p>
+            <h2 class="co-panel__title" id="coStep1Title" tabindex="-1">{tr("Sus datos")}</h2>
+          </header>
 
-        <!-- Sección envío -->
-        <section class="co-section" id="sectionShipping">
-          <div class="co-section__header">
-            <span class="co-section__num">1</span>
-            <h2 class="co-section__title">{tr("Información de envío")}</h2>
+          <!-- Aviso de sesión: usuario registrado o invitado -->
+          <div id="coAuthBanner" class="co-auth-banner" style="display:none;">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 13.5c0-2.76 2.46-5 5.5-5s5.5 2.24 5.5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <span id="coAuthBannerText"></span>
           </div>
 
-          <form id="shipForm" novalidate class="co-form">
-            <div class="co-field">
-              <label class="co-label" for="fName">{tr("Nombre completo")} <span class="co-req">*</span></label>
-              <div class="co-input-wrap">
-                <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 13.5c0-2.76 2.46-5 5.5-5s5.5 2.24 5.5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                <input id="fName" type="text" class="co-input" placeholder={en ? "Alex Morgan" : "Juan García"} required autocomplete="name" />
-              </div>
+          <div class="co-section">
+            <div class="co-section__header">
+              <span class="co-section__icon"><Icon name="package" size={18} /></span>
+              <h3 class="co-section__title">{tr("Confirme sus productos")}</h3>
+              <a href="/cart" class="co-section__action">{tr("Editar carrito")}</a>
+            </div>
+            <ul id="coItems" class="co-items"></ul>
+          </div>
+
+          <form id="coForm1" class="co-section" novalidate>
+            <div class="co-section__header">
+              <span class="co-section__icon"><Icon name="users" size={18} /></span>
+              <h3 class="co-section__title">{tr("Datos del comprador")}</h3>
             </div>
 
-            <!-- Documento: lo exige la transportadora para generar la guía -->
-            <div class="co-field-row">
+            <div class="co-form">
               <div class="co-field">
-                <label class="co-label" for="fDocType">{tr("Tipo de documento")} <span class="co-req">*</span></label>
-                <div class="co-select-wrap">
-                  <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 11c.4-1 1.1-1.5 2-1.5s1.6.5 2 1.5M9.5 6.5h3M9.5 9h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-                  <select id="fDocType" class="co-select" required>
-                    <option value="CC">{tr("Cédula de ciudadanía")}</option>
-                    <option value="CE" selected={en || undefined}>{tr("Cédula de extranjería")}</option>
-                    <option value="PA">{tr("Pasaporte")}</option>
-                    <option value="NI">{tr("NIT")}</option>
-                    <option value="TI">{tr("Tarjeta de identidad")}</option>
-                  </select>
-                  <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </div>
-              </div>
-              <div class="co-field">
-                <label class="co-label" for="fDocNumber">{tr("Número de documento")} <span class="co-req">*</span></label>
+                <label class="co-label" for="fName">{tr("Nombre completo")} <span class="co-req">*</span></label>
                 <div class="co-input-wrap">
-                  <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 5.5h10M3 10.5h10M6.5 2.5l-1 11M10.5 2.5l-1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                  <input id="fDocNumber" type="text" class="co-input" placeholder="1020304050" required inputmode="numeric" autocomplete="off" maxlength="25" aria-describedby="fDocHelp" />
-                </div>
-                <p class="co-input-help" id="fDocHelp">{tr("Lo pide la transportadora para generar la guía de envío.")}</p>
-              </div>
-            </div>
-
-            <div class="co-field-row">
-              <div class="co-field">
-                <label class="co-label" for="fEmail">{tr("Correo electrónico")} <span class="co-req">*</span></label>
-                <div class="co-input-wrap">
-                  <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 5.5l6.5 4 6.5-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                  <input id="fEmail" type="email" class="co-input" placeholder={tr("tu@correo.com")} required autocomplete="email" />
+                  <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 13.5c0-2.76 2.46-5 5.5-5s5.5 2.24 5.5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                  <input id="fName" type="text" class="co-input" placeholder={en ? "Alex Morgan" : "Juan García"} required autocomplete="name" />
                 </div>
               </div>
 
-              <!-- Teléfono con selector de país -->
-              <div class="co-field">
-                <label class="co-label" for="fPhone">{tr("Celular")} <span class="co-req">*</span></label>
-                <div class="co-phone-wrap">
-                  <button type="button" class="co-phone-trigger" id="phoneTrigger" aria-expanded="false" aria-haspopup="listbox" aria-label={tr("Seleccionar código de país")}>
-                    <span id="phoneFlag">🇨🇴</span>
-                    <span id="phoneCodeLabel">+57</span>
-                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </button>
-                  <div class="co-phone-dropdown" id="phoneDropdown" role="listbox" style="display:none;"></div>
-                  <input id="fPhone" type="tel" class="co-input co-input--phone-field" placeholder="300 000 0000" inputmode="tel" autocomplete="tel-national" required aria-describedby="fPhoneHelp" />
+              <!-- Documento: lo exige la transportadora para generar la guía -->
+              <div class="co-field-row">
+                <div class="co-field">
+                  <label class="co-label" for="fDocType">{tr("Tipo de documento")} <span class="co-req">*</span></label>
+                  <div class="co-select-wrap">
+                    <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 11c.4-1 1.1-1.5 2-1.5s1.6.5 2 1.5M9.5 6.5h3M9.5 9h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                    <select id="fDocType" class="co-select" required>
+                      <option value="CC">{tr("Cédula de ciudadanía")}</option>
+                      <option value="CE" selected={en || undefined}>{tr("Cédula de extranjería")}</option>
+                      <option value="PA">{tr("Pasaporte")}</option>
+                      <option value="NI">{tr("NIT")}</option>
+                      <option value="TI">{tr("Tarjeta de identidad")}</option>
+                    </select>
+                    <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
                 </div>
-                <p class="co-input-help" id="fPhoneHelp">{tr("La transportadora le llama a este número si necesita ubicarle.")}</p>
-              </div>
-            </div>
-
-            <div class="co-field">
-              <label class="co-label" for="fAddr">{tr("Dirección de entrega")} <span class="co-req">*</span></label>
-              <div class="co-input-wrap">
-                <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5C5.52 1.5 3.5 3.52 3.5 6c0 3.5 4.5 8.5 4.5 8.5S12.5 9.5 12.5 6c0-2.48-2.02-4.5-4.5-4.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
-                <input id="fAddr" type="text" class="co-input" placeholder="Calle 123 # 45-67" required autocomplete="address-line1" maxlength="120" />
-              </div>
-            </div>
-
-            <!-- Barrio e indicaciones: van aparte a la guía de Envia (district y reference) -->
-            <div class="co-field-row">
-              <div class="co-field">
-                <label class="co-label" for="fNeighborhood">{tr("Barrio")} <span class="co-opt">{tr("(opcional)")}</span></label>
-                <input id="fNeighborhood" type="text" class="co-input" placeholder={tr("Ej.: Chapinero Alto")} autocomplete="address-level3" maxlength="80" />
-              </div>
-              <div class="co-field">
-                <label class="co-label" for="fAddrRef">{tr("Apto, torre o referencia")} <span class="co-opt">{tr("(opcional)")}</span></label>
-                <input id="fAddrRef" type="text" class="co-input" placeholder={tr("Ej.: Torre 2, apto 504")} autocomplete="address-line2" maxlength="120" />
-              </div>
-            </div>
-
-            <!-- Departamento primero, luego ciudad filtrada -->
-            <div class="co-field-row">
-              <div class="co-field">
-                <label class="co-label" for="fDept">{tr("Departamento")} <span class="co-req">*</span></label>
-                <div class="co-select-wrap">
-                  <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5C5.52 1.5 3.5 3.52 3.5 6c0 3.5 4.5 8.5 4.5 8.5S12.5 9.5 12.5 6c0-2.48-2.02-4.5-4.5-4.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
-                  <select id="fDept" class="co-select" required>
-                    <option value="">{tr("Selecciona departamento…")}</option>
-                  </select>
-                  <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div class="co-field">
+                  <label class="co-label" for="fDocNumber">{tr("Número de documento")} <span class="co-req">*</span></label>
+                  <div class="co-input-wrap">
+                    <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 5.5h10M3 10.5h10M6.5 2.5l-1 11M10.5 2.5l-1 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    <input id="fDocNumber" type="text" class="co-input" placeholder="1020304050" required inputmode="numeric" autocomplete="off" maxlength="25" aria-describedby="fDocHelp" />
+                  </div>
+                  <p class="co-input-help" id="fDocHelp">{tr("Lo pide la transportadora para generar la guía de envío.")}</p>
                 </div>
               </div>
-              <div class="co-field">
-                <label class="co-label" for="fCity">{tr("Ciudad")} <span class="co-req">*</span></label>
-                <div class="co-select-wrap">
-                  <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="7" width="12" height="7.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M5 14.5v-4h2.5v4M8.5 14.5v-4H11v4M1 7l7-5.5L15 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <select id="fCity" class="co-select" required disabled>
-                    <option value="">{tr("Primero selecciona departamento")}</option>
-                  </select>
-                  <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+              <div class="co-field-row">
+                <div class="co-field">
+                  <label class="co-label" for="fEmail">{tr("Correo electrónico")} <span class="co-req">*</span></label>
+                  <div class="co-input-wrap">
+                    <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 5.5l6.5 4 6.5-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    <input id="fEmail" type="email" class="co-input" placeholder={tr("tu@correo.com")} required autocomplete="email" />
+                  </div>
+                </div>
+
+                <!-- Teléfono con selector de país -->
+                <div class="co-field">
+                  <label class="co-label" for="fPhone">{tr("Celular")} <span class="co-req">*</span></label>
+                  <div class="co-phone-wrap">
+                    <button type="button" class="co-phone-trigger" id="phoneTrigger" aria-expanded="false" aria-haspopup="listbox" aria-label={tr("Seleccionar código de país")}>
+                      <span id="phoneFlag">🇨🇴</span>
+                      <span id="phoneCodeLabel">+57</span>
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <div class="co-phone-dropdown" id="phoneDropdown" role="listbox" style="display:none;"></div>
+                    <input id="fPhone" type="tel" class="co-input co-input--phone-field" placeholder="300 000 0000" inputmode="tel" autocomplete="tel-national" required aria-describedby="fPhoneHelp" />
+                  </div>
+                  <p class="co-input-help" id="fPhoneHelp">{tr("La transportadora le llama a este número si necesita ubicarle.")}</p>
                 </div>
               </div>
             </div>
 
-            <div class="co-field">
-              <label class="co-label" for="fShipNote">{tr("Nota para la entrega")} <span class="co-opt">{tr("(opcional)")}</span></label>
-              <input id="fShipNote" type="text" class="co-input" placeholder={tr("Ej.: dejar en portería, llamar antes de llegar")} maxlength="200" />
+            <div class="co-step-actions">
+              <button type="submit" class="co-btn-primary co-btn-next" id="coNext1">
+                <span>{tr("Continuar al envío")}</span>
+                <Icon name="arrow-right" size={16} />
+              </button>
             </div>
           </form>
         </section>
 
-        <!-- Sección pago -->
-        <section class="co-section">
-          <div class="co-section__header">
-            <span class="co-section__num">2</span>
-            <h2 class="co-section__title">{tr("Método de pago")}</h2>
-          </div>
+        <!-- ── Paso 2: despacho y dirección ─────────────────────────────── -->
+        <section class="co-panel" id="coStep2" data-panel="2" aria-labelledby="coStep2Title" hidden>
+          <header class="co-panel__head">
+            <p class="co-panel__eyebrow">{tr("Paso 2 de 3")}</p>
+            <h2 class="co-panel__title" id="coStep2Title" tabindex="-1">{tr("Envío")}</h2>
+          </header>
 
-          <div class="co-pay-methods">
-            <label class="co-pay-option co-pay-option--selected" id="payOptionWompi">
-              <input type="radio" name="payMethod" value="wompi" checked class="co-radio" />
-              <div class="co-pay-option__body">
-                <div class="co-pay-option__top">
-                  <div class="co-pay-option__name">
-                    <span class="co-pay-badge">{providerLabel}</span>
-                    <span class="co-pay-desc">{epayco ? tr("Tarjeta, PSE, Daviplata o efectivo") : tr("Tarjeta, PSE, Nequi, Daviplata")}</span>
+          <form id="coForm2" class="co-section" novalidate>
+            <div class="co-section__header">
+              <span class="co-section__icon"><Icon name="map-pin" size={18} /></span>
+              <h3 class="co-section__title">{tr("Dirección de entrega")}</h3>
+            </div>
+
+            <div class="co-form">
+              <!-- Departamento primero, luego ciudad filtrada: con la ciudad se cotiza el envío -->
+              <div class="co-field-row">
+                <div class="co-field">
+                  <label class="co-label" for="fDept">{tr("Departamento")} <span class="co-req">*</span></label>
+                  <div class="co-select-wrap">
+                    <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5C5.52 1.5 3.5 3.52 3.5 6c0 3.5 4.5 8.5 4.5 8.5S12.5 9.5 12.5 6c0-2.48-2.02-4.5-4.5-4.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
+                    <select id="fDept" class="co-select" required>
+                      <option value="">{tr("Selecciona departamento…")}</option>
+                    </select>
+                    <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </div>
-                  <div class="co-pay-chips">
-                    <span class="co-chip">PSE</span>
-                    <span class="co-chip">Visa</span>
-                    <span class="co-chip">MC</span>
-                    <span class="co-chip">{epayco ? "Daviplata" : "Nequi"}</span>
+                </div>
+                <div class="co-field">
+                  <label class="co-label" for="fCity">{tr("Ciudad")} <span class="co-req">*</span></label>
+                  <div class="co-select-wrap">
+                    <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="7" width="12" height="7.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M5 14.5v-4h2.5v4M8.5 14.5v-4H11v4M1 7l7-5.5L15 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <select id="fCity" class="co-select" required disabled>
+                      <option value="">{tr("Primero selecciona departamento")}</option>
+                    </select>
+                    <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </div>
                 </div>
               </div>
-            </label>
+
+              <div class="co-field">
+                <label class="co-label" for="fAddr">{tr("Dirección de entrega")} <span class="co-req">*</span></label>
+                <div class="co-input-wrap">
+                  <svg class="co-input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5C5.52 1.5 3.5 3.52 3.5 6c0 3.5 4.5 8.5 4.5 8.5S12.5 9.5 12.5 6c0-2.48-2.02-4.5-4.5-4.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
+                  <input id="fAddr" type="text" class="co-input" placeholder="Calle 123 # 45-67" required autocomplete="address-line1" maxlength="120" />
+                </div>
+              </div>
+
+              <!-- Barrio e indicaciones: van aparte a la guía de Envia (district y reference) -->
+              <div class="co-field-row">
+                <div class="co-field">
+                  <label class="co-label" for="fNeighborhood">{tr("Barrio")} <span class="co-opt">{tr("(opcional)")}</span></label>
+                  <input id="fNeighborhood" type="text" class="co-input" placeholder={tr("Ej.: Chapinero Alto")} autocomplete="address-level3" maxlength="80" />
+                </div>
+                <div class="co-field">
+                  <label class="co-label" for="fAddrRef">{tr("Apto, torre o referencia")} <span class="co-opt">{tr("(opcional)")}</span></label>
+                  <input id="fAddrRef" type="text" class="co-input" placeholder={tr("Ej.: Torre 2, apto 504")} autocomplete="address-line2" maxlength="120" />
+                </div>
+              </div>
+
+              <div class="co-field">
+                <label class="co-label" for="fShipNote">{tr("Nota para la entrega")} <span class="co-opt">{tr("(opcional)")}</span></label>
+                <input id="fShipNote" type="text" class="co-input" placeholder={tr("Ej.: dejar en portería, llamar antes de llegar")} maxlength="200" />
+              </div>
+            </div>
+
+            <!-- Costo del envío a la ciudad elegida (cotizado con Envia.com o tarifa fija) -->
+            <div id="coShipQuote" class="co-ship-quote" data-state="empty" aria-live="polite">
+              <span class="co-ship-quote__icon"><Icon name="truck" size={18} /></span>
+              <div class="co-ship-quote__body">
+                <p class="co-ship-quote__title" id="coShipQuoteTitle">{tr("Elija departamento y ciudad para calcular el envío.")}</p>
+                <p class="co-ship-quote__eta" id="coShipQuoteEta" hidden></p>
+              </div>
+              <span class="co-ship-quote__price" id="coShipQuotePrice"></span>
+            </div>
+
+            <div class="co-step-actions">
+              <button type="button" class="co-btn-back" data-back="1">
+                <Icon name="arrow-right" size={16} class="co-flip" />
+                <span>{tr("Volver")}</span>
+              </button>
+              <button type="submit" class="co-btn-primary co-btn-next" id="coNext2">
+                <span>{tr("Continuar al pago")}</span>
+                <Icon name="arrow-right" size={16} />
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ── Paso 3: revisión y pago ───────────────────────────────────── -->
+        <section class="co-panel" id="coStep3" data-panel="3" aria-labelledby="coStep3Title" hidden>
+          <header class="co-panel__head">
+            <p class="co-panel__eyebrow">{tr("Paso 3 de 3")}</p>
+            <h2 class="co-panel__title" id="coStep3Title" tabindex="-1">{tr("Pago")}</h2>
+          </header>
+
+          <div class="co-section">
+            <div class="co-section__header">
+              <span class="co-section__icon"><Icon name="file-text" size={18} /></span>
+              <h3 class="co-section__title">{tr("Revise su pedido")}</h3>
+            </div>
+            <div class="co-review">
+              <div class="co-review__row">
+                <div class="co-review__body">
+                  <p class="co-review__label">{tr("Comprador")}</p>
+                  <div class="co-review__text" id="coRevContact"></div>
+                </div>
+                <button type="button" class="co-review__edit" data-goto="1">{tr("Editar")}</button>
+              </div>
+              <div class="co-review__row">
+                <div class="co-review__body">
+                  <p class="co-review__label">{tr("Entrega")}</p>
+                  <div class="co-review__text" id="coRevShip"></div>
+                </div>
+                <button type="button" class="co-review__edit" data-goto="2">{tr("Editar")}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="co-section">
+            <div class="co-section__header">
+              <span class="co-section__icon"><Icon name="lock" size={18} /></span>
+              <h3 class="co-section__title">{tr("Método de pago")}</h3>
+            </div>
+
+            <div class="co-pay-methods">
+              <label class="co-pay-option co-pay-option--selected" id="payOptionWompi">
+                <input type="radio" name="payMethod" value="wompi" checked class="co-radio" />
+                <div class="co-pay-option__body">
+                  <div class="co-pay-option__top">
+                    <div class="co-pay-option__name">
+                      <span class="co-pay-badge">{providerLabel}</span>
+                      <span class="co-pay-desc">{epayco ? tr("Tarjeta, PSE, Daviplata o efectivo") : tr("Tarjeta, PSE, Nequi, Daviplata")}</span>
+                    </div>
+                    <div class="co-pay-chips">
+                      <span class="co-chip">PSE</span>
+                      <span class="co-chip">Visa</span>
+                      <span class="co-chip">MC</span>
+                      <span class="co-chip">{epayco ? "Daviplata" : "Nequi"}</span>
+                    </div>
+                  </div>
+                </div>
+              </label>
+              {cod && (
+              <label class="co-pay-option" id="payOptionCod">
+                <input type="radio" name="payMethod" value="cod" class="co-radio" />
+                <div class="co-pay-option__body">
+                  <div class="co-pay-option__top">
+                    <div class="co-pay-option__name">
+                      <span class="co-pay-badge">{tr("Contraentrega")}</span>
+                      <span class="co-pay-desc">{tr("Pague en efectivo o datáfono al recibir su pedido")}</span>
+                    </div>
+                  </div>
+                </div>
+              </label>
+              )}
+            </div>
+
             {cod && (
-            <label class="co-pay-option" id="payOptionCod">
-              <input type="radio" name="payMethod" value="cod" class="co-radio" />
-              <div class="co-pay-option__body">
-                <div class="co-pay-option__top">
-                  <div class="co-pay-option__name">
-                    <span class="co-pay-badge">{tr("Contraentrega")}</span>
-                    <span class="co-pay-desc">{tr("Pague en efectivo o datáfono al recibir su pedido")}</span>
-                  </div>
-                </div>
-              </div>
-            </label>
+            <div id="codNote" class="co-legal" style="display:none;">
+              {tr("Disponible únicamente para envíos dentro de Colombia. El mensajero le cobrará el valor total del pedido al momento de la entrega.")}
+            </div>
             )}
+
+            <div id="payError" class="co-error" style="display:none;" role="alert"></div>
+
+            <button class="co-btn-primary" id="payBtn" type="button">
+              <span id="payBtnText">{tr("Confirmar y pagar")}</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="4.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 8h13M5 4.5V3a3 3 0 016 0v1.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+
+            <p class="co-legal">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" style="flex-shrink:0"><path d="M6 1L2 3v2.5c0 2.4 1.7 4.6 4 5.2 2.3-.6 4-2.8 4-5.2V3L6 1z" stroke="#9ca3af" stroke-width="1" stroke-linejoin="round"/></svg>
+              {tr("Pago cifrado y seguro. Al continuar aceptas nuestros")}
+              <a href={en ? "/terms" : "/terminos"}>{tr("Términos y Condiciones")}</a>.
+            </p>
           </div>
 
-          {cod && (
-          <div id="codNote" class="co-legal" style="display:none;">
-            {tr("Disponible únicamente para envíos dentro de Colombia. El mensajero le cobrará el valor total del pedido al momento de la entrega.")}
+          <div class="co-step-actions co-step-actions--start">
+            <button type="button" class="co-btn-back" data-back="2">
+              <Icon name="arrow-right" size={16} class="co-flip" />
+              <span>{tr("Volver al envío")}</span>
+            </button>
           </div>
-          )}
-
-          <div id="payError" class="co-error" style="display:none;" role="alert"></div>
-
-          <button class="co-btn-primary" id="payBtn" type="button">
-            <span id="payBtnText">{tr("Confirmar y pagar")}</span>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="4.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 8h13M5 4.5V3a3 3 0 016 0v1.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </button>
-
-          <p class="co-legal">
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" style="flex-shrink:0"><path d="M6 1L2 3v2.5c0 2.4 1.7 4.6 4 5.2 2.3-.6 4-2.8 4-5.2V3L6 1z" stroke="#9ca3af" stroke-width="1" stroke-linejoin="round"/></svg>
-            {tr("Pago cifrado y seguro. Al continuar aceptas nuestros")}
-            <a href={en ? "/terms" : "/terminos"}>{tr("Términos y Condiciones")}</a>.
-          </p>
         </section>
       </div>
 
@@ -250,7 +352,7 @@ const cod = codEnabled();
             </div>
             <div class="co-sum-line">
               <span>{tr("Envío")}</span>
-              <span id="sumShipping">—</span>
+              <span id="sumShipping">-</span>
             </div>
             <p id="sumEta" class="co-sum-eta" hidden>
               <Icon name="truck" size={14} />
@@ -290,15 +392,15 @@ const cod = codEnabled();
     </div>
   </div>
 
-  <!-- Barra inferior fija — solo móvil -->
+  <!-- Barra inferior fija, solo móvil: el botón hace la acción del paso actual -->
   <div id="coMobileBar" class="co-mobile-bar" aria-hidden="true">
     <div class="co-mb-info">
       <span class="co-mb-label">{tr("Total")}</span>
       <span id="coMbTotal" class="co-mb-amount">$0</span>
     </div>
     <button id="coMbPayBtn" class="co-mb-btn" type="button">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1" y="4" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M1 8h12M5 4V3a2 2 0 014 0v1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-      <span id="coMbPayText">{tr("Confirmar y pagar")}</span>
+      <span id="coMbPayText">{tr("Continuar")}</span>
+      <Icon name="arrow-right" size={14} />
     </button>
   </div>
 
@@ -307,11 +409,12 @@ const cod = codEnabled();
        la página, sin sacar al cliente del sitio. -->
 
   <script>
-    // @ts-nocheck — script vanilla del navegador; usa globales inyectados por
+    // @ts-nocheck: script vanilla del navegador; usa globales inyectados por
     // scripts externos (window.Cart de cart.js, window.WidgetCheckout de widget.js).
 import { trUi } from '../../i18n/ui.ts';
     import { formatCop } from '../../lib/money.ts';
     import { CO_LOCATIONS } from '../../../server/utils/coLocations.js';
+    import { navigate } from 'astro:transitions/client';
     const tr = (s, v) => trUi(s, document.documentElement.lang === 'en' ? 'en' : 'es', v);
     const fmtCop = (n) => formatCop(n, document.documentElement.lang === 'en' ? 'en' : 'es');
         function initCheckoutPage() {
@@ -393,6 +496,8 @@ import { trUi } from '../../i18n/ui.ts';
 
         if (!cart.length) { emptyMsg.style.display = 'block'; return; }
         layout.style.display = 'grid';
+        const progressNav = document.getElementById('coProgress');
+        if (progressNav) progressNav.style.display = '';
         const coMobileBar = document.getElementById('coMobileBar');
         if (coMobileBar) { coMobileBar.setAttribute('aria-hidden', 'false'); coMobileBar.classList.add('co-mobile-bar--visible'); }
 
@@ -411,6 +516,19 @@ import { trUi } from '../../i18n/ui.ts';
         const codNote     = document.getElementById('codNote');
         const payOptionWompi = document.getElementById('payOptionWompi');
         const payOptionCod   = document.getElementById('payOptionCod');
+        const coItems        = document.getElementById('coItems');
+        const shipQuoteBox   = document.getElementById('coShipQuote');
+        const shipQuoteTitle = document.getElementById('coShipQuoteTitle');
+        const shipQuoteEta   = document.getElementById('coShipQuoteEta');
+        const shipQuotePrice = document.getElementById('coShipQuotePrice');
+        const coMbPayBtn     = document.getElementById('coMbPayBtn');
+        const coMbPayText    = document.getElementById('coMbPayText');
+        // Paso visible: 1 datos, 2 envío, 3 pago.
+        let currentStep = 1;
+        function syncMobileBar() {
+          if (coMbPayText) coMbPayText.textContent = currentStep === 3 ? payLabel() : tr('Continuar');
+          if (coMbPayBtn) coMbPayBtn.classList.toggle('co-mb-btn--pay', currentStep === 3);
+        }
 
         function getPaymentMethod() {
           const checked = document.querySelector('input[name="payMethod"]:checked');
@@ -421,9 +539,11 @@ import { trUi } from '../../i18n/ui.ts';
           payOptionWompi.classList.toggle('co-pay-option--selected', method === 'wompi');
           if (payOptionCod) payOptionCod.classList.toggle('co-pay-option--selected', method === 'cod');
           if (codNote) codNote.style.display = method === 'cod' ? 'block' : 'none';
-          const label = method === 'cod' ? tr('Confirmar pedido') : tr('Confirmar y pagar');
-          payBtnText.textContent = label;
-          if (coMbPayText) coMbPayText.textContent = label;
+          payBtnText.textContent = payLabel();
+          syncMobileBar();
+        }
+        function payLabel() {
+          return getPaymentMethod() === 'cod' ? tr('Confirmar pedido') : tr('Confirmar y pagar');
         }
         document.querySelectorAll('input[name="payMethod"]').forEach((el) => {
           el.addEventListener('change', () => { updatePayMethodUI(); requestQuote(); });
@@ -577,6 +697,67 @@ import { trUi } from '../../i18n/ui.ts';
 
           const mbTotal = document.getElementById('coMbTotal');
           if (mbTotal) mbTotal.textContent = fmt(tot);
+
+          renderItems(c);
+          renderShipQuote({ ship, free, priced, eta });
+        }
+
+        // Paso 1: productos del pedido para que el cliente los confirme.
+        function renderItems(c) {
+          if (!coItems) return;
+          coItems.replaceChildren(...c.map((p) => {
+            const qty = p.qty || 1;
+            const li = document.createElement('li');
+            li.className = 'co-item';
+            const img = document.createElement('img');
+            img.src = p.image || '/assets/img/placeholder.webp';
+            img.alt = '';
+            img.width = 56; img.height = 56; img.loading = 'lazy';
+            img.className = 'co-item__img';
+            const body = document.createElement('div');
+            body.className = 'co-item__body';
+            const name = document.createElement('p');
+            name.className = 'co-item__name';
+            name.textContent = p.name || '';
+            const meta = document.createElement('p');
+            meta.className = 'co-item__meta';
+            meta.textContent = tr('{qty} x {price}', { qty, price: fmt(p.price || 0) });
+            body.append(name, meta);
+            const total = document.createElement('span');
+            total.className = 'co-item__total';
+            total.textContent = fmt((p.price || 0) * qty);
+            li.append(img, body, total);
+            return li;
+          }));
+        }
+
+        // Paso 2: costo del envío a la ciudad elegida.
+        function renderShipQuote({ ship, free, priced, eta }) {
+          if (!shipQuoteBox) return;
+          const city = fCityEl.value;
+          let state = 'empty';
+          let title = tr('Elija departamento y ciudad para calcular el envío.');
+          let price = '';
+          if (city && free) {
+            state = 'free';
+            title = tr('Envío gratis a {city}', { city });
+            price = tr('Gratis');
+          } else if (city && priced) {
+            state = 'priced';
+            title = tr('Envío a {city}', { city });
+            price = fmt(ship);
+          } else if (city) {
+            state = 'loading';
+            title = tr('Calculando el envío a {city}…', { city });
+          }
+          shipQuoteBox.dataset.state = state;
+          shipQuoteTitle.textContent = title;
+          shipQuotePrice.textContent = price;
+          const showEta = Boolean(city) && eta > 0;
+          shipQuoteEta.hidden = !showEta;
+          if (showEta) {
+            shipQuoteEta.textContent = eta === 1 ? tr('Entrega estimada: 1 día') : tr('Entrega estimada: {days} días', { days: eta });
+          }
         }
         renderSummary();
 
@@ -769,52 +950,219 @@ import { trUi } from '../../i18n/ui.ts';
           if (el) el.addEventListener('input', () => clearError(el));
         });
 
-        const coMbPayBtn  = document.getElementById('coMbPayBtn');
-        const coMbPayText = document.getElementById('coMbPayText');
-        if (coMbPayBtn) coMbPayBtn.addEventListener('click', () => payBtn.click());
+        // ── Datos del formulario y validación por paso ──────────────────
+        function readForm() {
+          const val = (id) => document.getElementById(id).value.trim();
+          const fPhoneRaw = val('fPhone');
+          // Si escribió el indicativo dentro del número (57 300...), se quita.
+          const isCoPhone = selectedCountry.code === '+57';
+          let phoneDigits = fPhoneRaw.replace(/\D/g, '');
+          if (isCoPhone && /^57\d{10}$/.test(phoneDigits)) phoneDigits = phoneDigits.slice(2);
+          return {
+            fName:      val('fName'),
+            fDocType:   document.getElementById('fDocType').value,
+            fDocNumber: document.getElementById('fDocNumber').value.replace(/[\s.]/g, ''),
+            fEmail:     val('fEmail'),
+            fPhoneRaw, isCoPhone, phoneDigits,
+            fPhone:     fPhoneRaw ? `${selectedCountry.code} ${isCoPhone ? phoneDigits : fPhoneRaw}` : undefined,
+            fAddr:      val('fAddr'),
+            fNeighborhood: val('fNeighborhood'),
+            fAddrRef:   val('fAddrRef'),
+            fShipNote:  val('fShipNote'),
+            fDept:      fDeptEl.value,
+            fCity:      fCityEl.value,
+          };
+        }
+
+        // Paso 1: comprador. Con `show` marca los errores y enfoca el primero.
+        function validateStep1(show = true) {
+          const f = readForm();
+          const errors = [];
+          if (!f.fName) errors.push(['fName', tr('Campo obligatorio')]);
+          if (!f.fDocNumber) errors.push(['fDocNumber', tr('Campo obligatorio')]);
+          else if (!/^[0-9A-Za-z-]{4,25}$/.test(f.fDocNumber)) errors.push(['fDocNumber', tr('Número de documento inválido')]);
+          if (!f.fEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.fEmail)) {
+            errors.push(['fEmail', !f.fEmail ? tr('Campo obligatorio') : tr('Correo inválido')]);
+          }
+          // En Colombia, celular de 10 dígitos que empieza por 3 (la transportadora llama ahí).
+          if (!f.fPhoneRaw) errors.push(['fPhone', tr('Campo obligatorio')]);
+          else if (f.isCoPhone ? !/^3\d{9}$/.test(f.phoneDigits) : (f.phoneDigits.length < 6 || f.phoneDigits.length > 15)) {
+            errors.push(['fPhone', tr('Ingrese un celular válido de 10 dígitos')]);
+          }
+          return reportErrors(errors, show);
+        }
+
+        // Paso 2: dirección de entrega.
+        function validateStep2(show = true) {
+          const f = readForm();
+          const errors = [];
+          if (!f.fDept) errors.push(['fDept', tr('Selecciona un departamento')]);
+          if (!f.fCity) errors.push(['fCity', tr('Selecciona una ciudad')]);
+          if (!f.fAddr) errors.push(['fAddr', tr('Campo obligatorio')]);
+          return reportErrors(errors, show);
+        }
+
+        function reportErrors(errors, show) {
+          if (!show) return errors.length === 0;
+          errors.forEach(([id, msg]) => setError(document.getElementById(id), msg));
+          if (errors.length) {
+            const first = document.getElementById(errors[0][0]);
+            if (first) first.focus({ preventScroll: true });
+            if (first) first.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+          }
+          return errors.length === 0;
+        }
+
+        function reducedMotion() {
+          return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }
+
+        // ── Pasos ───────────────────────────────────────────────────────
+        // Cada paso tiene su hash (/checkout#envio): Atrás y Adelante del
+        // navegador cambian de paso sin recargar. Se navega con navigate() de
+        // Astro porque su router solo deja quieta la página en cambios de hash
+        // de la misma URL; con history.pushState a secas volvería a montarla
+        // al ir atrás y se perderían los datos escritos.
+        const isEn = document.documentElement.lang === 'en';
+        const STEP_HASH = isEn ? ['', '#details', '#delivery', '#payment'] : ['', '#datos', '#envio', '#pago'];
+        const checkoutPath = location.pathname;
+        const panels = Array.from(document.querySelectorAll('[data-panel]'));
+        const stepItems = Array.from(document.querySelectorAll('.co-steps__item'));
+
+        function stepFromHash() {
+          const n = STEP_HASH.indexOf(location.hash);
+          return n > 0 ? n : 1;
+        }
+
+        // Paso más alto al que se puede llegar con lo que ya está lleno.
+        function allowedStep(target) {
+          if (target >= 2 && !validateStep1(false)) return 1;
+          if (target >= 3 && !validateStep2(false)) return 2;
+          return target;
+        }
+
+        function renderStepper() {
+          stepItems.forEach((li, i) => {
+            const n = i + 1;
+            const state = n < currentStep ? 'done' : n === currentStep ? 'active' : 'pending';
+            li.dataset.state = state;
+            const btn = li.querySelector('.co-step');
+            btn.disabled = state === 'pending';
+            if (state === 'active') btn.setAttribute('aria-current', 'step');
+            else btn.removeAttribute('aria-current');
+          });
+        }
+
+        function pushStepUrl(n) {
+          const url = checkoutPath + location.search + STEP_HASH[n];
+          try {
+            navigate(url);
+          } catch {
+            location.hash = STEP_HASH[n];
+          }
+        }
+
+        function showStep(n, { push = true, focus = true } = {}) {
+          const changed = n !== currentStep;
+          currentStep = n;
+          layout.dataset.step = String(n);
+          panels.forEach((p) => { p.hidden = Number(p.dataset.panel) !== n; });
+          renderStepper();
+          syncMobileBar();
+          if (n === 2) requestQuote();
+          if (n === 3) { renderReview(); if (!isFreeShipping()) requestQuote(); }
+          if (push && changed) pushStepUrl(n);
+          if (focus && changed) {
+            const top = document.getElementById('coProgress') || layout;
+            const y = top.getBoundingClientRect().top + window.scrollY - 96;
+            if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+            const title = document.getElementById(`coStep${n}Title`);
+            if (title) title.focus({ preventScroll: true });
+          }
+        }
+
+        function goTo(target) {
+          const n = allowedStep(target);
+          if (n < target) {
+            // Falta algo en un paso anterior: se abre ese paso con sus errores.
+            showStep(n);
+            if (n === 1) validateStep1(); else validateStep2();
+            return;
+          }
+          showStep(n);
+        }
+
+        // Atrás o Adelante del navegador: se muestra el paso del hash. Si
+        // falta algo de un paso anterior, se queda en ese paso.
+        function onStepPopState() {
+          if (!document.body.contains(layout) || location.pathname !== checkoutPath) return;
+          const target = stepFromHash();
+          const n = allowedStep(target);
+          if (n !== target) history.replaceState(history.state, '', checkoutPath + location.search + STEP_HASH[n]);
+          if (n !== currentStep) showStep(n, { push: false });
+        }
+        window.addEventListener('popstate', onStepPopState);
+        document.addEventListener('astro:before-swap', () => {
+          window.removeEventListener('popstate', onStepPopState);
+        }, { once: true });
+
+        document.getElementById('coForm1').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (validateStep1()) showStep(2);
+        });
+        document.getElementById('coForm2').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!validateStep1(false)) { goTo(2); return; }
+          if (validateStep2()) showStep(3);
+        });
+        document.querySelectorAll('[data-goto]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const n = Number(btn.dataset.goto);
+            if (n !== currentStep) goTo(n);
+          });
+        });
+        document.querySelectorAll('[data-back]').forEach((btn) => {
+          btn.addEventListener('click', () => showStep(Number(btn.dataset.back)));
+        });
+
+        // Móvil: el botón fijo hace la acción del paso visible.
+        if (coMbPayBtn) coMbPayBtn.addEventListener('click', () => {
+          if (currentStep === 1) document.getElementById('coForm1').requestSubmit();
+          else if (currentStep === 2) document.getElementById('coForm2').requestSubmit();
+          else payBtn.click();
+        });
+
+        // ── Revisión del paso 3 ─────────────────────────────────────────
+        function lines(el, rows) {
+          el.replaceChildren(...rows.filter(Boolean).map((text) => {
+            const p = document.createElement('p');
+            p.textContent = text;
+            return p;
+          }));
+        }
+        function renderReview() {
+          const f = readForm();
+          lines(document.getElementById('coRevContact'), [
+            f.fName,
+            `${f.fDocType} ${f.fDocNumber}`,
+            [f.fEmail, f.fPhone].filter(Boolean).join(' · '),
+          ]);
+          lines(document.getElementById('coRevShip'), [
+            [f.fAddr, f.fAddrRef].filter(Boolean).join(', '),
+            [f.fNeighborhood, f.fCity, f.fDept].filter(Boolean).join(', '),
+            f.fShipNote ? tr('Nota: {note}', { note: f.fShipNote }) : '',
+          ]);
+        }
 
         payBtn.addEventListener('click', async () => {
           payError.style.display = 'none';
 
-          const fName      = document.getElementById('fName').value.trim();
-          const fDocType   = document.getElementById('fDocType').value;
-          const fDocNumber = document.getElementById('fDocNumber').value.replace(/[\s.]/g, '');
-          const fEmail     = document.getElementById('fEmail').value.trim();
-          const fPhoneRaw  = document.getElementById('fPhone').value.trim();
-          const fAddr      = document.getElementById('fAddr').value.trim();
-          const fNeighborhood = document.getElementById('fNeighborhood').value.trim();
-          const fAddrRef   = document.getElementById('fAddrRef').value.trim();
-          const fShipNote  = document.getElementById('fShipNote').value.trim();
-          const fDept      = fDeptEl.value;
-          const fCity      = fCityEl.value;
-          // Si escribió el indicativo dentro del número (57 300...), se quita.
-          const isCoPhone  = selectedCountry.code === '+57';
-          let phoneDigits  = fPhoneRaw.replace(/\D/g, '');
-          if (isCoPhone && /^57\d{10}$/.test(phoneDigits)) phoneDigits = phoneDigits.slice(2);
-          const fPhone     = fPhoneRaw ? `${selectedCountry.code} ${isCoPhone ? phoneDigits : fPhoneRaw}` : undefined;
+          // Los pasos 1 y 2 ya se validaron al avanzar; se revisa de nuevo por si
+          // el cliente llegó aquí con datos incompletos.
+          if (allowedStep(3) < 3) { goTo(3); return; }
+          const { fName, fDocType, fDocNumber, fEmail, fPhoneRaw, fPhone, fAddr,
+            fNeighborhood, fAddrRef, fShipNote, fDept, fCity } = readForm();
           const paymentMethod = getPaymentMethod();
-
-          let hasError = false;
-          if (!fName)  { setError(document.getElementById('fName'),  tr('Campo obligatorio')); hasError = true; }
-          if (!fEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fEmail)) {
-            setError(document.getElementById('fEmail'), !fEmail ? tr('Campo obligatorio') : tr('Correo inválido'));
-            hasError = true;
-          }
-          if (!fDocNumber) {
-            setError(document.getElementById('fDocNumber'), tr('Campo obligatorio')); hasError = true;
-          } else if (!/^[0-9A-Za-z-]{4,25}$/.test(fDocNumber)) {
-            setError(document.getElementById('fDocNumber'), tr('Número de documento inválido')); hasError = true;
-          }
-          if (!fAddr)  { setError(document.getElementById('fAddr'),  tr('Campo obligatorio')); hasError = true; }
-          if (!fDept)  { setError(fDeptEl, tr('Selecciona un departamento')); hasError = true; }
-          if (!fCity)  { setError(fCityEl, tr('Selecciona una ciudad')); hasError = true; }
-          // En Colombia, celular de 10 dígitos que empieza por 3 (la transportadora llama ahí).
-          if (!fPhoneRaw) {
-            setError(document.getElementById('fPhone'), tr('Campo obligatorio')); hasError = true;
-          } else if (isCoPhone ? !/^3\d{9}$/.test(phoneDigits) : (phoneDigits.length < 6 || phoneDigits.length > 15)) {
-            setError(document.getElementById('fPhone'), tr('Ingrese un celular válido de 10 dígitos')); hasError = true;
-          }
-          if (hasError) return;
 
           const busyLabel = paymentMethod === 'cod' ? tr('Confirmando…') : tr('Procesando…');
           payBtn.disabled = true;
@@ -1008,7 +1356,12 @@ import { trUi } from '../../i18n/ui.ts';
           }
         });
 
-        // Estado inicial del botón/nota según el método preseleccionado
+        // Estado inicial: paso 1 y botón/nota según el método preseleccionado
+        currentStep = 0;
+        showStep(1, { push: false, focus: false });
+        if (location.hash && STEP_HASH.includes(location.hash)) {
+          history.replaceState(history.state, '', checkoutPath + location.search);
+        }
         updatePayMethodUI();
       });
     }
@@ -1024,50 +1377,234 @@ import { trUi } from '../../i18n/ui.ts';
       padding: 2rem 1.25rem 5rem;
     }
 
-    /* Progress steps */
-    .co-progress {
+    /* Pasos: Datos, Envío y Pago */
+    .co-progress { margin-bottom: 2rem; }
+    .co-steps {
       display: flex;
       align-items: center;
-      gap: 0;
-      margin-bottom: 2.5rem;
-      max-width: 360px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-width: 460px;
     }
-    .co-step {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      font-size: .8rem;
-      font-weight: 500;
-      color: var(--muted-fg);
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .co-step--done  { color: #16a34a; }
-    .co-step--active { color: var(--coffee); font-weight: 700; }
-    .co-step__dot {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #e5e7eb;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: .75rem;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .co-step--done .co-step__dot   { background: #16a34a; }
-    .co-step__dot--active { background: var(--coffee); color: #fff; }
-    .co-step__dot--pending { background: #e5e7eb; color: #9ca3af; }
-    .co-step__line {
+    .co-steps__item { display: flex; align-items: center; flex: 1; }
+    .co-steps__item:last-child { flex: 0 0 auto; }
+    /* Línea que une un paso con el siguiente */
+    .co-steps__item:not(:last-child)::after {
+      content: "";
       flex: 1;
       height: 2px;
-      background: #e5e7eb;
-      min-width: 24px;
-      max-width: 48px;
-      margin: 0 .375rem;
+      min-width: 20px;
+      margin: 0 .625rem;
+      border-radius: 2px;
+      background: var(--border);
+      transition: background var(--dur) var(--ease);
     }
-    .co-step__line--done { background: #16a34a; }
+    .co-steps__item[data-state="done"]:not(:last-child)::after { background: var(--leaf); }
+    .co-step {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .25rem;
+      margin: -.25rem;
+      border: 0;
+      border-radius: 999px;
+      background: none;
+      font: 500 .85rem/1 var(--font-body);
+      color: var(--muted-fg);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .co-step:disabled { cursor: default; }
+    .co-step:focus-visible { outline: 2px solid var(--caramel); outline-offset: 2px; }
+    .co-step__dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-size: .78rem;
+      font-weight: 700;
+      background: var(--sand);
+      color: var(--muted-fg);
+      box-shadow: inset 0 0 0 1.5px var(--border);
+      transition: background var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+    }
+    .co-step__check { display: none; }
+    .co-steps__item[data-state="active"] .co-step { color: var(--coffee); font-weight: 700; }
+    .co-steps__item[data-state="active"] .co-step__dot {
+      background: var(--coffee);
+      color: var(--cream);
+      box-shadow: 0 0 0 4px rgba(var(--coffee-rgb), .1);
+    }
+    .co-steps__item[data-state="done"] .co-step { color: var(--leaf); }
+    .co-steps__item[data-state="done"] .co-step__dot { background: var(--leaf); color: var(--cream); box-shadow: none; }
+    .co-steps__item[data-state="done"] .co-step__num { display: none; }
+    .co-steps__item[data-state="done"] .co-step__check { display: block; }
+    .co-steps__item[data-state="done"] .co-step:hover .co-step__label { text-decoration: underline; text-underline-offset: 3px; }
+
+    /* Panel de cada paso. Sin min-width: 0 un campo largo ensancha la columna. */
+    .co-form-col, .co-panel, .co-form-col .co-section { min-width: 0; }
+    .co-panel__head { margin-bottom: 1.25rem; }
+    .co-panel__eyebrow {
+      margin: 0 0 .35rem;
+      font: 600 .72rem/1 var(--font-body);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--caramel);
+    }
+    .co-panel__title {
+      margin: 0;
+      font: 700 1.6rem/1.15 var(--font-body);
+      letter-spacing: -.01em;
+      color: var(--coffee);
+    }
+    .co-panel__title:focus { outline: none; }
+    .co-panel:not([hidden]) { animation: co-panel-in .28s var(--ease) both; }
+    @keyframes co-panel-in {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .co-panel:not([hidden]) { animation: none; }
+    }
+
+    /* Productos del paso 1 */
+    .co-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+    .co-item {
+      display: flex;
+      align-items: center;
+      gap: .875rem;
+      padding: .75rem 0;
+    }
+    .co-item + .co-item { border-top: 1px solid var(--border); }
+    .co-item:first-child { padding-top: 0; }
+    .co-item:last-child { padding-bottom: 0; }
+    .co-item__img {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-md);
+      object-fit: cover;
+      background: var(--sand);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .co-item__body { flex: 1; min-width: 0; }
+    .co-item__name {
+      margin: 0;
+      font-size: .92rem;
+      font-weight: 600;
+      color: var(--coffee);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .co-item__meta { margin: .2rem 0 0; font-size: .8rem; color: var(--muted-fg); }
+    .co-item__total { font-size: .92rem; font-weight: 700; color: var(--coffee); white-space: nowrap; }
+
+    /* Acciones al pie de cada paso */
+    .co-step-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: .75rem;
+      margin-top: 1.5rem;
+    }
+    .co-step-actions--start { justify-content: flex-start; margin-top: 0; }
+    .co-step-actions .co-btn-next { width: auto; padding-inline: 1.75rem; }
+    .co-btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .75rem .5rem;
+      border: 0;
+      background: none;
+      font: 600 .9rem/1 var(--font-body);
+      color: var(--muted-fg);
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      transition: color var(--dur) var(--ease);
+    }
+    .co-btn-back:hover { color: var(--coffee); }
+    .co-btn-back:focus-visible { outline: 2px solid var(--caramel); outline-offset: 2px; }
+    .co-step-actions .co-btn-back { margin-right: auto; }
+    .co-flip { transform: scaleX(-1); }
+
+    /* Costo del envío del paso 2 */
+    .co-ship-quote {
+      display: flex;
+      align-items: center;
+      gap: .875rem;
+      margin-top: 1.25rem;
+      padding: 1rem 1.125rem;
+      border-radius: var(--radius-md);
+      background: var(--sand);
+      color: var(--coffee);
+      transition: background var(--dur) var(--ease);
+    }
+    .co-ship-quote__icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      background: var(--card);
+      color: var(--caramel);
+    }
+    .co-ship-quote__body { flex: 1; min-width: 0; }
+    .co-ship-quote__title { margin: 0; font-size: .9rem; font-weight: 600; }
+    .co-ship-quote__eta { margin: .2rem 0 0; font-size: .8rem; color: var(--muted-fg); }
+    .co-ship-quote__price { font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
+    .co-ship-quote[data-state="empty"] { color: var(--muted-fg); }
+    .co-ship-quote[data-state="empty"] .co-ship-quote__title { font-weight: 500; }
+    .co-ship-quote[data-state="loading"] .co-ship-quote__icon { animation: co-pulse 1.2s ease-in-out infinite; }
+    .co-ship-quote[data-state="free"] { background: var(--leaf-bg); }
+    .co-ship-quote[data-state="free"] .co-ship-quote__icon,
+    .co-ship-quote[data-state="free"] .co-ship-quote__price { color: var(--leaf); }
+    @keyframes co-pulse { 50% { opacity: .45; } }
+    @media (prefers-reduced-motion: reduce) {
+      .co-ship-quote[data-state="loading"] .co-ship-quote__icon { animation: none; }
+    }
+
+    /* Revisión del paso 3 */
+    .co-review { display: flex; flex-direction: column; }
+    .co-review__row {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: .875rem 0;
+    }
+    .co-review__row:first-child { padding-top: 0; }
+    .co-review__row:last-child { padding-bottom: 0; }
+    .co-review__row + .co-review__row { border-top: 1px solid var(--border); }
+    .co-review__body { flex: 1; min-width: 0; }
+    .co-review__label {
+      margin: 0 0 .3rem;
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted-fg);
+    }
+    .co-review__text p { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--coffee); overflow-wrap: anywhere; }
+    .co-review__text p:first-child { font-weight: 600; }
+    .co-review__edit {
+      border: 0;
+      background: none;
+      padding: .25rem .375rem;
+      margin: -.25rem -.375rem 0 0;
+      font: 600 .82rem/1 var(--font-body);
+      color: var(--caramel);
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+    }
+    .co-review__edit:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .co-review__edit:focus-visible { outline: 2px solid var(--caramel); outline-offset: 2px; }
+
+    /* En el paso 1 los productos ya están en la columna principal */
+    .co-layout[data-step="1"] .co-sum-list { display: none; }
 
     /* Empty */
     .co-empty {
@@ -1118,30 +1655,39 @@ import { trUi } from '../../i18n/ui.ts';
     .co-section__header {
       display: flex;
       align-items: center;
-      gap: .875rem;
-      margin-bottom: 1.5rem;
+      gap: .75rem;
+      margin-bottom: 1.25rem;
     }
-    .co-section__num {
-      width: 28px;
-      height: 28px;
-      background: var(--coffee);
-      color: #fff;
+    .co-section__icon {
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
-      font-size: .8rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
       flex-shrink: 0;
+      background: var(--sand);
+      color: var(--coffee);
     }
     .co-section__title {
-      font-size: 1.05rem;
-      font-weight: 700;
+      flex: 1;
+      font: 700 1.02rem/1.25 var(--font-body);
       color: var(--coffee);
       margin: 0;
     }
+    .co-section__action {
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--caramel);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .co-section__action:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-    /* Form */
+    /* Form. Botones y campos usan la letra del cuerpo, sin serifa. */
+    .co-page button,
+    .co-page input,
+    .co-page select,
+    .co-mobile-bar button { font-family: var(--font-body); }
     .co-form { display: flex; flex-direction: column; gap: 1rem; }
     .co-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .co-field { display: flex; flex-direction: column; gap: .375rem; }
@@ -1412,6 +1958,7 @@ import { trUi } from '../../i18n/ui.ts';
       padding: 1.5rem;
     }
     .co-summary-title {
+      font-family: var(--font-body);
       font-size: 1rem;
       font-weight: 700;
       color: var(--coffee);
@@ -1605,7 +2152,12 @@ import { trUi } from '../../i18n/ui.ts';
     @media (max-width: 480px) {
       .co-page { padding: 1.25rem 1rem calc(5rem + env(safe-area-inset-bottom, 0px)); }
       .co-section { padding: 1.25rem; }
-      .co-progress { display: none; }
+      .co-progress { margin-bottom: 1.25rem; }
+      .co-step { font-size: .78rem; gap: .375rem; }
+      .co-step__dot { width: 24px; height: 24px; font-size: .72rem; }
+      .co-steps__item:not(:last-child)::after { margin: 0 .375rem; }
+      .co-panel__title { font-size: 1.35rem; }
+      .co-ship-quote { flex-wrap: wrap; }
     }
 
   </style>

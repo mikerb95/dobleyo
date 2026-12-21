@@ -226,6 +226,43 @@ export function visibleSubscription(summary: NavSummary | null): NavSummarySubsc
   return s.status === 'active' || s.status === 'paused' ? s : null;
 }
 
+// ─── Calendario de Suscripción ──────────────────────────────────────────────
+
+export type CalendarPlan =
+  | { kind: 'paused' | 'unscheduled' | 'processing' | 'later' }
+  | { kind: 'dates'; indices: number[] };
+
+/**
+ * Qué muestra el calendario del panel de Suscripción. Los índices cuentan días
+ * desde el lunes de la primera semana de la rejilla (`todayIdx` es hoy).
+ *
+ * - Sin suscripción: el primer pedido sería hoy y luego cada `freq` días.
+ * - Con suscripción: desde su próximo cobro. Si ese cobro ya venció (aún no se
+ *   procesa) no se proyecta nada, porque el servidor fija la fecha siguiente
+ *   desde el día en que cobra: el ciclo viejo no dice cuándo serán.
+ * - `later`: el próximo cobro cae después de la rejilla.
+ */
+export function calendarPlan(o: {
+  subscribed: boolean;
+  paused: boolean;
+  startIdx: number | null;
+  freq: number;
+  todayIdx: number;
+  calDays: number;
+}): CalendarPlan {
+  if (o.subscribed && o.paused) return { kind: 'paused' };
+  const start = o.subscribed ? o.startIdx : o.todayIdx;
+  if (start == null || !Number.isFinite(start)) return { kind: 'unscheduled' };
+  if (start < o.todayIdx) return { kind: 'processing' };
+  if (start >= o.calDays) return { kind: 'later' };
+  const step = Math.floor(o.freq);
+  // Igual que orderDays(): una frecuencia inválida deja un solo pedido.
+  if (!Number.isFinite(step) || step < 1) return { kind: 'dates', indices: [start] };
+  const indices: number[] = [];
+  for (let i = start; i < o.calDays; i += step) indices.push(i);
+  return { kind: 'dates', indices };
+}
+
 // ─── Utilidades ─────────────────────────────────────────────────────────────
 
 function round2(n: number): number {

@@ -19,6 +19,7 @@ import { getNavData, type NavProduct } from "../../lib/navData.server.ts";
 import { giftIdeas, subscriberPrice } from "../../lib/navMenu.ts";
 import { FREE_SHIPPING_COP } from "../../lib/gifts.ts";
 import { formatCop } from "../../lib/money.ts";
+import { activePaymentProvider, codEnabled } from "../../../server/utils/paymentProvider.js";
 
 const d = await getNavData();
 const cop = (n: number) => formatCop(n, "es");
@@ -41,11 +42,21 @@ const guides = [
   { icon: "moka", name: "Moka / Greca", note: "Intensa y rápida" },
 ] as const;
 
+// Los mismos medios que lista el pie (Footer.astro) para la pasarela activa:
+// con ePayco no hay Nequi, con Wompi no hay Efecty.
+const payMethods = [
+  "tarjeta",
+  "PSE",
+  ...(activePaymentProvider() === "epayco" ? ["Daviplata", "Efecty"] : ["Nequi", "Daviplata"]),
+  ...(codEnabled() ? ["contraentrega"] : []),
+];
+const payText = `${payMethods.slice(0, -1).join(", ")} o ${payMethods[payMethods.length - 1]}`;
+
 const [post, ...morePosts] = d.posts;
 const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
 ---
 
-<div class="mm" id="megaMenu" data-free-shipping={FREE_SHIPPING_COP} data-discount={d.discount}>
+<div class="mm" id="megaMenu" data-free-shipping={FREE_SHIPPING_COP} data-discount={d.discount} data-pay={payText}>
   <div class="mm-backdrop" data-mm-backdrop></div>
   <div class="mm-sheet" id="mmSheet">
     <div class="mm-stack" data-mm-stack></div>
@@ -332,9 +343,6 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   <template id="mmIcons">
     <span data-icon="truck"><Icon name="truck" size={18} /></span>
     <span data-icon="arrow"><Icon name="arrow-right" size={16} /></span>
-    <span data-icon="search"><Icon name="search" size={14} /></span>
-    <span data-icon="star"><Icon name="star" size={14} /></span>
-    <span data-icon="calendar"><Icon name="calendar" size={18} /></span>
   </template>
 </div>
 
@@ -752,7 +760,6 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
     transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease);
   }
   .mm-idea__add:hover { background: var(--mm-hi); border-color: var(--mm-hi); color: var(--espresso); }
-  .mm-idea__add.is-done { background: var(--leaf); border-color: var(--leaf); color: var(--cream); }
 
   /* Blog */
   .mm-post { display: grid; gap: .5rem; }
@@ -800,7 +807,15 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   }
   .beans-active .mm-beans,
   html.mm-open .mm-beans { opacity: .34; }
-  html.mm-alto .site-header .nav-beans { opacity: 0; transition: opacity .3s ease; }
+  /* En el alto el canvas reemplaza los granos del header. Se quitan del todo
+     (display: none tras el fundido) y no solo se vuelven transparentes: el
+     header los sigue moviendo con el cursor y, aun invisibles, costaban unos
+     150 ms de estilos por cada 2 s de cursor sobre la barra. */
+  html.mm-alto .site-header .nav-beans {
+    opacity: 0;
+    display: none;
+    transition: opacity .3s ease, display .3s allow-discrete;
+  }
 
   @media (max-width: 1024px) {
     .mm.is-ready,
@@ -880,13 +895,17 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   }
 
   let controller: Controller | null = null;
-  let booting = false;
+  // Cada cambio de página (View Transitions) invalida un arranque a medias: si
+  // se navega mientras el menú se descarga, no se engancha al header
+  // persistente de la página siguiente.
+  let generation = 0;
 
   async function boot() {
     const root = document.getElementById("megaMenu");
-    if (!root || root.dataset.booted || booting) return;
-    booting = true;
+    if (!root || root.dataset.booted) return;
     root.dataset.booted = "1";
+    const gen = generation;
+    const stale = () => gen !== generation || !root.isConnected;
 
     // ?motion=alto|medio|basico fuerza un nivel durante la sesión (pruebas).
     let override = parseOverride(location.search);
@@ -916,12 +935,13 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
       }
     }
     publish(decision.tier, decision.reasons, source);
-    booting = false;
     if (decision.tier === "basico") return;
 
     await idle();
+    if (stale()) return;
     const { install } = await import("../../scripts/megamenu/menu.ts");
-    controller = await install(root, decision.tier, (reason: string) => {
+    if (stale()) return;
+    const ctrl = await install(root, decision.tier, (reason: string) => {
       // La coreografía se arrastró en este equipo: baja y lo recuerda.
       const next = lower(decision.tier);
       decision = { tier: next, reasons: [...decision.reasons, reason] };
@@ -929,25 +949,42 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
       controller?.setTier(next);
       publish(next, decision.reasons, "en vivo");
     });
+    if (stale()) {
+      ctrl.destroy();
+      return;
+    }
+    controller = ctrl;
 
     if (measure) {
       // Se mide con la carga real del nivel (el alto dibuja sus granos).
-      const deltas = await controller.benchmark(BENCH_MS);
+      const deltas = await ctrl.benchmark(BENCH_MS);
       // Con la pestaña oculta el navegador no pinta: esa muestra no sirve y no
-      // se guarda nada; la próxima visita vuelve a medir.
-      if (document.hidden) return;
+      // se guarda nada; la próxima visita vuelve a medir. Tampoco sirve si el
+      // menú ya se desmontó mientras tanto.
+      if (stale() || controller !== ctrl || document.hidden) return;
       const adjusted = tierFromSample(decision.tier, deltas, BENCH_MS);
       decision = { tier: adjusted.tier, reasons: [...decision.reasons, ...adjusted.reasons] };
       save(decision.tier, decision.reasons);
-      if (adjusted.tier !== root.dataset.tier) controller.setTier(adjusted.tier);
+      if (adjusted.tier !== root.dataset.tier) ctrl.setTier(adjusted.tier);
+      if (adjusted.tier === "basico") controller = null;
       publish(decision.tier, decision.reasons, "fotogramas");
     }
   }
 
   function teardown() {
+    generation += 1;
     controller?.destroy();
     controller = null;
   }
+
+  // Si el sistema pide menos movimiento durante la visita, vuelve la navbar
+  // de siempre sin recargar.
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", (e) => {
+    if (!e.matches || !controller) return;
+    controller.destroy();
+    controller = null;
+    publish("basico", ["El sistema pide movimiento reducido"], "senales");
+  });
 
   document.addEventListener("astro:page-load", boot);
   document.addEventListener("astro:before-swap", teardown);

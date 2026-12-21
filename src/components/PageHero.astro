@@ -1,16 +1,30 @@
 ---
+/**
+ * Encabezado de página clara. Con motif (por defecto) lleva el grabado de la
+ * rama de cafeto a los lados, desvanecido hacia abajo: llena el aire que deja
+ * un título centrado sin competir con él. Apáguelo donde no es café (cacao).
+ */
+import Engraving from "./textures/Engraving.astro";
+
 export interface Props {
   eyebrow?: string;
   title: string;
   subtitle?: string;
   align?: "center" | "start";
   size?: "md" | "lg";
+  motif?: boolean;
 }
 
-const { eyebrow, title, subtitle, align = "center", size = "md" } = Astro.props;
+const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } = Astro.props;
 ---
 
 <section class:list={["page-hero", `page-hero--${align}`, `page-hero--${size}`]}>
+  {motif && (
+    <>
+      <div class="page-hero__motif page-hero__motif--r" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
+      <div class="page-hero__motif page-hero__motif--l" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
+    </>
+  )}
   <div class="page-hero__inner container">
     {eyebrow && <p class="eyebrow page-hero__eyebrow">{eyebrow}</p>}
     <h1 class="page-hero__title">{title}</h1>
@@ -28,6 +42,29 @@ const { eyebrow, title, subtitle, align = "center", size = "md" } = Astro.props;
     color: var(--espresso);
     padding: var(--space-16) var(--page-gutter);
     margin-bottom: var(--space-12);
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  /* Grabado: detrás del texto, a sangre por arriba y desvanecido hacia abajo. */
+  .page-hero__motif {
+    --engr-fill: var(--paper);
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, black 45%, transparent 92%);
+    mask-image: linear-gradient(to bottom, black 45%, transparent 92%);
+  }
+  .page-hero__motif--r { width: 16rem; right: -7rem; top: -2rem; opacity: .09; }
+  .page-hero__motif--l { display: none; width: 22rem; left: -7rem; top: -3rem; opacity: .13; }
+
+  @media (min-width: 768px) {
+    .page-hero__motif--r { width: 24rem; right: -8rem; top: -3rem; opacity: .13; }
+  }
+
+  @media (min-width: 1024px) {
+    .page-hero__motif--r { width: 30rem; right: -5rem; top: -4rem; opacity: .16; }
+    .page-hero--center .page-hero__motif--l { display: block; }
   }
 
   .page-hero__inner {

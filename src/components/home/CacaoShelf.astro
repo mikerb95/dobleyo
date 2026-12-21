@@ -18,7 +18,8 @@ const { products } = Astro.props;
 ---
 
 {products.length > 0 && (
-  <section class="cshelf" aria-labelledby="cshelfTitle">
+  <section class="cshelf tex-host" aria-labelledby="cshelfTitle">
+    <span class="tex tex--grain" aria-hidden="true"></span><span class="tex tex--mottle" aria-hidden="true"></span>
     <div class="container">
       <header class="cshelf__head">
         <div>
@@ -77,7 +78,7 @@ const { products } = Astro.props;
     width: 100vw;
     margin-left: calc(50% - 50vw);
     padding: var(--space-12) 0;
-    background: var(--sand);
+    background: var(--linen);
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
   }

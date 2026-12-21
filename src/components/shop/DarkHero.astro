@@ -27,7 +27,10 @@ const home = lang === "en" ? "Home" : "Inicio";
 const hasAside = Astro.slots.has("default");
 ---
 
-<section class:list={["dh", { "dh--solo": !hasAside }]} aria-labelledby="dhTitle">
+<section class:list={["dh", "tex-host", { "dh--solo": !hasAside }]} aria-labelledby="dhTitle">
+  <span class="tex tex--weave" aria-hidden="true"></span>
+  <span class="tex tex--grain-dark" aria-hidden="true"></span>
+  <span class="tex tex--mottle-dark" aria-hidden="true"></span>
   <div class="dh__inner">
     <div class="dh__copy">
       <nav class="dh__crumbs" aria-label={lang === "en" ? "Breadcrumb" : "Ruta de navegación"}>

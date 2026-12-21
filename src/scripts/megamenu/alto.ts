@@ -213,18 +213,37 @@ export async function createAlto(ctx: AdapterContext): Promise<Adapter> {
   let closing = false;
 
   // Guardia de fluidez: intervalos del ticker de GSAP durante cada apertura.
+  // El oyente solo está puesto mientras se mide: con un oyente fijo, GSAP no
+  // duerme su ticker y pediría 60 fotogramas por segundo con el menú quieto.
   let watching = false;
   const deltas: number[] = [];
   const onTick = (_t: number, deltaTime: number) => {
-    if (watching) deltas.push(deltaTime);
+    deltas.push(deltaTime);
   };
-  gsap.ticker.add(onTick);
+  const stopWatching = () => {
+    watching = false;
+    gsap.ticker.remove(onTick);
+  };
   let slowStrikes = 0;
+  let watchCall: gsap.core.Tween | null = null;
+  let hiddenWhileWatching = false;
+  const onVisibility = () => {
+    if (watching && document.hidden) hiddenWhileWatching = true;
+  };
+  document.addEventListener('visibilitychange', onVisibility);
   function watch(seconds: number) {
+    // Una medición a la vez: si se reabre antes de terminar, la anterior se
+    // descarta (cortada a la mitad parecería un equipo lento).
+    watchCall?.kill();
     deltas.length = 0;
+    hiddenWhileWatching = document.hidden;
     watching = true;
-    gsap.delayedCall(seconds, () => {
-      watching = false;
+    gsap.ticker.add(onTick);
+    watchCall = gsap.delayedCall(seconds, () => {
+      stopWatching();
+      watchCall = null;
+      // Con la pestaña oculta el navegador no pinta: no dice nada del equipo.
+      if (hiddenWhileWatching || document.hidden) return;
       // Dos aperturas seguidas que se arrastran: el equipo no puede con esto.
       // Menos de 12 fotogramas en 0,6 s ya es menos de 20 fps.
       if (deltas.length < 12 || shouldDowngrade(deltas.slice(1))) {
@@ -335,6 +354,8 @@ export async function createAlto(ctx: AdapterContext): Promise<Adapter> {
         },
       });
       gsap.killTweensOf(to);
+      // Si vuelve a un panel que aún salía, se borra el corrimiento de esa salida.
+      gsap.set(to, { x: 0 });
       gsap.fromTo(to, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out', delay: 0.06 });
       entrance(to, center, 0.08, dir * 28);
     },
@@ -352,11 +373,16 @@ export async function createAlto(ctx: AdapterContext): Promise<Adapter> {
           done();
         },
       });
-      tl.to(panel.querySelectorAll('[data-mm-in]'), { opacity: 0, duration: 0.12, ease: 'power1.in' }, 0)
+      // La entrada que aún corre (cierre justo después de abrir) no debe volver
+      // a mostrar el contenido mientras la hoja se recoge.
+      const items = panel.querySelectorAll('[data-mm-in]');
+      const lid = panel.querySelector('[data-mm-lid]');
+      gsap.killTweensOf(items);
+      if (lid) gsap.killTweensOf(lid);
+      tl.to(items, { opacity: 0, duration: 0.12, ease: 'power1.in' }, 0)
         .to(sheet, { clipPath: insetClip(0, right, 0, left), duration: 0.24, ease: 'power3.in' }, 0.02)
         .to(sheet, { clipPath: insetClip(0, right, 100, left), duration: 0.14, ease: 'power2.in' })
-        .set(panel.querySelectorAll('[data-mm-in]'), { clearProps: 'opacity' });
-      const lid = panel.querySelector('[data-mm-lid]');
+        .set(items, { clearProps: 'opacity,transform' });
       if (lid) gsap.to(lid, { rotation: 0, y: 0, duration: 0.2 });
     },
 
@@ -371,11 +397,17 @@ export async function createAlto(ctx: AdapterContext): Promise<Adapter> {
     destroy() {
       tl?.kill();
       heightTween?.kill();
+      watchCall?.kill();
+      stopWatching();
       ac.abort();
-      gsap.ticker.remove(onTick);
+      document.removeEventListener('visibilitychange', onVisibility);
       gsap.killTweensOf([sheet, backdrop]);
       gsap.set([sheet, backdrop], { clearProps: 'all' });
-      sheet.querySelectorAll('.mm-panel').forEach((p) => gsap.set(p, { clearProps: 'transform,opacity' }));
+      // El medio anima con CSS: no deben quedar tweens ni estilos en línea
+      // (opacidad, giros de las tarjetas, tapa del regalo) de este nivel.
+      const all = sheet.querySelectorAll<HTMLElement>('.mm-panel, .mm-panel *');
+      gsap.killTweensOf(all);
+      gsap.set(all, { clearProps: 'transform,opacity' });
       beans?.destroy();
     },
   };

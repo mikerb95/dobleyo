@@ -305,6 +305,7 @@ El panel se ve como un ERP, no como una plantilla de SaaS. Tokens y utilidades v
 - **El carrito se vacía solo cuando el pedido queda pagado** (o al confirmar un contraentrega). Ni el widget ni la redirección a Wompi lo vacían antes. Si el widget devuelve `DECLINED`, `ERROR` o `VOIDED`, el cliente se queda en el checkout con su carrito.
 - **Un error de red no es un rechazo**: se muestra el estado "No pudimos verificar su pedido" (`stateUnknown`) con botón de reintentar, nunca "Su pago fue rechazado".
 - **Escapar los datos del pedido** (nombres de producto, datos del cliente) antes de pintarlos con `innerHTML`.
+- **Checkout en tres pasos en una sola página** (`src/components/commerce/CheckoutView.astro`): 1 Datos (productos y comprador), 2 Envío (dirección y costo cotizado), 3 Pago (revisión y pasarela). Cada paso valida antes de avanzar y el pago revisa de nuevo los dos primeros. Los pasos se marcan con hash (`#datos`, `#envio`, `#pago`; en inglés `#details`, `#delivery`, `#payment`) y se navega con `navigate()` de `astro:transitions/client`: el router de Astro vuelve a montar la página ante un `popstate` sin hash de la misma URL y se pierden los datos escritos. No cambiar a `history.pushState` sin hash. Una recarga en `#envio` o `#pago` vuelve al paso 1.
 
 ### 3.14 Canal MercadoLibre y centralizador de stock: reglas no negociables
 
@@ -355,7 +356,23 @@ Paneles de ancho completo bajo Tienda, Cacao, Suscripción, Regalos y Blog, con 
 - **Cuenta**: `GET /api/account/nav-summary` (en `server/routes/account.js`, `Cache-Control: private, no-store`) devuelve nombre, último pedido, suscripción activa o en pausa y 3 favoritos. Se pide solo con sesión.
 - **Sin serifas**: el menú usa solo `--font-body` (Inter), nunca `--font-display`. La jerarquía va con peso, tamaño y color.
 - **Sin trazabilidad ni notas de cata** en los paneles (`SHOW_TRACEABILITY` sigue apagado); íconos con `Icon.astro`; textos con "usted".
+- **Medios de pago**: el texto del panel sale de la pasarela activa en el servidor (`activePaymentProvider()` y `codEnabled()`, como el pie), nunca escrito a mano: con ePayco no hay Nequi y con Wompi no hay Efecty.
+- **Calendario de Suscripción**: lo decide `calendarPlan()` en `src/lib/navMenu.ts`. Un cobro vencido no proyecta fechas (el servidor fija el siguiente desde el día en que cobra) y nunca se muestra una lista vacía.
+- **Rendimiento en el alto**: no deje oyentes fijos en `gsap.ticker` (GSAP no duerme su ticker mientras tenga oyentes); la guardia se engancha solo mientras mide y una medición nueva cancela la anterior. Los granos del header actual se quitan con `display: none` (transparentes seguían costando estilos en cada fotograma).
+- **View Transitions**: el arranque se invalida en `astro:before-swap`; todo `await` del arranque comprueba que la página siga siendo la misma antes de enganchar nada al header persistente.
 - **Pruebas**: `src/lib/__tests__/navTier.test.ts`, `navBeans.test.ts`, `navMenu.test.ts` y `server/routes/__tests__/account.navSummary.test.js`.
+
+### 3.18 Superficies y texturas del sitio público
+
+El fondo no es un color plano: es papel. Tokens en `:root` de `styles.css` y reglas en el bloque "Texturas de superficie" del mismo archivo. Prototipo de comparación en `/prototipo-fondos` (noindex, `?v=actual|f1|f2`).
+
+- **Superficies**: `--paper` (crema, el fondo), `--linen` (secciones secundarias), `--kraft-band` (bandas de pausa y cierres claros) y `--espresso` (momentos fuertes). Se derivan con `color-mix` de los tokens de marca: no agregue hex nuevos. Sobre `--kraft-band` el texto secundario va en `--coffee-700` (`--ink-muted` no da contraste AA).
+- **Papel global**: `Layout.astro` pone `has-paper` en `<body>` y el grano va detrás de todo. Una sección que repite el fondo crema debe quedar **transparente**: `background: var(--cream)` en una sección completa tapa el papel y se nota el parche. Las barras `sticky` sí conservan su fondo opaco.
+- **Superficies opacas**: el contenedor lleva `tex-host` y adentro `<span class="tex tex--…" aria-hidden="true">`: `--grain` y `--mottle` (claras), `--grain-dark`, `--mottle-dark` y `--weave` (espresso), `--beans` (kraft) y `--stitch-top` / `--stitch-bottom` (puntada de costal). Todas son máscaras SVG: el color sale de los tokens.
+- **Motivos** (con moderación, uno por sección y donde hay aire de verdad): `src/components/textures/Engraving.astro` (rama de cafeto, geometría en `src/lib/engraving.ts`, sin JS en el cliente) y `CostalStamp.astro` (sello con tinta gastada). Envuélvalos en un `div` para posicionarlos: los estilos con alcance de una página no alcanzan la raíz de un componente hijo. No use la rama de cafeto en cacao (`PageHero motif={false}`).
+- **Dónde están hoy**: rama en `PageHero` y en el estado vacío de kits de regalos; tejido y grano en `DarkHero` y el footer; banda kraft cosida en `CtaBand`; sello en los cierres oscuros de nosotros y mayoristas; lino en caficultores, ventajas de mayoristas, preguntas frecuentes de contacto, estante de cacao y "Así llega su regalo".
+- **Folios** (`.folio`, `.folio--center`, `.folio--dark`): solo en páginas que se leen por capítulos (nosotros, mayoristas). En páginas de compra ya hay eyebrows.
+- **Alto contraste**: con `prefers-contrast: more` o `forced-colors` se ocultan texturas y motivos; quedan las superficies.
 
 ---
 

@@ -2,6 +2,79 @@
 
 ---
 
+## 2026-12-21: Revisión del prototipo de mega menú y errores corregidos (Agente: Claude)
+
+### Contexto
+El usuario pidió verificar todo lo implementado en el prototipo de navbar (`/prototipo-navbar`). Se releyó el código completo y se probó en el navegador nivel por nivel; aparecieron los errores que siguen.
+
+### Correcciones
+- **Medios de pago del panel Tienda**: decía "tarjeta, PSE o Nequi", falso con ePayco. Ahora el servidor arma la lista con la pasarela activa igual que el pie (`activePaymentProvider()` y `codEnabled()`) y la pasa en `data-pay`.
+- **Calendario de Suscripción**: nueva función pura `calendarPlan()` en `src/lib/navMenu.ts` (7 pruebas). Ya no muestra "Pedidos: ." con la lista vacía, no proyecta el ciclo viejo cuando un cobro está vencido (el servidor fija el siguiente desde el día en que cobra), no marca pedidos desde hoy si la suscripción no tiene fecha y nombra la fecha cuando el próximo cobro cae después de la rejilla. El texto sigue a `/suscripcion`: "Cada fecha es un cobro y un pedido nuevo".
+- **Guardia de fluidez (alto)**: abrir otro panel cortaba la medición anterior a la mitad y la contaba como lenta; dos de esas bajaban a medio sin razón y lo guardaban 7 días. Ahora hay una medición a la vez y no se juzga con la pestaña oculta.
+- **Ticker de GSAP**: el oyente de la guardia estaba siempre puesto y no dejaba dormir el ticker (60 fotogramas por segundo con el menú quieto). Ahora solo se engancha mientras mide.
+- **Cambios rápidos (alto)**: Tienda, Cacao y de vuelta a Tienda dejaba el panel corrido de lado; cerrar justo después de abrir hacía reaparecer el contenido mientras la hoja se recogía. Corregidos los dos.
+- **Arranque con View Transitions**: navegar mientras el menú se descargaba podía dejarlo enganchado al header persistente de la página siguiente. Cada arranque se invalida al cambiar de página y el controlador tolera destruirse dos veces.
+- **Movimiento reducido en vivo**: si el sistema lo activa durante la visita, vuelve la navbar de siempre sin recargar.
+- **Granos del header en el alto**: estaban transparentes, pero el header los seguía moviendo con el cursor (unos 150 ms de estilos por cada 2 s de cursor sobre la barra). Ahora se quitan con `display: none` y ese costo baja a 0.
+- Limpieza: íconos y estilos sin uso.
+
+### Verificación
+- Batería de 24 comprobaciones en alto y en medio: 21 enlaces de los paneles responden, imágenes, entradas y salidas rápidas, barrido de la fila, diagonal hacia el panel, cinco formas de cerrar, "Agregar los dos", inicio de sesión, navegación con View Transitions (también durante la instalación), movimiento reducido en vivo, header compacto y reposo sin bucles del menú.
+- Detección con la CPU frenada (x8 sigue en alto, x20 baja a básico), guardia (x12 baja a medio y devuelve los granos del header; x6 se queda en alto), teclado en ambos niveles, siete casos de cuenta en el panel de Suscripción, cierre cuadro a cuadro y descargas por nivel (básico no pide nada, tampoco en móvil).
+- 585 pruebas unitarias en verde, tipos estrictos limpios y build de producción correcto.
+
+### Peso (gzip)
+- Arranque 2,3 KB; controlador 6,5 KB; alto 3,5 KB más GSAP (26,9 KB, compartido con las páginas que ya lo usan).
+
+### Pendiente
+- Aprobación del usuario antes de integrarlo al header real, versión en inglés y acordeones para móvil.
+- El bucle de granos del header actual pide un fotograma tras otro en todas las páginas aunque el cursor no esté en la barra: conviene que duerma en reposo al integrar.
+- Contenido: las fotos de cacao se ven borrosas en las tarjetas y no hay kits de regalo activos (las ideas de regalo combinan café con "Manteca de Cacao").
+
+---
+
+## 2026-12-21: Checkout en tres pasos: Datos, Envío y Pago (Agente: Claude)
+
+### Contexto
+El checkout era un solo formulario largo que llevaba directo a pagar. El usuario pidió el flujo por partes habitual: primero confirmar productos y datos del comprador, luego todo el despacho en una vista y al final el pago. Decisiones del usuario: el envío sigue mostrando un precio único (la oferta más barata de Envia.com o la tarifa fija), los pasos van en la misma página `/checkout` y el indicador queda como `Datos · Envío · Pago`, con el carrito como página aparte.
+
+### Cambios
+- **`src/components/commerce/CheckoutView.astro`** (ES y EN):
+  - **Paso 1, Datos**: productos del pedido con enlace para editar el carrito, nombre, documento, correo y celular.
+  - **Paso 2, Envío**: departamento y ciudad primero, luego dirección, barrio, referencia y nota. Un recuadro muestra el costo del envío a la ciudad elegida, el envío gratis y los días estimados cuando Envia los da.
+  - **Paso 3, Pago**: revisión del comprador y de la entrega con botón Editar para cada parte, método de pago y "Confirmar y pagar".
+  - Cada paso valida antes de avanzar (Enter también avanza). El indicador de arriba permite volver a un paso terminado.
+  - Atrás y Adelante del navegador cambian de paso sin perder lo escrito (hash por paso con `navigate()` de Astro, ver AGENTS.md 3.13).
+  - En móvil, el botón de la barra fija hace la acción del paso visible: "Continuar" en los dos primeros y el pago en el último.
+  - En el paso 1 el resumen lateral oculta la lista de productos, que ya está en la columna principal.
+- **Tipografía**: títulos, botones y campos del checkout con Inter (`--font-body`), sin serifa.
+- **`src/i18n/ui.ts`**: textos en inglés de los pasos nuevos. Se quitan "Datos & Pago", "Confirmación" e "Información de envío", que ya no se usan.
+- **Sin cambios en el servidor**: cotización, token firmado del envío, `expectedTotal` y pasarelas siguen igual.
+
+### Verificación
+- Recorrido completo en `/checkout` y `/en/checkout` con datos demo hasta el botón de pago, sin crear el pedido.
+- Validación de cada paso, Atrás y Adelante del navegador con los datos intactos y recarga en `#pago`.
+- Capturas a 390 px de los tres pasos, sin desbordes.
+- `vitest`: 578 pruebas pasan.
+
+---
+
+## 2026-12-21: Superficies y texturas de papel en todo el sitio público (Agente: Claude)
+
+### Contexto
+El usuario aprobó llevar al sitio las fases 1 y 2 del prototipo de fondos (`/prototipo-fondos`): papel con grano, escala de superficies y motivos de marca.
+
+### Cambios
+- **`styles.css`**: tokens `--paper`, `--linen`, `--kraft-band` y las texturas (`--tex-grain`, `--tex-mottle`, `--tex-beans`, `--tex-weave`, `--tex-stitch`); papel global en `body.has-paper` (grano y manchas detrás de todo, se desplazan con la página); utilidades `.tex-host` y `.tex--*` para superficies opacas; `.folio`.
+- **Componentes compartidos**: `PageHero` con la rama de cafeto a los lados, desvanecida hacia abajo (prop `motif`, apagada en cacao); `DarkHero` con tejido de fique y grano; `CtaBand` pasa de tarjeta arena a banda kraft con trama de granos y puntada arriba y abajo; footer con grano y manchas.
+- **Secciones**: las que repetían el crema opaco quedan transparentes para que se vea el papel (fincas de la portada, tienda, fincas, historia de nosotros, escalas de mayoristas, cuenta). Las blancas o arena pasan a lino con grano (caficultores, ventajas de mayoristas, preguntas frecuentes de contacto, que tenía un gris azulado ajeno a la marca, estante de cacao, kits de la portada EN y "Así llega su regalo").
+- **Regalos**: el estado vacío de "Elija el kit" pasa a ser un panel de lino con la rama entrando por los lados.
+- **Nosotros y mayoristas**: cierres oscuros con tejido, grano y sello de costal; folios por capítulo.
+- **Corrección**: los títulos de esos dos cierres ("Pruebe el origen, taza por taza" y "Construyamos su abastecimiento") salían en espresso sobre fondo café y no se veían; ahora van en crema.
+- **Verificación**: capturas antes y después a 1440 px de 12 páginas, móvil a 390 px sin desbordes horizontales en 12 páginas ES y EN, y las 578 pruebas pasan.
+
+---
+
 ## 2026-12-21: Prototipo de fondos con textura de papel, superficies y motivos de marca (Agente: Claude)
 
 ### Contexto

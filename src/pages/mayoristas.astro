@@ -3,6 +3,7 @@ import Icon from "../components/Icon.astro";
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
 import { getCanonicalUrl, getHreflangPair } from "../i18n/index.ts";
+import CostalStamp from "../components/textures/CostalStamp.astro";
 
 export const prerender = false;
 
@@ -60,8 +61,10 @@ const escalas = [
     </div>
   </PageHero>
 
-  <section class="ma-benefits reveal">
+  <section class="ma-benefits tex-host reveal">
+    <span class="tex tex--grain" aria-hidden="true"></span><span class="tex tex--mottle" aria-hidden="true"></span>
     <div class="container">
+<p class="folio folio--center"><span class="folio__n">01</span><span class="folio__rule"></span><span>Ventajas</span></p>
       <h2 class="ma-h2 ma-h2--center">Ventajas para mayoristas</h2>
       <ul class="ma-grid" role="list">
         {beneficios.map((b) => (
@@ -77,6 +80,7 @@ const escalas = [
 
   <section class="ma-scales">
     <div class="container">
+<p class="folio folio--center"><span class="folio__n">02</span><span class="folio__rule"></span><span>Escalas</span></p>
       <h2 class="ma-h2 ma-h2--center">Escalas de compra</h2>
       <div class="ma-scales__grid">
         {escalas.map((e) => (
@@ -94,7 +98,12 @@ const escalas = [
   </section>
 
   <section class="ma-cta">
+    <span class="tex tex--weave" aria-hidden="true"></span>
+    <span class="tex tex--grain-dark" aria-hidden="true"></span>
+    <span class="tex tex--mottle-dark" aria-hidden="true"></span>
+    <div class="cta-stamp" aria-hidden="true"><CostalStamp seed={6} /></div>
     <div class="ma-cta__inner">
+<p class="folio folio--center folio--dark"><span class="folio__n">03</span><span class="folio__rule"></span><span>Contacto</span></p>
       <h2>Construyamos su abastecimiento</h2>
       <p>Cuéntenos sus volúmenes y le enviamos una propuesta a la medida.</p>
       <a class="btn-ghost" href="/contacto">Hablar con ventas</a>
@@ -112,7 +121,7 @@ const escalas = [
   }
   .ma-h2--center { text-align: center; }
 
-  .ma-benefits { background: #fff; padding: 3.5rem 0; }
+  .ma-benefits { background: var(--linen); padding: 3.5rem 0; }
   .ma-grid {
     list-style: none; margin: 0; padding: 0;
     display: grid; grid-template-columns: 1fr; gap: 1.5rem;
@@ -127,13 +136,13 @@ const escalas = [
   .ma-card__title { margin: 0 0 0.4rem; font-size: 1.1rem; color: var(--coffee); }
   .ma-card__text { margin: 0; font-size: 0.9rem; line-height: 1.55; color: var(--ink, #555); }
 
-  .ma-scales { background: var(--cream); padding: 3.5rem 0; }
+  .ma-scales { padding: 3.5rem 0; }
   .ma-scales__grid {
     display: grid; grid-template-columns: 1fr; gap: 1.25rem; margin-bottom: 1.5rem;
   }
   @media (min-width: 768px) { .ma-scales__grid { grid-template-columns: repeat(3, 1fr); } }
   .ma-scale {
-    background: #fff; border-radius: 14px; padding: 1.5rem 1.25rem; text-align: center;
+    background: var(--card); border-radius: 14px; padding: 1.5rem 1.25rem; text-align: center;
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.08);
   }
   .ma-scale__rango { margin: 0 0 0.4rem; font-weight: 700; color: var(--coffee); font-size: 1.1rem; }
@@ -142,8 +151,28 @@ const escalas = [
   .ma-scales__note a { color: var(--accent); }
 
   .ma-cta { background: var(--coffee); color: var(--cream); padding: 3rem 1.5rem; text-align: center; }
+  /* Sello de costal: entra a sangre por la derecha, tenue, detrás del texto. */
+  .ma-cta { position: relative; isolation: isolate; overflow: hidden; }
+  .cta-stamp {
+    position: absolute;
+    z-index: -1;
+    width: 15rem;
+    right: -6rem;
+    top: 50%;
+    color: var(--mucilage);
+    opacity: .12;
+    transform: translateY(-50%) rotate(-12deg);
+    pointer-events: none;
+  }
+  @media (min-width: 768px) {
+    .cta-stamp { width: 20rem; right: -3rem; opacity: .15; }
+  }
+  @media (min-width: 1024px) {
+    .cta-stamp { right: 6%; }
+  }
+
   .ma-cta__inner { max-width: 600px; margin: 0 auto; }
-  .ma-cta h2 { font-family: var(--font-heading, serif); font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 0 0 0.6rem; }
+  .ma-cta h2 { color: var(--cream); font-family: var(--font-heading, serif); font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 0 0 0.6rem; }
   .ma-cta p { opacity: 0.9; margin: 0 0 1.5rem; }
 
   .btn-primary, .btn-ghost {

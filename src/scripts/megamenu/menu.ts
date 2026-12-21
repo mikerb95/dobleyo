@@ -29,11 +29,12 @@ import {
   freeShippingProgress,
   orderStage,
   ORDER_STATUS_LABEL,
+  calendarPlan,
   type NavSummary,
   type PointerSample,
   type PersonalBlock,
 } from '../../lib/navMenu.ts';
-import { orderDays, addDays } from '../../lib/subscription.ts';
+import { addDays } from '../../lib/subscription.ts';
 import { formatCop } from '../../lib/money.ts';
 
 // ─── Adaptadores de movimiento ──────────────────────────────────────────────
@@ -173,6 +174,8 @@ export async function install(
   if (!header || !nav || !sheet || !stack || !backdrop || !tpl || initialTier === 'basico') return NOOP;
 
   const freeShipping = Number(root.dataset.freeShipping) || 120000;
+  // Medios de pago de la pasarela activa (los arma el servidor, como el pie).
+  const payText = root.dataset.pay || 'tarjeta o PSE';
   const icon = (name: string) =>
     iconTpl?.content.querySelector(`[data-icon="${name}"]`)?.innerHTML ?? '';
 
@@ -582,7 +585,7 @@ export async function install(
         ${icon('truck')}
         <div>
           <p class="mm-pblock__title">Envío gratis desde ${cop(freeShipping)}</p>
-          <p>Envíos nacionales. Pague con tarjeta, PSE o Nequi.</p>
+          <p>Envíos nacionales. Pague con ${esc(payText)}.</p>
           <a class="mm-more" href="/envios-devoluciones" data-mm-link>Cómo enviamos ${arrow}</a>
         </div>
       </div>`;
@@ -624,19 +627,30 @@ export async function install(
       grid.append(frag);
     }
 
-    let start = todayDay;
-    let freq = frequency;
+    const nextDate = mine ? parseDay(mine.nextBillingDate) : null;
+    const plan = calendarPlan({
+      subscribed: !!mine,
+      paused: mine?.status === 'paused',
+      startIdx: nextDate ? Math.round((nextDate.getTime() - first.getTime()) / 86400000) : null,
+      freq: mine?.frequencyDays || frequency,
+      todayIdx: offset,
+      calDays: CAL_DAYS,
+    });
+
     if (mine) {
-      const next = parseDay(mine.nextBillingDate);
-      if (next) start = next;
-      freq = mine.frequencyDays || freq;
       if (title) title.textContent = mine.status === 'paused' ? 'Su suscripción está en pausa' : 'Sus próximos pedidos';
       if (seg) seg.hidden = true;
       if (prices) prices.hidden = true;
       if (mysub) {
         mysub.hidden = false;
-        const nextDate = parseDay(mine.nextBillingDate);
-        const when = mine.status === 'paused' ? 'En pausa' : nextDate ? longDate(nextDate) : 'Por programar';
+        const when =
+          plan.kind === 'paused'
+            ? 'En pausa'
+            : plan.kind === 'unscheduled'
+              ? 'Por programar'
+              : plan.kind === 'processing'
+                ? 'En proceso'
+                : longDate(nextDate as Date);
         mysub.innerHTML = `
           <p class="mm-label">${mine.status === 'paused' ? 'Su suscripción' : 'Su próximo pedido'}</p>
           <p class="mm-mysub__date">${esc(when)}</p>
@@ -644,29 +658,41 @@ export async function install(
           <a class="mm-more" href="/cuenta" data-mm-link>Gestionar en Mi cuenta ${icon('arrow')}</a>`;
       }
     }
-    paintOrders(grid, first, start, freq, offset, mine?.status === 'paused');
+    paintOrders(grid, plan.kind === 'dates' ? plan.indices : []);
+
     const nextEl = panel.querySelector<HTMLElement>('[data-mm-cal-next]');
-    if (nextEl && mine?.status === 'paused') {
-      nextEl.textContent = 'Mientras esté en pausa no se programan pedidos. La reanuda desde Mi cuenta.';
-    } else if (nextEl) {
-      const startOffset = Math.round((start.getTime() - first.getTime()) / 86400000);
-      const dates = orderDays(freq, CAL_DAYS - 1 - startOffset)
-        .slice(0, 3)
-        .map((d) => addDays(start, d))
-        .map((d) => (d.getTime() === todayDay.getTime() ? 'hoy' : shortDate(d)));
-      const list = dates.length > 1 ? `${dates.slice(0, -1).map((x) => `<strong>${esc(x)}</strong>`).join(', ')} y <strong>${esc(dates[dates.length - 1])}</strong>` : `<strong>${esc(dates[0] ?? '')}</strong>`;
-      nextEl.innerHTML = mine
-        ? `Pedidos: ${list}.`
-        : `Si se suscribe hoy, sus pedidos salen ${list}.`;
+    if (!nextEl) return;
+    const b = (x: string) => `<strong>${esc(x)}</strong>`;
+    const list = (labels: string[]) =>
+      labels.length > 1 ? `${labels.slice(0, -1).map(b).join(', ')} y ${b(labels[labels.length - 1])}` : b(labels[0]);
+    const dates = plan.kind === 'dates' ? plan.indices.slice(0, 3).map((i) => addDays(first, i)) : [];
+    const isToday = (d: Date) => d.getTime() === todayDay.getTime();
+    switch (plan.kind) {
+      case 'paused':
+        nextEl.textContent = 'Mientras esté en pausa no se programan pedidos. La reanuda desde Mi cuenta.';
+        break;
+      case 'unscheduled':
+        nextEl.textContent = 'Las fechas aparecen aquí cuando se programe su próximo pedido.';
+        break;
+      case 'processing':
+        nextEl.textContent = 'Su próximo pedido está en proceso. Las fechas siguientes se fijan cuando se procese.';
+        break;
+      case 'later':
+        nextEl.innerHTML = `Próximo pedido: ${b(longDate(nextDate as Date))}.`;
+        break;
+      default:
+        // Como en /suscripcion: cada fecha es un cobro y un pedido nuevo.
+        nextEl.innerHTML = mine
+          ? `Próximos pedidos: ${list(dates.map((d) => (isToday(d) ? 'hoy' : shortDate(d))))}.`
+          : `Si se suscribe hoy, sus pedidos serían ${list(dates.map((d) => (isToday(d) ? 'hoy' : `el ${shortDate(d)}`)))}. Cada fecha es un cobro y un pedido nuevo.`;
     }
   }
 
-  function paintOrders(grid: HTMLElement, first: Date, start: Date, freq: number, todayIdx: number, paused: boolean) {
-    const startIdx = Math.round((start.getTime() - first.getTime()) / 86400000);
-    const marks = new Set(orderDays(freq, CAL_DAYS).map((d) => startIdx + d).filter((i) => i >= todayIdx && i < CAL_DAYS));
+  function paintOrders(grid: HTMLElement, indices: number[]) {
+    const marks = new Set(indices);
     let k = 0;
     grid.querySelectorAll<HTMLElement>('.mm-day').forEach((cell, i) => {
-      const on = !paused && marks.has(i);
+      const on = marks.has(i);
       // Los pedidos aparecen uno tras otro.
       cell.querySelector<HTMLElement>('.mm-day__bean')?.style.setProperty('transition-delay', `${on ? k++ * 70 : 0}ms`);
       cell.classList.toggle('is-order', on);
@@ -683,8 +709,10 @@ export async function install(
   }
 
   // ── Cambio de nivel en vivo y limpieza ──
+  let destroyed = false;
+
   async function setTier(next: Tier) {
-    if (next === tier) return;
+    if (destroyed || next === tier) return;
     if (next === 'basico') {
       destroy();
       return;
@@ -692,11 +720,19 @@ export async function install(
     close();
     adapter.destroy();
     tier = next;
-    adapter = await createAdapter(next, ctx);
+    const created = await createAdapter(next, ctx);
+    // Se desmontó mientras se descargaba el adaptador nuevo.
+    if (destroyed) {
+      created.destroy();
+      return;
+    }
+    adapter = created;
     root.dataset.tier = next;
   }
 
   function destroy() {
+    if (destroyed) return;
+    destroyed = true;
     close();
     ac.abort();
     resizeObs.disconnect();

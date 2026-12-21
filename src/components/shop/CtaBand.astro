@@ -1,7 +1,8 @@
 ---
 /**
- * Cierre de página: tarjeta clara con titular, texto y uno o dos botones. Clara
- * a propósito: el footer que sigue ya es oscuro.
+ * Cierre de página: banda kraft con titular, texto y uno o dos botones, como
+ * una etiqueta cosida al costal (trama del grano y puntada arriba y abajo).
+ * Clara a propósito: el footer que sigue ya es oscuro.
  */
 import Icon from "../Icon.astro";
 interface Props {
@@ -14,7 +15,11 @@ const { title, text, primary, secondary } = Astro.props;
 ---
 
 <section class="ctab">
-  <div class="ctab__inner">
+  <div class="ctab__inner tex-host">
+    <span class="tex tex--grain" aria-hidden="true"></span>
+    <span class="tex tex--beans" aria-hidden="true"></span>
+    <span class="tex tex--stitch-top ctab__stitch" aria-hidden="true"></span>
+    <span class="tex tex--stitch-bottom ctab__stitch" aria-hidden="true"></span>
     <div>
       <h2 class="ctab__title">{title}</h2>
       <p class="ctab__text">{text}</p>
@@ -35,14 +40,14 @@ const { title, text, primary, secondary } = Astro.props;
     align-items: center;
     padding: var(--space-8);
     border-radius: var(--radius-lg);
-    background:
-      radial-gradient(60% 120% at 100% 0%, rgba(var(--caramel-rgb), .14), transparent 60%),
-      var(--sand);
-    border: 1px solid var(--border);
+    background: var(--kraft-band);
+    border: 1px solid rgba(var(--espresso-rgb), .1);
+    overflow: hidden;
   }
   @media (min-width: 768px) { .ctab__inner { grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-10) var(--space-12); } }
   .ctab__title { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); color: var(--espresso); text-wrap: balance; }
-  .ctab__text { margin: var(--space-2) 0 0; color: var(--ink-muted); max-width: 52ch; }
+  .ctab__text { margin: var(--space-2) 0 0; color: var(--coffee-700); max-width: 52ch; }
+  .ctab__stitch { left: 1.25rem; right: 1.25rem; }
   .ctab__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
   .ctab__btn {
     display: inline-flex; align-items: center; gap: .5rem;
@@ -54,5 +59,5 @@ const { title, text, primary, secondary } = Astro.props;
   .ctab__btn:hover { background: var(--caramel-deep); }
   .ctab__btn:focus-visible { outline: 2px solid var(--caramel); outline-offset: 3px; }
   .ctab__btn--ghost { background: transparent; color: var(--espresso); border: 1.5px solid rgba(var(--espresso-rgb), .25); }
-  .ctab__btn--ghost:hover { background: var(--card); }
+  .ctab__btn--ghost:hover { background: rgba(var(--cream-rgb), .55); }
 </style>
