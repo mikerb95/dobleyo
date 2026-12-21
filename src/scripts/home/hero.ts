@@ -402,7 +402,8 @@ export const hero: Piece = (addCleanup) => {
           scroll,
           mouseX: mouse.tx >= 0 ? mouse.x : -1,
           mouseY: mouse.y,
-          mobile: boxW < 768,
+          // Debajo de 1024 px el texto va abajo (ver .hf__inner): la sombra también
+          mobile: boxW < 1024,
         },
         video.videoWidth,
         video.videoHeight

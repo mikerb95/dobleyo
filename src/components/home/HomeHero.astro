@@ -395,9 +395,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
   .hf__rail { padding-right: max(1.25rem, 84px); }
   @media (max-width: 767px) {
     .hf__rail { gap: .75rem; padding-bottom: 1rem; }
+    /* El rótulo de la toma ya dice dónde va: la barra muestra solo números */
     .hf__chapter-name { display: none; }
-    .hf__chapter.is-active .hf__chapter-name { display: block; }
-    .hf__chapters li:has(.is-active) { flex-grow: calc(var(--span) * 2.6); }
   }
   @media (min-width: 1024px) {
     .hf__rail { padding: 0 max(2.5rem, 96px) 1.75rem 2.5rem; gap: 1.5rem; }

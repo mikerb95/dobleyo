@@ -131,12 +131,18 @@ void main() {
   col = grade(col, q);
 
   // Sombra del lado del texto: un charco oscuro y suave, no una franja.
-  vec2 c = uMobile > 0.5 ? vec2(0.5, 0.92) : vec2(0.18, 0.58);
-  vec2 r = uMobile > 0.5 ? vec2(0.95, 0.62) : vec2(0.62, 0.95);
-  float pool = 1.0 - smoothstep(0.0, 1.0, length((q - c) / r));
-  col = mix(col, ESPRESSO * 0.75, pool * 0.74);
-  // Base: une el hero con la barra de capítulos
-  col = mix(col, ESPRESSO * 0.7, smoothstep(0.72, 1.0, q.y) * 0.65);
+  // En móvil el texto va abajo y ocupa casi la mitad: la sombra sube desde
+  // la base, y arriba queda una más leve para el rótulo de la toma.
+  if (uMobile > 0.5) {
+    float low = smoothstep(0.3, 0.78, q.y);
+    col = mix(col, ESPRESSO * 0.7, low * 0.84);
+    col = mix(col, ESPRESSO * 0.75, smoothstep(0.24, 0.0, q.y) * 0.5);
+  } else {
+    float pool = 1.0 - smoothstep(0.0, 1.0, length((q - vec2(0.18, 0.58)) / vec2(0.62, 0.95)));
+    col = mix(col, ESPRESSO * 0.75, pool * 0.74);
+    // Base: une el hero con la barra de capítulos
+    col = mix(col, ESPRESSO * 0.7, smoothstep(0.72, 1.0, q.y) * 0.65);
+  }
 
   // Luz cálida que sigue al cursor
   if (uMouse.x >= 0.0) {
