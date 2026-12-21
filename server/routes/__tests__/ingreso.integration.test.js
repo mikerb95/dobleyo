@@ -68,6 +68,9 @@ const FICHA_PDF = 'Ficha tecnica. Cafe de especialidad de Pitalito, Huila. Varie
   + 'altura de 1700 a 1850 metros. Tueste medio. Bolsa de 250 g en grano. Productor: Finca Los Naranjos. '
   + 'Secado en marquesina durante 18 dias. Cosecha 2026.';
 
+// Leer PDF carga pdf.js: la primera vez, con toda la suite en paralelo, pasa de los 5 s por defecto.
+const CON_PDF = 30_000;
+
 const consumos = async () => Number((await query('SELECT COUNT(*) n FROM asistente_consumo')).rows[0].n);
 
 beforeAll(async () => {
@@ -126,7 +129,7 @@ describe('API de ingreso', () => {
     expect((await request(app).post('/api/ingreso/leer?tipo=cafe').send({ texto: 'corto' })).status).toBe(422);
     const pdfRoto = await request(app).post('/api/ingreso/leer?tipo=cafe').set('Content-Type', 'application/pdf').send(Buffer.from('%PDF-roto'));
     expect(pdfRoto.status).toBe(422);
-  });
+  }, CON_PDF);
 
   it('con el tope agotado no llama al modelo', async () => {
     await query('UPDATE asistente_topes SET empresa_usd = 0, usuario_usd = 0 WHERE id = 1');
@@ -158,7 +161,7 @@ describe('API de ingreso', () => {
     const r = await request(app).post('/api/ingreso/leer?tipo=cafe').set('Content-Type', 'application/pdf').send(pdfDe([FICHA_PDF]));
     expect(r.status).toBe(200);
     expect(r.body.data).toMatchObject({ valido: true, fuente: 'pdf' });
-  });
+  }, CON_PDF);
 
   it('una respuesta cortada, ilegible o rechazada también cuenta como gasto y no se guarda', async () => {
     const { forzarRespuesta } = await import('../../services/ingreso/falso.js');
