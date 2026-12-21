@@ -629,6 +629,8 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-cal__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .9rem; }
   .mm-cal__title { margin: 0; font-size: .9rem; font-weight: 600; color: var(--mm-head); }
   .mm-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(var(--cream-rgb), .08); }
+  /* Con suscripción propia la frecuencia es la suya: el selector se oculta. */
+  .mm-seg[hidden] { display: none; }
   .mm-seg button {
     border: 0;
     background: transparent;
@@ -639,6 +641,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
     padding: .35rem .7rem;
     border-radius: 999px;
     cursor: pointer;
+    white-space: nowrap;
     transition: background .2s var(--ease), color .2s var(--ease);
   }
   .mm-seg button[aria-pressed="true"] { background: var(--mm-hi); color: var(--espresso); }
@@ -653,6 +656,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
     font-size: .74rem;
     color: rgba(var(--cream-rgb), .5);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .mm-day.is-past { opacity: .35; }
   .mm-day.is-today { color: var(--mm-head); box-shadow: inset 0 0 0 1px rgba(var(--cream-rgb), .35); }
@@ -679,7 +683,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-prices__val s { color: var(--mm-muted); font-size: .82rem; }
   .mm-prices__val strong { color: var(--mm-hi); font-size: 1.05rem; }
   .mm-mysub { padding: 1.1rem 1.15rem; border-radius: 16px; background: var(--mm-surface-2); border: 1px solid var(--mm-line); }
-  .mm-mysub__date { margin: .2rem 0 .3rem; font-family: var(--font-display); font-size: 1.7rem; color: var(--mm-head); line-height: 1.1; }
+  .mm-mysub .mm-mysub__date { margin: .2rem 0 .3rem; font-family: var(--font-display); font-size: 1.7rem; color: var(--mm-head); line-height: 1.1; }
   .mm-mysub p { margin: 0; font-size: .85rem; }
 
   /* Regalos */
@@ -689,7 +693,8 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-giftbox__lidbox { fill: var(--kraft-deep); }
   .mm-giftbox__ribbon { fill: var(--cherry); }
   .mm-giftbox__bow { fill: var(--cherry); }
-  .mm-giftbox__lid { transform-box: fill-box; transform-origin: 0% 100%; }
+  /* Gira sobre la esquina derecha: al abrirse no se sale por el borde izquierdo. */
+  .mm-giftbox__lid { transform-box: fill-box; transform-origin: 100% 100%; }
   .mm-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
   .mm-idea {
     display: grid;
@@ -809,8 +814,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
    */
   import {
     tierFromSignals,
-    tierFromFrames,
-    frameStats,
+    tierFromSample,
     parseOverride,
     readCachedTier,
     lower,
@@ -822,6 +826,8 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
 
   const CACHE_KEY = "dy-nav-tier";
   const OVERRIDE_KEY = "dy-nav-tier-override";
+  /** Ventana de la medición de fotogramas en la primera visita. */
+  const BENCH_MS = 700;
 
   type Source = "forzado" | "guardado" | "senales" | "fotogramas" | "en vivo";
   interface Controller {
@@ -925,8 +931,11 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
 
     if (measure) {
       // Se mide con la carga real del nivel (el alto dibuja sus granos).
-      const deltas = await controller.benchmark(700);
-      const adjusted = tierFromFrames(decision.tier, frameStats(deltas));
+      const deltas = await controller.benchmark(BENCH_MS);
+      // Con la pestaña oculta el navegador no pinta: esa muestra no sirve y no
+      // se guarda nada; la próxima visita vuelve a medir.
+      if (document.hidden) return;
+      const adjusted = tierFromSample(decision.tier, deltas, BENCH_MS);
       decision = { tier: adjusted.tier, reasons: [...decision.reasons, ...adjusted.reasons] };
       save(decision.tier, decision.reasons);
       if (adjusted.tier !== root.dataset.tier) controller.setTier(adjusted.tier);

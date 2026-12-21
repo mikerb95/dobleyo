@@ -332,6 +332,31 @@ Caja "Pregunte o busque algo" en `/admin` (`src/components/asistente/`), API en 
 - **Pantalla solo con nodos y `textContent`**; enlaces solo si pasan `rutaSegura()`.
 - **Glosario** (`server/services/asistente/glosario.js`): términos del café para todos y reglas del negocio solo para el admin. Las cifras salen de las constantes del código (envío, suscripción, contraentrega); si cambia una regla, se revisa el glosario. Solo hechos verificables en el repo.
 
+### 3.16 App de ingreso de productos con IA (`/admin/ingreso`)
+
+PWA aparte (solo admin) para dar de alta cafés y accesorios: foto de la ficha o del empaque, PDF, texto o dictado, o a mano. Página `src/pages/admin/ingreso.astro`, interfaz en `src/components/ingreso/`, API en `server/routes/ingreso.js`, lógica en `server/services/ingreso/`, manifest `public/ingreso.webmanifest` y service worker `public/ingreso-sw.js`.
+
+- **Una llamada al modelo por ficha**, sin chat ni herramientas: `messages.parse()` con salida JSON fija (`esquemas.js`), Sonnet 5.5 (`MODELO` del asistente), esfuerzo `low`. No convertirla en agente ni sumar llamadas.
+- **Listas cerradas** en `listas.js` (departamentos, procesos, tueste, tipos de accesorio): las usa el esquema de la IA y el formulario del celular. Dato que no está en la ficha va en null; los dudosos se marcan "Revisar".
+- **Lo determinista va en código, no en el modelo**: rangos, slug, id, origen, margen, validación (`normalizar.js`) y la búsqueda de productos parecidos (`productos.js`).
+- **Gasto**: comparte `asistente_consumo` y los topes diarios del asistente (falla cerrado). La foto se reduce en el celular a 1.568 px (`imagen.js`); del PDF con texto se manda solo el texto; la misma ficha no se paga dos veces (caché por huella SHA-256 en `ingreso_analisis`).
+- **Nada se guarda sin revisión**: el producto nuevo queda oculto por defecto (`is_active = 0`) hasta que tenga foto. Si hay uno parecido se ofrece sumar unidades (`/reabastecer`, con movimiento de inventario y sync a MercadoLibre) en vez de crear un duplicado.
+- **Ficha técnica en `products`**: `variety`, `altitude_min`, `altitude_max`, `producer`, `farm`, `sca_score`, `brand`, `description_en` (migración `add_ingreso_productos.js`). La finca y el productor no se muestran en el sitio público mientras `SHOW_TRACEABILITY` esté apagado.
+- **Pruebas**: Vitest (`server/services/ingreso/__tests__/`, `server/routes/__tests__/ingreso.integration.test.js`) y Playwright en celular simulado con el modelo simulado (`npm run test:e2e:ingreso`).
+
+### 3.17 Mega menú de la navbar (prototipo en `/prototipo-navbar`)
+
+Paneles de ancho completo bajo Tienda, Cacao, Suscripción, Regalos y Blog, con tres niveles de motion según el equipo. Todavía no está en el header real: vive en `src/components/megamenu/MegaMenu.astro`, que se monta en la página de prueba `src/pages/prototipo-navbar.astro` (noindex) y engancha los enlaces del `Header.astro` existente.
+
+- **Niveles**: `alto` (granos en canvas que se apartan y coreografía con GSAP, `src/scripts/megamenu/alto.ts`), `medio` (mismo panel con transiciones CSS, `menu.ts`) y `basico` (la navbar de siempre: no descarga nada más que el arranque). La decisión es pura y con tests en `src/lib/navTier.ts`: señales del navegador (movimiento reducido, táctil, ancho < 1025, ahorro de datos, red, núcleos, memoria), medición de fotogramas en la primera visita (solo baja) y guardia en vivo que baja de alto a medio tras dos aperturas lentas. Se guarda 7 días en `localStorage` (`dy-nav-tier`). `?motion=alto|medio|basico` fuerza un nivel durante la sesión.
+- **Fail-open**: los paneles van en un `<template>`; solo medio y alto los clonan (ahí empiezan a cargar sus imágenes). Si algo falla, queda la navbar actual.
+- **Datos reales**: `src/lib/navData.server.ts` (productos activos y últimos artículos, caché de 5 min en memoria). Las ideas de regalo salen de `giftIdeas()` en `src/lib/navMenu.ts` mientras no haya kits activos.
+- **Cuenta**: `GET /api/account/nav-summary` (en `server/routes/account.js`, `Cache-Control: private, no-store`) devuelve nombre, último pedido, suscripción activa o en pausa y 3 favoritos. Se pide solo con sesión.
+- **Sin trazabilidad ni notas de cata** en los paneles (`SHOW_TRACEABILITY` sigue apagado); íconos con `Icon.astro`; textos con "usted".
+- **Pruebas**: `src/lib/__tests__/navTier.test.ts`, `navBeans.test.ts`, `navMenu.test.ts` y `server/routes/__tests__/account.navSummary.test.js`.
+
+---
+
 ## 4. SEO — Reglas Obligatorias
 
 Todo agente que cree o modifique páginas DEBE cumplir:

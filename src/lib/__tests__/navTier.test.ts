@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   tierFromSignals,
   tierFromFrames,
+  tierFromSample,
   frameStats,
   shouldDowngrade,
   parseOverride,
@@ -89,6 +90,23 @@ describe('frameStats y tierFromFrames', () => {
   it('shouldDowngrade detecta una animación que se arrastra', () => {
     expect(shouldDowngrade(frames(16.7))).toBe(false);
     expect(shouldDowngrade([...frames(16.7, 6), ...frames(50, 20)])).toBe(true);
+  });
+});
+
+describe('tierFromSample', () => {
+  it('con muestra suficiente decide como tierFromFrames', () => {
+    expect(tierFromSample('alto', frames(16.7, 40), 700).tier).toBe('alto');
+    expect(tierFromSample('alto', frames(33.3, 20), 700).tier).toBe('medio');
+  });
+
+  it('menos de 8 fotogramas en la ventana es un equipo muy lento', () => {
+    const r = tierFromSample('alto', [180, 210, 160, 190], 700);
+    expect(r.tier).toBe('basico');
+    expect(r.reasons[0]).toMatch(/^6 fps medidos/);
+  });
+
+  it('sin ningún fotograma también baja al básico', () => {
+    expect(tierFromSample('medio', [], 700).tier).toBe('basico');
   });
 });
 

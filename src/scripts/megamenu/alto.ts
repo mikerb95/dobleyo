@@ -258,7 +258,7 @@ export async function createAlto(ctx: AdapterContext): Promise<Adapter> {
       gsap.fromTo(
         lid,
         { rotation: 0, y: 0 },
-        { rotation: -16, y: -10, duration: 0.7, ease: 'back.out(2.2)', delay: baseDelay + 0.18 }
+        { rotation: 14, y: -10, duration: 0.7, ease: 'back.out(2.2)', delay: baseDelay + 0.18 }
       );
     }
   }

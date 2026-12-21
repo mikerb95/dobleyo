@@ -19,6 +19,12 @@ async function captura(page, nombre) {
 test.beforeEach(async ({ context }) => {
   const token = jwt.sign({ id: 1, role: 'admin' }, JWT_E2E, { expiresIn: '15m' });
   await context.addCookies([{ name: 'auth_token', value: token, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+  // La barra de desarrollo de Astro (solo en dev) tapa el pie de la app en un celular.
+  await context.addInitScript(`document.addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style');
+    st.textContent = 'astro-dev-toolbar{display:none!important}';
+    document.head.append(st);
+  });`);
 });
 
 test('café: escribe, la IA llena, avisa del parecido y crea el producto', async ({ page }) => {
@@ -39,7 +45,7 @@ test('café: escribe, la IA llena, avisa del parecido y crea el producto', async
   await expect(page.getByRole('heading', { name: '¿Ya existe en la tienda?' })).toBeVisible();
   await expect(page.getByLabel('Municipio')).toHaveValue('Pitalito');
   await expect(page.getByLabel('Variedad')).toHaveValue('Sidra');
-  await expect(page.getByText('Revisar')).toBeVisible(); // el puntaje SCA quedó en duda
+  await expect(page.getByText('Revisar', { exact: true })).toBeVisible(); // el puntaje SCA quedó en duda
   await page.getByLabel('Precio de venta').fill('52000');
   await page.getByLabel('Costo por unidad').fill('31000');
   await page.getByLabel('Unidades que ingresan').fill('12');

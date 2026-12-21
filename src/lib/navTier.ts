@@ -148,6 +148,18 @@ export function tierFromFrames(tier: Tier, stats: FrameStats | null): TierDecisi
 }
 
 /**
+ * Decide con una muestra de `windowMs` tomada con la pestaña visible. Si en
+ * esa ventana no alcanzaron a pintarse 8 fotogramas (menos de ~11 fps), no hay
+ * estadística posible, y eso mismo es la señal más clara de un equipo lento.
+ */
+export function tierFromSample(tier: Tier, deltas: number[], windowMs: number): TierDecision {
+  const stats = frameStats(deltas);
+  if (stats) return tierFromFrames(tier, stats);
+  const fps = Math.round(deltas.filter((x) => Number.isFinite(x) && x > 0).length / (windowMs / 1000));
+  return { tier: 'basico', reasons: [`${fps} fps medidos: fluidez muy baja`] };
+}
+
+/**
  * Durante una animación del nivel alto: si la mediana tarda más del doble del
  * refresco (menos de ~30 fps en 60 Hz) o la mitad de los fotogramas pierde
  * dos cuadros o más, la coreografía es demasiado para este equipo.

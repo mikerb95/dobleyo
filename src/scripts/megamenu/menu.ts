@@ -125,6 +125,7 @@ const norm = (path: string) => {
 const shortDate = (d: Date) =>
   d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '');
 
+const monthShort = (d: Date) => d.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '');
 const longDate = (d: Date) =>
   d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -614,7 +615,8 @@ export async function install(
         cell.className = 'mm-day';
         if (i < offset) cell.classList.add('is-past');
         if (i === offset) cell.classList.add('is-today');
-        const label = date.getDate() === 1 ? shortDate(date) : String(date.getDate());
+        // El día 1 lleva el mes, corto para que quepa en la celda: "1 ene".
+        const label = date.getDate() === 1 ? `1 ${monthShort(date)}` : String(date.getDate());
         if (date.getDate() === 1) cell.classList.add('is-month');
         cell.innerHTML = `<i class="mm-day__bean"></i><span>${esc(label)}</span>`;
         frag.append(cell);
@@ -634,16 +636,19 @@ export async function install(
       if (mysub) {
         mysub.hidden = false;
         const nextDate = parseDay(mine.nextBillingDate);
+        const when = mine.status === 'paused' ? 'En pausa' : nextDate ? longDate(nextDate) : 'Por programar';
         mysub.innerHTML = `
-          <p class="mm-label">Su suscripción</p>
-          <p class="mm-mysub__date">${nextDate ? esc(longDate(nextDate)) : 'Por programar'}</p>
+          <p class="mm-label">${mine.status === 'paused' ? 'Su suscripción' : 'Su próximo pedido'}</p>
+          <p class="mm-mysub__date">${esc(when)}</p>
           <p>${esc(mine.productName)} · cada ${mine.frequencyDays} días · ${cop(mine.amountCop)}</p>
           <a class="mm-more" href="/cuenta" data-mm-link>Gestionar en Mi cuenta ${icon('arrow')}</a>`;
       }
     }
     paintOrders(grid, first, start, freq, offset, mine?.status === 'paused');
     const nextEl = panel.querySelector<HTMLElement>('[data-mm-cal-next]');
-    if (nextEl) {
+    if (nextEl && mine?.status === 'paused') {
+      nextEl.textContent = 'Mientras esté en pausa no se programan pedidos. La reanuda desde Mi cuenta.';
+    } else if (nextEl) {
       const startOffset = Math.round((start.getTime() - first.getTime()) / 86400000);
       const dates = orderDays(freq, CAL_DAYS - 1 - startOffset)
         .slice(0, 3)

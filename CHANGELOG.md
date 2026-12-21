@@ -2,6 +2,52 @@
 
 ---
 
+## 2026-12-20: Prototipo de navbar con mega menú y tres niveles de motion (Agente: Claude)
+
+### Contexto
+El usuario pidió una navbar con submenús de ancho completo al pasar el cursor, granos de café que se apartan para dejar ver el panel, algo de inteligencia y una versión ligera para equipos de baja capacidad. Decisiones: primero un prototipo en una página aparte (sin tocar el header real), paneles de Tienda y Cacao, Suscripción, Regalos y Blog, personalización también con datos de la cuenta, y nivel básico idéntico a la navbar actual.
+
+### Cambios
+- **Página de prueba `/prototipo-navbar`** (`src/pages/prototipo-navbar.astro`, noindex): monta el mega menú sobre el header real y muestra qué nivel eligió el equipo, por qué, y enlaces para forzar cada nivel (`?motion=alto|medio|basico`).
+- **`src/components/megamenu/MegaMenu.astro`**: cinco paneles con datos reales (cafés y cacao activos, filtros por origen y proceso, calendario de pedidos de la suscripción con precio de suscriptor, ideas de regalo armadas con lo que hay en la tienda, últimos artículos y guías de preparación). Los paneles van en un `<template>` y solo se clonan en los niveles medio y alto.
+- **Detección de capacidad** (`src/lib/navTier.ts`): señales del navegador, medición de fotogramas en la primera visita (solo baja de nivel; menos de 8 fotogramas en 0,7 s cuenta como muy lento) y guardia en vivo que baja de alto a medio tras dos aperturas que pierden fotogramas. Decisión guardada 7 días.
+- **Nivel alto** (`src/scripts/megamenu/alto.ts`, `src/lib/navBeans.ts`): los granos pasan a un canvas con física de resorte que duerme en reposo, se apartan como telón bajo el botón y esquivan el cursor; el panel baja como una ranura desde el botón y se abre a todo el ancho; al cambiar de botón el contenido se desliza en la dirección del cursor.
+- **Controlador** (`src/scripts/megamenu/menu.ts`, `src/lib/navMenu.ts`): intención de hover (no abre al pasar de largo, no cambia al bajar en diagonal hacia el panel), precarga de la página del botón y de cada enlace del panel, teclado completo (Flecha abajo o Espacio, Tab, Shift+Tab, Esc), cierre al hacer scroll, al agregar al carrito o al salir de la zona.
+- **API `GET /api/account/nav-summary`** (`server/routes/account.js`): nombre, último pedido, suscripción activa o en pausa y favoritos para la columna "Para usted". El router ya estaba montado en `server/index.js` y `api/index.js`.
+- **`src/lib/navData.server.ts`**: productos y artículos del menú con caché de 5 minutos.
+- **Pruebas**: 50 de lógica pura (`navTier`, `navBeans`, `navMenu`) y 5 del endpoint con base temporal. Verificado con capturas en 1440, 1280, 1100, tableta y móvil; cuadro a cuadro con el reloj de Playwright; detección con la CPU frenada por CDP; teclado; y cuentas simuladas (suscripción activa, en pausa y error de la API).
+
+### Peso (gzip)
+- Básico: 2,2 KB de arranque. Medio: + 6,3 KB. Alto: + 3,5 KB y GSAP (26,9 KB, compartido con las páginas que ya lo usan).
+- El marcado de los paneles suma 4,8 KB gzip al HTML; sus 16 imágenes solo cargan en medio y alto.
+
+### Pendiente
+- Aprobación del usuario antes de integrarlo al header real (`Header.astro`), versión en inglés y acordeones para móvil.
+- En la página de prueba el bucle de granos del header actual sigue corriendo debajo (se arregla al integrar).
+
+---
+
+## 2026-12-20: App de ingreso de productos con IA (Agente: Claude)
+
+### Contexto
+El usuario pidió una PWA para ingresar café (y accesorios) al inventario de la tienda leyendo la ficha técnica con Claude, sin consumo excesivo de tokens. Decisiones: Sonnet 5.5, PWA aparte de la app de registro, columnas nuevas en `products` y café + accesorios en la primera entrega (la factura de proveedor con varios ítems queda para después).
+
+### Cambios
+- **PWA `/admin/ingreso`** (`src/pages/admin/ingreso.astro`, `src/components/ingreso/`, `public/ingreso.webmanifest`, `public/ingreso-sw.js`): elegir café o accesorio; llenar con foto, archivo (PDF o imagen), texto o dictado por voz (reconocimiento del navegador, sin IA) o a mano; revisar un formulario con los campos dudosos marcados, margen calculado y botón "Redactar con IA" para los textos; guardar.
+- **Lector de fichas** (`server/services/ingreso/lector.js`): una sola llamada a Claude Sonnet 5.5 con salida JSON fija (`esquemas.js`), esfuerzo bajo, caché del prompt de sistema y `fallbacks: 'default'`. La foto llega reducida a 1.568 px; del PDF con texto se manda solo el texto; la misma ficha no se paga dos veces (`ingreso_analisis`). Comparte el registro de consumo y los topes diarios del asistente del panel.
+- **Sin duplicados**: antes de crear se buscan productos parecidos y se ofrece sumar unidades al existente (`POST /api/ingreso/reabastecer`), con movimiento de inventario y sync a MercadoLibre.
+- **API `/api/ingreso`** (`server/routes/ingreso.js`, montada en `server/index.js` y `api/index.js`): `estado`, `leer` (foto o PDF como cuerpo binario, o JSON con texto o campos), `parecidos`, `productos`, `reabastecer`. Solo admin.
+- **Migración `add_ingreso_productos.js`**: columnas `variety`, `altitude_min`, `altitude_max`, `producer`, `farm`, `sca_score`, `brand` y `description_en` en `products`, y tabla `ingreso_analisis`. `db/schema.sql` actualizado.
+- Íconos nuevos en `src/components/registro/Icon.jsx` (cámara, archivo, micrófono, lápiz, chispa, más, alerta).
+- **Pruebas**: 17 de lógica pura, 10 de integración de la API con base temporal y 3 de Playwright en celular simulado (`npm run test:e2e:ingreso`), todas con el modelo simulado (US$0).
+
+### Pendiente
+- `ANTHROPIC_API_KEY` en Vercel para la lectura real (sin clave la app funciona a mano). Probar con fichas reales con permiso.
+- La foto del producto para la tienda (no hay almacenamiento de archivos): el producto queda oculto hasta cargarla desde el panel.
+- Fase 2: factura de proveedor con varios ítems.
+
+---
+
 ## 2026-12-20: Hero de la portada como película a pantalla completa (Agente: Claude)
 
 ### Contexto

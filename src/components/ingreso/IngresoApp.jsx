@@ -142,7 +142,7 @@ function Campo({ def, valor, dudoso, onChange }) {
   let control;
   switch (def.kind) {
     case "area":
-      control = <textarea {...comun} rows={def.id === "meta_description" ? 2 : 4} maxLength={def.max} />;
+      control = <textarea {...comun} rows={def.id === "meta_description" ? 3 : 4} maxLength={def.max} />;
       break;
     case "select":
       control = (
@@ -610,7 +610,7 @@ export default function IngresoApp() {
         {lectura?.valido && (
           <Aviso>
             {dudosos.length
-              ? `La IA llenó lo que encontró. Revise los ${dudosos.length === 1 ? "campo marcado" : `${dudosos.length} campos marcados`} y complete precio y unidades.`
+              ? `La IA llenó lo que encontró. Revise ${dudosos.length === 1 ? "el campo marcado" : `los ${dudosos.length} campos marcados`} y complete precio y unidades.`
               : "La IA llenó lo que encontró en la ficha. Revise todo y complete precio y unidades."}
             {lectura.aviso ? ` ${lectura.aviso}` : ""}
           </Aviso>
