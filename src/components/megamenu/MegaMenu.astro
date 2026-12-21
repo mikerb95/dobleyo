@@ -1,0 +1,940 @@
+---
+/**
+ * Mega menú de ancho completo (PROTOTIPO, montado solo en /prototipo-navbar).
+ *
+ * No toca el header real: se engancha a sus enlaces (.site-header .nav a) y
+ * agrega un panel bajo él. Tres niveles según el equipo (src/lib/navTier.ts):
+ * - básico: no hace nada. La navbar queda exactamente como hoy y no se
+ *   descarga nada más (los paneles viven en un <template> que no se procesa).
+ * - medio:  paneles con transiciones CSS; los granos de siempre.
+ * - alto:   coreografía con GSAP y granos en canvas que se apartan como un
+ *           telón para dejar bajar el panel desde el botón.
+ *
+ * Los datos son reales (src/lib/navData.server.ts) y la columna "Para usted"
+ * se arma en el navegador con el carrito, las búsquedas recientes y, si hay
+ * sesión, GET /api/account/nav-summary.
+ */
+import Icon from "../Icon.astro";
+import { getNavData, type NavProduct } from "../../lib/navData.server.ts";
+import { giftIdeas, subscriberPrice } from "../../lib/navMenu.ts";
+import { FREE_SHIPPING_COP } from "../../lib/gifts.ts";
+import { formatCop } from "../../lib/money.ts";
+
+const d = await getNavData();
+const cop = (n: number) => formatCop(n, "es");
+const productHref = (p: NavProduct) => `/producto/${encodeURIComponent(p.slug || p.id)}`;
+const weightOf = (p: NavProduct) => (p.weight ? `${p.weight} ${p.weightUnit || "g"}` : "");
+const metaOf = (p: NavProduct) => [p.origin, p.process].filter(Boolean).join(" · ");
+const cartItem = (p: NavProduct) => ({ id: p.id, name: p.name, price: p.price, image: p.image });
+
+const ideas = d.kits.length
+  ? []
+  : giftIdeas([...d.coffees, ...d.cacao].map((p) => ({ id: p.id, name: p.name, category: p.category, price: p.price, stock: p.stock })));
+const byId = new Map([...d.coffees, ...d.cacao].map((p) => [p.id, p]));
+const IDEA_LABEL: Record<string, string> = { "cafe-cacao": "Café y cacao", "dos-cafes": "Dos cafés", cacao: "Todo cacao" };
+
+// Métodos de /guias (mismo orden y proporciones que su receta).
+const guides = [
+  { icon: "dripper", name: "Método V60", note: "Taza limpia · 1:16" },
+  { icon: "chemex", name: "Chemex", note: "Nítida y ligera · 1:15" },
+  { icon: "press", name: "Prensa francesa", note: "Con cuerpo · 1:14" },
+  { icon: "moka", name: "Moka / Greca", note: "Intensa y rápida" },
+] as const;
+
+const [post, ...morePosts] = d.posts;
+const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
+---
+
+<div class="mm" id="megaMenu" data-free-shipping={FREE_SHIPPING_COP} data-discount={d.discount}>
+  <div class="mm-backdrop" data-mm-backdrop></div>
+  <div class="mm-sheet" id="mmSheet">
+    <div class="mm-stack" data-mm-stack></div>
+  </div>
+
+  <template id="mmTpl">
+    <!-- ── Tienda ─────────────────────────────────────────────────────── -->
+    <section class="mm-panel" id="mm-tienda" data-panel="/tienda" aria-label="Tienda">
+      <div class="mm-inner mm-grid--tienda">
+        <div class="mm-col" data-mm-in>
+          <p class="mm-eyebrow">Tienda</p>
+          <h2 class="mm-title">Café de origen, <em>recién tostado.</em></h2>
+          <ul class="mm-cats">
+            <li><a href="/tienda" data-mm-link>Cafés de especialidad <small>{d.coffees.length}</small></a></li>
+            <li><a href="/cacao" data-mm-link>Cacao <small>{d.cacao.length}</small></a></li>
+            {d.accessories > 0 && <li><a href="/accesorios" data-mm-link>Accesorios <small>{d.accessories}</small></a></li>}
+            <li><a href="/suscripcion" data-mm-link>Suscripción <small>{d.discount} % menos</small></a></li>
+          </ul>
+          {(d.origins.length > 0 || d.processes.length > 0) && (
+            <div class="mm-facets">
+              {d.origins.length > 0 && (
+                <div>
+                  <p class="mm-label">Por origen</p>
+                  <div class="mm-chips">
+                    {d.origins.map((o) => <a class="mm-chip" href={`/buscar?q=${encodeURIComponent(o)}`} data-mm-link>{o}</a>)}
+                  </div>
+                </div>
+              )}
+              {d.processes.length > 0 && (
+                <div>
+                  <p class="mm-label">Por proceso</p>
+                  <div class="mm-chips">
+                    {d.processes.map((p) => <a class="mm-chip" href={`/buscar?q=${encodeURIComponent(p)}`} data-mm-link>{p}</a>)}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div class="mm-col">
+          <div class="mm-cards" data-count={Math.min(2, d.coffees.length)}>
+            {d.coffees.slice(0, 2).map((p) => (
+              <a class="mm-card" href={productHref(p)} data-mm-link data-mm-in data-mm-tilt>
+                <span class="mm-card__media">
+                  {p.image && <img src={p.image} alt="" width="480" height="360" decoding="async" />}
+                </span>
+                <span class="mm-card__body">
+                  {metaOf(p) && <span class="mm-card__meta">{metaOf(p)}</span>}
+                  <span class="mm-card__name">{p.name}</span>
+                  <span class="mm-card__foot">
+                    <span>{weightOf(p)}</span>
+                    <strong>{cop(p.price)}</strong>
+                  </span>
+                </span>
+              </a>
+            ))}
+          </div>
+          <a class="mm-more" href="/tienda" data-mm-link data-mm-in>Ver toda la tienda <Icon name="arrow-right" size={16} /></a>
+        </div>
+
+        <aside class="mm-col mm-personal" data-mm-personal data-mm-in></aside>
+      </div>
+    </section>
+
+    <!-- ── Cacao ──────────────────────────────────────────────────────── -->
+    <section class="mm-panel" id="mm-cacao" data-panel="/cacao" aria-label="Cacao">
+      <div class="mm-inner mm-grid--cacao">
+        <div class="mm-col" data-mm-in>
+          <p class="mm-eyebrow">Cacao</p>
+          <h2 class="mm-title">Cacao colombiano, <em>del grano a su mesa.</em></h2>
+          <p class="mm-lead">Chocolate de mesa, barras, cacao en polvo y manteca elaborados con cacao ecológico.</p>
+          <ul class="mm-links">
+            <li><a href="/cacao" data-mm-link>Ver la línea de cacao <Icon name="arrow-right" size={16} /></a></li>
+            <li><a href="/cacao#maquila-title" data-mm-link>Maquila de cacao a su medida <Icon name="arrow-right" size={16} /></a></li>
+          </ul>
+        </div>
+        <div class="mm-col">
+          <div class="mm-shelf">
+            {d.cacao.map((p) => (
+              <a class="mm-tile" href={productHref(p)} data-mm-link data-mm-in data-mm-tilt>
+                <span class="mm-tile__media">
+                  {p.image && <img src={p.image} alt="" width="240" height="240" decoding="async" />}
+                </span>
+                <span class="mm-tile__name">{p.name}</span>
+                <span class="mm-tile__foot"><span>{weightOf(p)}</span><strong>{cop(p.price)}</strong></span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Suscripción ────────────────────────────────────────────────── -->
+    <section class="mm-panel" id="mm-suscripcion" data-panel="/suscripcion" aria-label="Suscripción">
+      <div class="mm-inner mm-grid--sub">
+        <div class="mm-col" data-mm-in>
+          <p class="mm-eyebrow">Suscripción</p>
+          <h2 class="mm-title">Café fresco, <em>sin que se le acabe.</em></h2>
+          <ul class="mm-facts">
+            <li><Icon name="percent" size={18} /> {d.discount} % de descuento de suscriptor</li>
+            <li><Icon name="truck" size={18} /> Envío incluido en cada entrega</li>
+            <li><Icon name="pause" size={18} /> Pause o cancele cuando quiera</li>
+          </ul>
+          <a class="mm-cta" href="/suscripcion" data-mm-link>Armar mi suscripción <Icon name="arrow-right" size={16} /></a>
+        </div>
+
+        <div class="mm-col" data-mm-in>
+          <div class="mm-cal" data-mm-cal>
+            <div class="mm-cal__head">
+              <p class="mm-cal__title" data-mm-cal-title>Sus pedidos de las próximas semanas</p>
+              <div class="mm-seg" role="group" aria-label="Frecuencia" data-mm-freq>
+                <button type="button" data-freq="15" aria-pressed="true">Cada 15 días</button>
+                <button type="button" data-freq="30" aria-pressed="false">Cada 30 días</button>
+              </div>
+            </div>
+            <div class="mm-cal__grid" data-mm-cal-grid aria-hidden="true">
+              {weekdays.map((w) => <span class="mm-cal__wd">{w}</span>)}
+            </div>
+            <p class="mm-cal__next" data-mm-cal-next></p>
+          </div>
+        </div>
+
+        <div class="mm-col" data-mm-in>
+          <div data-mm-subprices>
+            <p class="mm-label">Precio de suscriptor</p>
+            <ul class="mm-prices">
+              {d.coffees.map((p) => (
+                <li>
+                  <a href="/suscripcion" data-mm-link>
+                    <span class="mm-prices__name">{p.name} <small>{weightOf(p)}</small></span>
+                    <span class="mm-prices__val">
+                      <s>{cop(p.price)}</s>
+                      <strong>{cop(subscriberPrice(p.price, d.discount))}</strong>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p class="mm-note">Por pedido, con el envío incluido.</p>
+          </div>
+          <div class="mm-mysub" data-mm-mysub hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Regalos ────────────────────────────────────────────────────── -->
+    <section class="mm-panel" id="mm-regalos" data-panel="/regalos" aria-label="Regalos">
+      <div class="mm-inner mm-grid--gifts">
+        <div class="mm-col mm-gift-intro" data-mm-in>
+          <svg class="mm-giftbox" viewBox="0 0 120 110" aria-hidden="true" data-mm-giftbox>
+            <rect class="mm-giftbox__body" x="14" y="46" width="92" height="58" rx="4" />
+            <rect class="mm-giftbox__ribbon" x="54" y="46" width="12" height="58" />
+            <g class="mm-giftbox__lid" data-mm-lid>
+              <rect class="mm-giftbox__lidbox" x="8" y="30" width="104" height="18" rx="4" />
+              <rect class="mm-giftbox__ribbon" x="54" y="30" width="12" height="18" />
+              <path class="mm-giftbox__bow" d="M60 30c-6-14-26-16-24-4 1 6 14 6 24 4zM60 30c6-14 26-16 24-4-1 6-14 6-24 4z" />
+            </g>
+          </svg>
+          <div>
+            <p class="mm-eyebrow">Regalos</p>
+            <h2 class="mm-title">Regale café <em>de origen colombiano.</em></h2>
+            <ul class="mm-facts">
+              {d.kits.length > 0 && <li><Icon name="gift" size={18} /> Caja de regalo en cada kit</li>}
+              <li><Icon name="truck" size={18} /> Envío gratis desde {cop(FREE_SHIPPING_COP)}</li>
+            </ul>
+            <a class="mm-more" href="/regalos" data-mm-link>Ver regalos <Icon name="arrow-right" size={16} /></a>
+          </div>
+        </div>
+
+        <div class="mm-col">
+          {d.kits.length > 0 ? (
+            <>
+              <p class="mm-label" data-mm-in>Kits de regalo</p>
+              <div class="mm-ideas">
+                {d.kits.slice(0, 3).map((k) => (
+                  <article class="mm-idea" data-mm-in>
+                    <a class="mm-idea__pics mm-idea__pics--one" href={productHref(k)} data-mm-link tabindex="-1" aria-hidden="true">
+                      {k.image && <img src={k.image} alt="" width="160" height="160" decoding="async" />}
+                    </a>
+                    <div class="mm-idea__body">
+                      <p class="mm-idea__names"><a href={productHref(k)} data-mm-link>{k.name}</a></p>
+                      <p class="mm-idea__foot"><strong>{cop(k.price)}</strong></p>
+                    </div>
+                    <button type="button" class="mm-idea__add" data-mm-add={JSON.stringify([cartItem(k)])}>Agregar</button>
+                  </article>
+                ))}
+              </div>
+            </>
+          ) : ideas.length > 0 ? (
+            <>
+              <p class="mm-label" data-mm-in>Ideas para regalar con lo que hay en la tienda</p>
+              <div class="mm-ideas">
+                {ideas.map((idea) => {
+                  const items = idea.items.map((it) => byId.get(it.id)!).filter(Boolean);
+                  return (
+                    <article class="mm-idea" data-mm-in>
+                      <div class="mm-idea__pics" aria-hidden="true">
+                        {items.map((p) => p.image && <img src={p.image} alt="" width="160" height="160" decoding="async" />)}
+                      </div>
+                      <div class="mm-idea__body">
+                        <p class="mm-idea__kind">{IDEA_LABEL[idea.kind]}</p>
+                        <p class="mm-idea__names">
+                          <a href={productHref(items[0])} data-mm-link>{items[0].name}</a>
+                          <span aria-hidden="true"> + </span>
+                          <span class="sr-only"> y </span>
+                          <a href={productHref(items[1])} data-mm-link>{items[1].name}</a>
+                        </p>
+                        <p class="mm-idea__foot">
+                          <strong>{cop(idea.total)}</strong>
+                          {idea.freeShipping && <span class="mm-badge"><Icon name="truck" size={14} /> Envío gratis</span>}
+                        </p>
+                      </div>
+                      <button type="button" class="mm-idea__add" data-mm-add={JSON.stringify(items.map(cartItem))}>Agregar los dos</button>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p class="mm-lead" data-mm-in>Estamos preparando nuevos kits de regalo.</p>
+          )}
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Blog ───────────────────────────────────────────────────────── -->
+    <section class="mm-panel" id="mm-blog" data-panel="/blog" aria-label="Blog">
+      <div class="mm-inner mm-grid--blog">
+        {post ? (
+          <a class="mm-post" href={`/blog/${post.slug}`} data-mm-link data-mm-in>
+            <span class="mm-post__media">
+              {post.cover && <img src={post.cover} alt="" width="640" height="400" decoding="async" referrerpolicy="no-referrer" />}
+            </span>
+            <span class="mm-eyebrow">Lo más reciente</span>
+            <span class="mm-post__title">{post.title}</span>
+            {post.readingMin && <span class="mm-post__meta"><Icon name="clock" size={14} /> {post.readingMin} min de lectura</span>}
+          </a>
+        ) : (
+          <div class="mm-col" data-mm-in>
+            <p class="mm-eyebrow">Blog</p>
+            <h2 class="mm-title">Historias de <em>finca y de taza.</em></h2>
+          </div>
+        )}
+
+        <div class="mm-col" data-mm-in>
+          {morePosts.length > 0 && (
+            <>
+              <p class="mm-label">También en el blog</p>
+              <ul class="mm-posts">
+                {morePosts.map((p) => (
+                  <li>
+                    <a href={`/blog/${p.slug}`} data-mm-link>
+                      {p.cover && <img src={p.cover} alt="" width="72" height="72" decoding="async" referrerpolicy="no-referrer" />}
+                      <span>{p.title}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <a class="mm-more" href="/blog" data-mm-link>Ver el blog <Icon name="arrow-right" size={16} /></a>
+        </div>
+
+        <div class="mm-col" data-mm-in>
+          <p class="mm-label">Guías de preparación</p>
+          <ul class="mm-guides">
+            {guides.map((g) => (
+              <li>
+                <a href="/guias" data-mm-link>
+                  <span class="mm-guides__icon"><Icon name={g.icon} size={26} /></span>
+                  <span class="mm-guides__name">{g.name}</span>
+                  <span class="mm-guides__note">{g.note}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <!-- Íconos para lo que arma el navegador ("Para usted") -->
+  <template id="mmIcons">
+    <span data-icon="truck"><Icon name="truck" size={18} /></span>
+    <span data-icon="arrow"><Icon name="arrow-right" size={16} /></span>
+    <span data-icon="search"><Icon name="search" size={14} /></span>
+    <span data-icon="star"><Icon name="star" size={14} /></span>
+    <span data-icon="calendar"><Icon name="calendar" size={18} /></span>
+  </template>
+</div>
+
+<style is:global>
+  /* Todo el mega menú bajo .mm: no interfiere con los estilos del sitio. Los
+     colores salen de los tokens (espresso, crema, mucílago, kraft). */
+  .mm {
+    --mm-bg: var(--espresso);
+    --mm-fg: rgba(var(--cream-rgb), .8);
+    --mm-head: var(--cream);
+    --mm-muted: rgba(var(--cream-rgb), .56);
+    --mm-line: rgba(var(--cream-rgb), .12);
+    --mm-surface: rgba(var(--cream-rgb), .05);
+    --mm-surface-2: rgba(var(--cream-rgb), .09);
+    --mm-hi: var(--mucilage);
+    display: none;
+  }
+  .mm.is-ready { display: block; }
+
+  .mm-backdrop {
+    position: fixed;
+    inset: var(--nav-offset) 0 0 0;
+    z-index: 67;
+    background: rgba(var(--espresso-rgb), .4);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mm.is-open .mm-backdrop { pointer-events: auto; }
+  .mm[data-tier="alto"] .mm-backdrop { backdrop-filter: blur(3px) saturate(.9); }
+
+  .mm-sheet {
+    position: fixed;
+    top: var(--nav-offset);
+    left: 0;
+    right: 0;
+    z-index: 69;
+    background: var(--mm-bg);
+    color: var(--mm-fg);
+    visibility: hidden;
+    overflow: hidden;
+    box-shadow: 0 40px 60px -30px rgba(var(--espresso-rgb), .6);
+  }
+  .mm.is-open .mm-sheet,
+  .mm.is-closing .mm-sheet { visibility: visible; }
+  /* Textura sutil: el interior del costal. */
+  .mm-sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(120% 80% at var(--mm-ox, 30%) 0%, rgba(var(--caramel-rgb), .16), transparent 60%),
+      linear-gradient(rgba(var(--cream-rgb), .04), transparent 40%);
+    pointer-events: none;
+  }
+  .mm-stack { position: relative; }
+  .mm-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    visibility: hidden;
+  }
+  .mm-panel.is-active,
+  .mm-panel.is-leaving { visibility: visible; }
+
+  /* ── Medio: todo con transiciones CSS ── */
+  .mm[data-tier="medio"] .mm-backdrop { transition: opacity .22s var(--ease); }
+  .mm[data-tier="medio"].is-open .mm-backdrop { opacity: 1; }
+  .mm[data-tier="medio"] .mm-sheet {
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity .18s var(--ease), transform .22s var(--ease), height .24s var(--ease), visibility 0s linear .22s;
+  }
+  .mm[data-tier="medio"].is-open .mm-sheet {
+    opacity: 1;
+    transform: none;
+    transition: opacity .18s var(--ease), transform .22s var(--ease), height .24s var(--ease), visibility 0s;
+  }
+  .mm[data-tier="medio"] .mm-panel { opacity: 0; transition: opacity .16s var(--ease), visibility 0s linear .16s; }
+  .mm[data-tier="medio"] .mm-panel.is-active { opacity: 1; transition: opacity .2s var(--ease) .04s, visibility 0s; }
+
+  /* ── Contenido ── */
+  .mm-inner {
+    max-width: var(--page-width);
+    margin-inline: auto;
+    padding: 2.25rem var(--page-gutter) 2.5rem;
+    display: grid;
+    gap: 2.5rem;
+    align-items: start;
+  }
+  .mm-grid--tienda { grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr); }
+  .mm-grid--cacao { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); }
+  .mm-grid--sub { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr); }
+  .mm-grid--gifts { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  .mm-grid--blog { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr); }
+  .mm-col { min-width: 0; }
+
+  .mm a { color: inherit; text-decoration: none; }
+  .mm a:focus-visible,
+  .mm button:focus-visible {
+    outline: 2px solid var(--mm-hi);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  .mm-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin: 0 0 .85rem;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--mm-muted);
+  }
+  /* Punto de color junto al título (no franja lateral). */
+  .mm-eyebrow::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mm-hi);
+    box-shadow: 0 0 0 4px rgba(var(--cream-rgb), .06);
+  }
+  .mm-title {
+    margin: 0 0 1.25rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.45rem, 1rem + 1vw, 1.95rem);
+    font-weight: 500;
+    line-height: 1.12;
+    color: var(--mm-head);
+    text-wrap: balance;
+  }
+  .mm-title em { font-style: italic; color: var(--mm-hi); }
+  .mm-lead { margin: 0 0 1.25rem; font-size: .95rem; line-height: 1.55; color: var(--mm-fg); max-width: 34ch; }
+  .mm-label {
+    margin: 0 0 .7rem;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--mm-muted);
+  }
+  .mm-note { margin: .75rem 0 0; font-size: .8rem; color: var(--mm-muted); }
+
+  .mm-cats { list-style: none; margin: 0 0 1.4rem; padding: 0; border-top: 1px solid var(--mm-line); }
+  .mm-cats a {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: .7rem 0;
+    border-bottom: 1px solid var(--mm-line);
+    color: var(--mm-head);
+    transition: color .2s var(--ease), padding .25s var(--ease);
+  }
+  .mm-cats a:hover { color: var(--mm-hi); padding-left: .4rem; }
+  .mm-cats small { font-size: .78rem; color: var(--mm-muted); font-variant-numeric: tabular-nums; }
+
+  .mm-facets { display: grid; gap: 1rem; }
+  .mm-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .mm-chip {
+    padding: .32rem .8rem;
+    border: 1px solid var(--mm-line);
+    border-radius: 999px;
+    font-size: .8rem;
+    color: var(--mm-fg);
+    transition: border-color .2s var(--ease), color .2s var(--ease), background .2s var(--ease);
+  }
+  .mm-chip:hover { border-color: var(--mm-hi); color: var(--mm-hi); background: rgba(var(--cream-rgb), .04); }
+
+  .mm-more {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-top: 1.1rem;
+    font-size: .85rem;
+    font-weight: 600;
+  }
+  .mm .mm-more { color: var(--mm-hi); }
+  .mm-more svg { transition: transform .25s var(--ease); }
+  .mm-more:hover svg { transform: translateX(4px); }
+
+  /* Tarjetas de café */
+  .mm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+  .mm-cards[data-count="1"] { grid-template-columns: minmax(0, 1fr); max-width: 22rem; }
+  .mm-card { display: block; perspective: 800px; }
+  .mm-card__media,
+  .mm-tile__media,
+  .mm-post__media {
+    display: block;
+    overflow: hidden;
+    border-radius: 12px;
+    background: rgba(var(--cream-rgb), .08);
+  }
+  .mm-card__media { aspect-ratio: 4 / 3; }
+  .mm-card__media img,
+  .mm-tile__media img,
+  .mm-post__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+  }
+  .mm-card:hover img,
+  .mm-tile:hover img,
+  .mm-post:hover img { transform: scale(1.045); }
+  .mm-card__body { display: grid; gap: .2rem; padding: .8rem .1rem 0; }
+  .mm-card__meta { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mm-muted); }
+  .mm-card__name { font-family: var(--font-display); font-size: 1.3rem; color: var(--mm-head); line-height: 1.15; }
+  .mm-card__foot,
+  .mm-tile__foot { display: flex; justify-content: space-between; align-items: baseline; font-size: .85rem; color: var(--mm-muted); }
+  .mm-card__foot strong,
+  .mm-tile__foot strong { color: var(--mm-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Para usted */
+  .mm-personal { display: grid; gap: .9rem; align-content: start; }
+  .mm-pblock {
+    padding: 1rem 1.05rem;
+    border-radius: 14px;
+    background: var(--mm-surface);
+    border: 1px solid var(--mm-line);
+  }
+  .mm-pblock__title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .75rem;
+    margin: 0 0 .55rem;
+    font-size: .9rem;
+    color: var(--mm-head);
+    font-weight: 600;
+  }
+  .mm-pblock__title small { font-weight: 500; color: var(--mm-muted); font-size: .78rem; }
+  .mm-pblock p { margin: 0; font-size: .84rem; line-height: 1.45; }
+  .mm-pblock .mm-more { margin-top: .7rem; font-size: .8rem; }
+  .mm-meter { height: 6px; border-radius: 999px; background: rgba(var(--cream-rgb), .12); overflow: hidden; margin: .6rem 0 .45rem; }
+  .mm-meter > span {
+    display: block;
+    height: 100%;
+    width: calc(var(--p, 0) * 100%);
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--kraft), var(--mm-hi));
+    transition: width .7s cubic-bezier(.2, .8, .2, 1);
+  }
+  .mm-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: .65rem 0 .4rem; }
+  .mm-steps span { height: 4px; border-radius: 2px; background: rgba(var(--cream-rgb), .14); }
+  .mm-steps span.is-on { background: var(--mm-hi); }
+  .mm-order { display: flex; gap: .7rem; align-items: center; }
+  .mm-order img,
+  .mm-fav img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; }
+  .mm-favs { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .mm-fav { display: flex; align-items: center; gap: .65rem; font-size: .84rem; }
+  .mm-fav span { flex: 1; min-width: 0; color: var(--mm-head); }
+  .mm-fav strong { font-weight: 600; color: var(--mm-fg); font-variant-numeric: tabular-nums; }
+  .mm-pblock .mm-chips { margin-top: .2rem; }
+  .mm-pblock--promo { display: flex; gap: .8rem; align-items: flex-start; }
+  .mm-pblock--promo svg { color: var(--mm-hi); flex: none; margin-top: 2px; }
+
+  /* Cacao */
+  .mm-links { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+  .mm-links a { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; font-weight: 600; color: var(--mm-hi); }
+  .mm-links a:hover svg { transform: translateX(4px); }
+  .mm-links svg { transition: transform .25s var(--ease); }
+  .mm-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+  .mm-tile { display: grid; gap: .35rem; }
+  .mm-tile__media { aspect-ratio: 1; margin-bottom: .35rem; }
+  .mm-tile__name { font-family: var(--font-display); font-size: 1.05rem; color: var(--mm-head); line-height: 1.2; }
+
+  /* Suscripción */
+  .mm-facts { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .55rem; font-size: .92rem; }
+  .mm-facts li { display: flex; align-items: center; gap: .6rem; }
+  .mm-facts svg { color: var(--mm-hi); flex: none; }
+  .mm-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1.15rem;
+    border-radius: 999px;
+    background: var(--mm-hi);
+    font-weight: 600;
+    font-size: .9rem;
+    transition: transform .25s var(--ease), box-shadow .25s var(--ease);
+  }
+  .mm .mm-cta { color: var(--espresso); }
+  .mm-cta:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -10px rgba(var(--cream-rgb), .35); }
+
+  .mm-cal { padding: 1.1rem 1.2rem 1rem; border-radius: 16px; background: var(--mm-surface); border: 1px solid var(--mm-line); }
+  .mm-cal__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .9rem; }
+  .mm-cal__title { margin: 0; font-size: .9rem; font-weight: 600; color: var(--mm-head); }
+  .mm-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(var(--cream-rgb), .08); }
+  .mm-seg button {
+    border: 0;
+    background: transparent;
+    color: var(--mm-muted);
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .35rem .7rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .2s var(--ease), color .2s var(--ease);
+  }
+  .mm-seg button[aria-pressed="true"] { background: var(--mm-hi); color: var(--espresso); }
+  .mm-cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .mm-cal__wd { text-align: center; font-size: .66rem; letter-spacing: .1em; color: var(--mm-muted); padding-bottom: 4px; }
+  .mm-day {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 30px;
+    border-radius: 8px;
+    font-size: .74rem;
+    color: rgba(var(--cream-rgb), .5);
+    font-variant-numeric: tabular-nums;
+  }
+  .mm-day.is-past { opacity: .35; }
+  .mm-day.is-today { color: var(--mm-head); box-shadow: inset 0 0 0 1px rgba(var(--cream-rgb), .35); }
+  .mm-day.is-month { color: var(--mm-head); font-weight: 600; }
+  .mm-day__bean {
+    position: absolute;
+    inset: 3px;
+    border-radius: 7px;
+    background: var(--mm-hi);
+    transform: scale(0);
+    transition: transform .35s cubic-bezier(.3, 1.6, .5, 1);
+  }
+  .mm-day.is-order { color: var(--espresso); font-weight: 700; }
+  .mm-day.is-order .mm-day__bean { transform: scale(1); }
+  .mm-day span { position: relative; }
+  .mm-cal__next { margin: .85rem 0 0; font-size: .8rem; color: var(--mm-muted); }
+  .mm-cal__next strong { color: var(--mm-head); font-weight: 600; }
+
+  .mm-prices { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--mm-line); }
+  .mm-prices a { display: grid; gap: .2rem; padding: .75rem 0; border-bottom: 1px solid var(--mm-line); }
+  .mm-prices__name { color: var(--mm-head); font-family: var(--font-display); font-size: 1.05rem; }
+  .mm-prices__name small { font-family: var(--font-body); font-size: .75rem; color: var(--mm-muted); }
+  .mm-prices__val { display: flex; gap: .6rem; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .mm-prices__val s { color: var(--mm-muted); font-size: .82rem; }
+  .mm-prices__val strong { color: var(--mm-hi); font-size: 1.05rem; }
+  .mm-mysub { padding: 1.1rem 1.15rem; border-radius: 16px; background: var(--mm-surface-2); border: 1px solid var(--mm-line); }
+  .mm-mysub__date { margin: .2rem 0 .3rem; font-family: var(--font-display); font-size: 1.7rem; color: var(--mm-head); line-height: 1.1; }
+  .mm-mysub p { margin: 0; font-size: .85rem; }
+
+  /* Regalos */
+  .mm-gift-intro { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+  .mm-giftbox { width: 112px; height: auto; overflow: visible; }
+  .mm-giftbox__body { fill: var(--kraft); }
+  .mm-giftbox__lidbox { fill: var(--kraft-deep); }
+  .mm-giftbox__ribbon { fill: var(--cherry); }
+  .mm-giftbox__bow { fill: var(--cherry); }
+  .mm-giftbox__lid { transform-box: fill-box; transform-origin: 0% 100%; }
+  .mm-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .mm-idea {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: .8rem;
+    padding: 1rem;
+    border-radius: 16px;
+    background: var(--mm-surface);
+    border: 1px solid var(--mm-line);
+    transition: background .25s var(--ease), border-color .25s var(--ease);
+  }
+  .mm-idea:hover { background: var(--mm-surface-2); border-color: rgba(var(--cream-rgb), .2); }
+  .mm-idea__pics { display: flex; height: 76px; }
+  .mm-idea__pics img {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--mm-bg);
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .6);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+  }
+  .mm-idea__pics img + img { margin-left: -18px; }
+  .mm-idea:hover .mm-idea__pics img:first-child { transform: translateX(-4px) rotate(-4deg); }
+  .mm-idea:hover .mm-idea__pics img + img { transform: translateX(6px) rotate(5deg); }
+  .mm-idea__pics--one img { border-radius: 12px; }
+  .mm-idea__kind { margin: 0 0 .2rem; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mm-muted); }
+  .mm-idea__names { margin: 0 0 .45rem; font-family: var(--font-display); font-size: 1.05rem; line-height: 1.25; color: var(--mm-head); }
+  .mm-idea__names a:hover { color: var(--mm-hi); }
+  .mm-idea__foot { margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-variant-numeric: tabular-nums; }
+  .mm-idea__foot strong { color: var(--mm-head); }
+  .mm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    background: rgba(var(--cream-rgb), .1);
+    color: var(--mm-hi);
+    font-size: .72rem;
+    font-weight: 600;
+  }
+  .mm-idea__add {
+    justify-self: start;
+    border: 1px solid rgba(var(--cream-rgb), .3);
+    background: transparent;
+    color: var(--mm-head);
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    padding: .5rem .9rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease);
+  }
+  .mm-idea__add:hover { background: var(--mm-hi); border-color: var(--mm-hi); color: var(--espresso); }
+  .mm-idea__add.is-done { background: var(--leaf); border-color: var(--leaf); color: var(--cream); }
+
+  /* Blog */
+  .mm-post { display: grid; gap: .5rem; }
+  .mm-post__media { aspect-ratio: 16 / 9; margin-bottom: .35rem; }
+  .mm-post .mm-eyebrow { margin: 0; }
+  .mm-post__title { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.2; color: var(--mm-head); text-wrap: balance; }
+  .mm-post:hover .mm-post__title { color: var(--mm-hi); }
+  .mm-post__meta { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--mm-muted); }
+  .mm-posts { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; }
+  .mm-posts a { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: .8rem; align-items: center; font-size: .9rem; line-height: 1.35; color: var(--mm-head); }
+  .mm-posts a:hover span { color: var(--mm-hi); }
+  .mm-posts img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+  .mm-guides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .mm-guides a {
+    display: grid;
+    gap: .15rem;
+    padding: .95rem 1rem;
+    border-radius: 14px;
+    background: var(--mm-surface);
+    border: 1px solid var(--mm-line);
+    transition: background .25s var(--ease), transform .25s var(--ease);
+  }
+  .mm-guides a:hover { background: var(--mm-surface-2); transform: translateY(-2px); }
+  .mm-guides__icon { color: var(--mm-hi); margin-bottom: .35rem; }
+  .mm-guides__name { color: var(--mm-head); font-weight: 600; font-size: .92rem; }
+  .mm-guides__note { font-size: .76rem; color: var(--mm-muted); }
+
+  /* Header mientras hay un panel abierto */
+  html.mm-open .site-header { box-shadow: none; }
+  html.mm-open .site-header .nav a[aria-expanded="true"] { color: var(--caramel-deep); }
+
+  /* Granos en canvas (nivel alto) */
+  .mm-beans {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    height: 100%;
+    transform: translateX(-50%);
+    z-index: 1;
+    pointer-events: none;
+    opacity: .26;
+    transition: opacity .25s ease;
+  }
+  .beans-active .mm-beans,
+  html.mm-open .mm-beans { opacity: .34; }
+  html.mm-alto .site-header .nav-beans { opacity: 0; transition: opacity .3s ease; }
+
+  @media (max-width: 1024px) {
+    .mm.is-ready,
+    .site-header .mm-beans { display: none; }
+  }
+</style>
+
+<script>
+  /**
+   * Arranque: decide el nivel y solo entonces descarga lo necesario.
+   * El básico termina aquí, sin pedir nada más.
+   */
+  import {
+    tierFromSignals,
+    tierFromFrames,
+    frameStats,
+    parseOverride,
+    readCachedTier,
+    lower,
+    TIERS,
+    TIER_CACHE_VERSION,
+    type Tier,
+    type TierDecision,
+  } from "../../lib/navTier.ts";
+
+  const CACHE_KEY = "dy-nav-tier";
+  const OVERRIDE_KEY = "dy-nav-tier-override";
+
+  type Source = "forzado" | "guardado" | "senales" | "fotogramas" | "en vivo";
+  interface Controller {
+    setTier(t: Tier): void;
+    benchmark(ms: number): Promise<number[]>;
+    destroy(): void;
+  }
+
+  function publish(tier: Tier, reasons: string[], source: Source) {
+    const root = document.getElementById("megaMenu");
+    if (root) root.dataset.decided = tier;
+    document.dispatchEvent(new CustomEvent("mm:tier", { detail: { tier, reasons, source } }));
+  }
+
+  function signals() {
+    const nav = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean; effectiveType?: string };
+    };
+    return {
+      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      finePointer: matchMedia("(hover: hover) and (pointer: fine)").matches,
+      viewportWidth: window.innerWidth,
+      cores: nav.hardwareConcurrency,
+      memoryGb: nav.deviceMemory,
+      saveData: nav.connection?.saveData,
+      effectiveType: nav.connection?.effectiveType,
+    };
+  }
+
+  const idle = () =>
+    new Promise<void>((resolve) => {
+      const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: object) => number);
+      if (ric) ric(() => resolve(), { timeout: 2500 });
+      else setTimeout(resolve, 600);
+    });
+
+  const minTier = (a: Tier, b: Tier): Tier => (TIERS.indexOf(a) <= TIERS.indexOf(b) ? a : b);
+
+  function save(tier: Tier, reasons: string[]) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ v: TIER_CACHE_VERSION, tier, reasons, at: Date.now() }));
+    } catch (_) {}
+  }
+
+  let controller: Controller | null = null;
+  let booting = false;
+
+  async function boot() {
+    const root = document.getElementById("megaMenu");
+    if (!root || root.dataset.booted || booting) return;
+    booting = true;
+    root.dataset.booted = "1";
+
+    // ?motion=alto|medio|basico fuerza un nivel durante la sesión (pruebas).
+    let override = parseOverride(location.search);
+    try {
+      if (override) sessionStorage.setItem(OVERRIDE_KEY, override);
+      else override = parseOverride(`?motion=${sessionStorage.getItem(OVERRIDE_KEY) ?? ""}`);
+    } catch (_) {}
+
+    let decision: TierDecision;
+    let source: Source;
+    let measure = false;
+    if (override) {
+      decision = { tier: override, reasons: ["Nivel forzado con ?motion="] };
+      source = "forzado";
+    } else {
+      decision = tierFromSignals(signals());
+      source = "senales";
+      if (decision.tier !== "basico") {
+        let cached = null;
+        try { cached = readCachedTier(localStorage.getItem(CACHE_KEY), Date.now()); } catch (_) {}
+        if (cached) {
+          decision = { tier: minTier(decision.tier, cached.tier), reasons: cached.reasons };
+          source = "guardado";
+        } else {
+          measure = true;
+        }
+      }
+    }
+    publish(decision.tier, decision.reasons, source);
+    booting = false;
+    if (decision.tier === "basico") return;
+
+    await idle();
+    const { install } = await import("../../scripts/megamenu/menu.ts");
+    controller = await install(root, decision.tier, (reason: string) => {
+      // La coreografía se arrastró en este equipo: baja y lo recuerda.
+      const next = lower(decision.tier);
+      decision = { tier: next, reasons: [...decision.reasons, reason] };
+      save(next, decision.reasons);
+      controller?.setTier(next);
+      publish(next, decision.reasons, "en vivo");
+    });
+
+    if (measure) {
+      // Se mide con la carga real del nivel (el alto dibuja sus granos).
+      const deltas = await controller.benchmark(700);
+      const adjusted = tierFromFrames(decision.tier, frameStats(deltas));
+      decision = { tier: adjusted.tier, reasons: [...decision.reasons, ...adjusted.reasons] };
+      save(decision.tier, decision.reasons);
+      if (adjusted.tier !== root.dataset.tier) controller.setTier(adjusted.tier);
+      publish(decision.tier, decision.reasons, "fotogramas");
+    }
+  }
+
+  function teardown() {
+    controller?.destroy();
+    controller = null;
+  }
+
+  document.addEventListener("astro:page-load", boot);
+  document.addEventListener("astro:before-swap", teardown);
+  if (document.readyState !== "loading") boot();
+  else document.addEventListener("DOMContentLoaded", boot);
+</script>

@@ -4,7 +4,7 @@
 //
 // Módulo puro: se prueba sin red ni base de datos.
 
-import { DEPARTAMENTOS, PROCESOS, TIPOS_ACCESORIO, TUESTES } from './esquemas.js';
+import { DEPARTAMENTOS, PROCESOS, TIPOS_ACCESORIO, TUESTES } from './listas.js';
 
 // Raya larga (U+2014) y raya media (U+2013), armadas por código para que el
 // archivo no contenga los caracteres que el estilo del proyecto prohíbe.
@@ -152,7 +152,12 @@ export function altitudTexto(min, max) {
  */
 export function descripcionFinal(d) {
   const base = limpio(d.description, 1200) ?? '';
-  if (d.category !== 'accesorio') return base || null;
+  if (d.category !== 'accesorio') {
+    // El detalle del proceso (honey rojo, 72 h) no tiene columna: va al texto si falta.
+    const detalle = limpio(d.process_detail, 120);
+    if (!detalle || base.toLowerCase().includes(detalle.toLowerCase())) return base || null;
+    return [base, `Proceso: ${detalle}.`].filter(Boolean).join(' ');
+  }
   const datos = [
     d.model && `Modelo: ${limpio(d.model, 80)}`,
     d.capacity && `Capacidad: ${limpio(d.capacity, 40)}`,
