@@ -41,6 +41,7 @@ El usuario pidió una PWA para ingresar café (y accesorios) al inventario de la
 - **Migración `add_ingreso_productos.js`**: columnas `variety`, `altitude_min`, `altitude_max`, `producer`, `farm`, `sca_score`, `brand` y `description_en` en `products`, y tabla `ingreso_analisis`. `db/schema.sql` actualizado.
 - Íconos nuevos en `src/components/registro/Icon.jsx` (cámara, archivo, micrófono, lápiz, chispa, más, alerta).
 - **Pruebas**: 17 de lógica pura, 10 de integración de la API con base temporal y 3 de Playwright en celular simulado (`npm run test:e2e:ingreso`), todas con el modelo simulado (US$0).
+- **Prueba con el modelo real** (`scripts/ingreso-prueba-real.mjs --si-gastar <foto|pdf>`, base temporal): una foto de ficha de prueba se leyó en 8,8 s por US$0,018, con todos los campos correctos y la nota cortada en el borde marcada como dudosa. Tras la prueba, los textos de tienda ya no llevan notas de cata ni puntaje SCA (`SHOW_CUPPING` apagado).
 
 ### Pendiente
 - `ANTHROPIC_API_KEY` en Vercel para la lectura real (sin clave la app funciona a mano). Probar con fichas reales con permiso.

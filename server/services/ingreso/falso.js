@@ -22,9 +22,9 @@ const CAFE = {
   peso_gramos: 250,
   nombre: 'Pitalito Sidra Honey',
   nombre_en: 'Pitalito Sidra Honey',
-  descripcion_es: 'Un Sidra del sur del Huila con proceso honey rojo. En la taza vas a encontrar panela y mandarina, con un final floral a jazmín.',
-  descripcion_en: 'A red honey Sidra from southern Huila. Expect panela and tangerine in the cup, with a floral jasmine finish.',
-  meta_descripcion: 'Café Sidra honey de Pitalito, Huila: notas de panela, mandarina y jazmín. Tostado medio, en grano, 250 g.',
+  descripcion_es: 'Un Sidra del sur del Huila, cultivado entre 1.700 y 1.850 metros en la Finca Los Naranjos y trabajado con proceso honey rojo.',
+  descripcion_en: 'A red honey Sidra from southern Huila, grown between 1,700 and 1,850 meters at Finca Los Naranjos.',
+  meta_descripcion: 'Café Sidra honey de Pitalito, Huila, cultivado entre 1.700 y 1.850 metros. Tostado medio, en grano, 250 g.',
   dudosos: ['puntaje_sca'],
   aviso: null,
 };

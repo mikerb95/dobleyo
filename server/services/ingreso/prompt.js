@@ -23,6 +23,7 @@ Va a leer la ficha técnica o el empaque de un café.
 - Puntaje SCA solo si aparece escrito como puntaje de catación.
 - Proceso: elija el más cercano de la lista y escriba la variante en proceso_detalle (honey amarillo, doble fermentación).
 - Notas de cata: las de la ficha, cortas y con mayúscula inicial, con su traducción al inglés en el mismo orden.
+- Las notas de cata y el puntaje SCA van solo en sus campos. En descripcion_es, descripcion_en y meta_descripcion no mencione sabores, aromas, acidez, cuerpo ni puntaje: hable del origen, la variedad, el proceso, la altura y la presentación.
 - Nombre de tienda: origen o finca más lo distintivo (Pitalito Sidra, Finca El Mirador Geisha).`;
 
 const ACCESORIO = `${COMUNES}

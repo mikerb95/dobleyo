@@ -277,7 +277,8 @@ const methods = [
   .s--kraft { background: var(--sand); }
 
   /* Motivos, folios y puntadas: solo existen en f2. */
-  .bgp:not([data-v="f2"]) :is(.motif, .folio, .stitch) { display: none; }
+  /* :global porque los motivos son componentes y no llevan el alcance de esta página. */
+  .bgp:not([data-v="f2"]) :global(:is(.motif, .folio, .stitch)) { display: none; }
 
   /* ------------------------------------------------------------ fase 1 -- */
   .bgp:is([data-v="f1"], [data-v="f2"]) {

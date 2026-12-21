@@ -338,6 +338,7 @@ PWA aparte (solo admin) para dar de alta cafés y accesorios: foto de la ficha o
 
 - **Una llamada al modelo por ficha**, sin chat ni herramientas: `messages.parse()` con salida JSON fija (`esquemas.js`), Sonnet 5.5 (`MODELO` del asistente), esfuerzo `low`. No convertirla en agente ni sumar llamadas.
 - **Listas cerradas** en `listas.js` (departamentos, procesos, tueste, tipos de accesorio): las usa el esquema de la IA y el formulario del celular. Dato que no está en la ficha va en null; los dudosos se marcan "Revisar".
+- **Textos de tienda sin notas de cata ni puntaje SCA** mientras `SHOW_CUPPING` esté apagado (regla en `prompt.js`): las notas y el puntaje se guardan en sus campos. Si se enciende la bandera, revisar el prompt.
 - **Lo determinista va en código, no en el modelo**: rangos, slug, id, origen, margen, validación (`normalizar.js`) y la búsqueda de productos parecidos (`productos.js`).
 - **Gasto**: comparte `asistente_consumo` y los topes diarios del asistente (falla cerrado). La foto se reduce en el celular a 1.568 px (`imagen.js`); del PDF con texto se manda solo el texto; la misma ficha no se paga dos veces (caché por huella SHA-256 en `ingreso_analisis`).
 - **Nada se guarda sin revisión**: el producto nuevo queda oculto por defecto (`is_active = 0`) hasta que tenga foto. Si hay uno parecido se ofrece sumar unidades (`/reabastecer`, con movimiento de inventario y sync a MercadoLibre) en vez de crear un duplicado.
