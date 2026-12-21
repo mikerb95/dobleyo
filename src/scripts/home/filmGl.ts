@@ -114,7 +114,7 @@ void main() {
   vec2 c = uMobile > 0.5 ? vec2(0.5, 0.92) : vec2(0.18, 0.58);
   vec2 r = uMobile > 0.5 ? vec2(0.95, 0.62) : vec2(0.62, 0.95);
   float pool = 1.0 - smoothstep(0.0, 1.0, length((q - c) / r));
-  col = mix(col, ESPRESSO * 0.75, pool * 0.82);
+  col = mix(col, ESPRESSO * 0.75, pool * 0.74);
   // Base: une el hero con la barra de capítulos
   col = mix(col, ESPRESSO * 0.7, smoothstep(0.72, 1.0, q.y) * 0.65);
 
@@ -129,7 +129,7 @@ void main() {
 
   // Viñeta
   vec2 v = q - 0.5;
-  col *= 1.0 - dot(v, v) * 0.55;
+  col *= 1.0 - dot(v, v) * 0.4;
 
   // Al salir con el scroll: más oscuro y apagado
   col = mix(col, ESPRESSO * 0.8, uScroll * 0.55);
