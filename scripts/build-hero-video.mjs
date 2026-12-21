@@ -16,7 +16,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { SHOTS, FPS, DURATION } from '../src/lib/heroFilm.ts';
+import { SHOTS, FPS, DURATION, MOBILE_CROP_W, SOURCE_H, mobileCropX } from '../src/lib/heroFilm.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const SRC = resolve(root, 'public/assets/vids/hero.mp4');
@@ -73,11 +73,7 @@ const desktop = build('hero-film.mp4', () => 'scale=1280:720:flags=lanczos', 26,
 // sujeto de cada toma, y no el centro geométrico de todas.
 const mobile = build(
   'hero-film-sm.mp4',
-  (s) => {
-    const cw = Math.round((1080 * 9) / 16 / 2) * 2; // 608
-    const x = Math.round(Math.min(1920 - cw, Math.max(0, s.mobileX * 1920 - cw / 2)));
-    return `crop=${cw}:1080:${x}:0,scale=480:854:flags=lanczos`;
-  },
+  (s) => `crop=${MOBILE_CROP_W}:${SOURCE_H}:${mobileCropX(s)}:0,scale=480:854:flags=lanczos`,
   29,
   '600k'
 );

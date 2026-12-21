@@ -35,9 +35,9 @@ export interface Shot {
 }
 
 export const SHOTS: readonly Shot[] = [
-  { key: 'cherry', chapter: 'harvest', src: 0.3, frames: 108, anchor: [0.67, 0.2], mobileX: 0.42 },
-  { key: 'green', chapter: 'harvest', src: 5.6, frames: 100, anchor: [0.74, 0.58], mobileX: 0.55 },
-  { key: 'drum', chapter: 'roast', src: 10.5, frames: 100, anchor: [0.79, 0.62], mobileX: 0.55 },
+  { key: 'cherry', chapter: 'harvest', src: 0.3, frames: 108, anchor: [0.67, 0.2], mobileX: 0.58 },
+  { key: 'green', chapter: 'harvest', src: 5.6, frames: 100, anchor: [0.74, 0.58], mobileX: 0.62 },
+  { key: 'drum', chapter: 'roast', src: 10.5, frames: 100, anchor: [0.79, 0.62], mobileX: 0.7 },
   { key: 'cooling', chapter: 'roast', src: 15.6, frames: 115, anchor: [0.7, 0.62], mobileX: 0.6 },
   { key: 'grinder', chapter: 'grind', src: 22.6, frames: 106, anchor: [0.6, 0.38], mobileX: 0.48 },
   { key: 'grounds', chapter: 'grind', src: 30.4, frames: 106, anchor: [0.68, 0.72], mobileX: 0.62 },
@@ -145,4 +145,26 @@ export function coverPoint(u: number, v: number, f: Frame): [number, number] {
   const x = (f.boxW - w) / 2 + u * w + (f.shiftX ?? 0) * f.boxW;
   const y = (f.boxH - h) / 2 + v * h + (f.shiftY ?? 0) * f.boxH;
   return [x, y];
+}
+
+/** Cuadro del original (`hero.mp4`) y del recorte vertical 9:16 de la versión móvil. */
+export const SOURCE_W = 1920;
+export const SOURCE_H = 1080;
+export const MOBILE_CROP_W = Math.round((SOURCE_H * 9) / 16 / 2) * 2; // 608
+
+/** Borde izquierdo (px del original) del recorte móvil de una toma. */
+export function mobileCropX(shot: Shot): number {
+  return Math.round(Math.min(SOURCE_W - MOBILE_CROP_W, Math.max(0, shot.mobileX * SOURCE_W - MOBILE_CROP_W / 2)));
+}
+
+/**
+ * Punto señalado de una toma en el cuadro del video que se está viendo: el
+ * original de 16:9 o el recorte móvil. `null` si la toma no señala nada o si
+ * el punto queda fuera (o pegado al borde) del recorte.
+ */
+export function anchorFor(shot: Shot, mobile: boolean): [number, number] | null {
+  if (!shot.anchor) return null;
+  if (!mobile) return shot.anchor;
+  const u = (shot.anchor[0] * SOURCE_W - mobileCropX(shot)) / MOBILE_CROP_W;
+  return u < 0.08 || u > 0.92 ? null : [u, shot.anchor[1]];
 }

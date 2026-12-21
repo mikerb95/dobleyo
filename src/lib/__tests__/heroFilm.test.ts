@@ -12,6 +12,10 @@ import {
   chapterStart,
   timecode,
   coverPoint,
+  anchorFor,
+  mobileCropX,
+  MOBILE_CROP_W,
+  SOURCE_W,
 } from '../heroFilm.ts';
 
 describe('montaje', () => {
@@ -110,5 +114,29 @@ describe('coverPoint', () => {
     const [x] = coverPoint(0.75, 0.5, { ...f, zoom: 2 });
     expect(x).toBeCloseTo(640 + 0.25 * 2560, 6);
     expect(coverPoint(0.5, 0.5, { ...f, shiftX: 0.01 })[0]).toBeCloseTo(652.8, 6);
+  });
+});
+
+describe('recorte móvil', () => {
+  it('el recorte cabe en el original y centra el sujeto de cada toma', () => {
+    SHOTS.forEach((s) => {
+      const x = mobileCropX(s);
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x + MOBILE_CROP_W).toBeLessThanOrEqual(SOURCE_W);
+    });
+  });
+
+  it('anchorFor deja el punto igual en escritorio y lo lleva al recorte en móvil', () => {
+    const latte = SHOTS.find((s) => s.key === 'latte')!;
+    expect(anchorFor(latte, false)).toEqual(latte.anchor);
+    const m = anchorFor(latte, true)!;
+    expect(m[0] * MOBILE_CROP_W + mobileCropX(latte)).toBeCloseTo(latte.anchor![0] * SOURCE_W, 6);
+    expect(m[1]).toBe(latte.anchor![1]);
+    expect(anchorFor(SHOTS.find((s) => s.key === 'extraction')!, true)).toBeNull();
+  });
+
+  it('en móvil la mayoría de las tomas sigue señalando algo', () => {
+    const shown = SHOTS.filter((s) => anchorFor(s, true)).length;
+    expect(shown).toBeGreaterThanOrEqual(7);
   });
 });
