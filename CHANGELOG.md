@@ -15,6 +15,7 @@ El usuario pidió una navbar con submenús de ancho completo al pasar el cursor,
 - **Controlador** (`src/scripts/megamenu/menu.ts`, `src/lib/navMenu.ts`): intención de hover (no abre al pasar de largo, no cambia al bajar en diagonal hacia el panel), precarga de la página del botón y de cada enlace del panel, teclado completo (Flecha abajo o Espacio, Tab, Shift+Tab, Esc), cierre al hacer scroll, al agregar al carrito o al salir de la zona.
 - **API `GET /api/account/nav-summary`** (`server/routes/account.js`): nombre, último pedido, suscripción activa o en pausa y favoritos para la columna "Para usted". El router ya estaba montado en `server/index.js` y `api/index.js`.
 - **`src/lib/navData.server.ts`**: productos y artículos del menú con caché de 5 minutos.
+- **Tipografía**: todo el menú y la página de prueba van en Inter, sin serifas (pedido del usuario); los títulos se jerarquizan con peso y color, no con cursiva.
 - **Pruebas**: 50 de lógica pura (`navTier`, `navBeans`, `navMenu`) y 5 del endpoint con base temporal. Verificado con capturas en 1440, 1280, 1100, tableta y móvil; cuadro a cuadro con el reloj de Playwright; detección con la CPU frenada por CDP; teclado; y cuentas simuladas (suscripción activa, en pausa y error de la API).
 
 ### Peso (gzip)

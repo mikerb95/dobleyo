@@ -352,6 +352,7 @@ Paneles de ancho completo bajo Tienda, Cacao, Suscripción, Regalos y Blog, con 
 - **Fail-open**: los paneles van en un `<template>`; solo medio y alto los clonan (ahí empiezan a cargar sus imágenes). Si algo falla, queda la navbar actual.
 - **Datos reales**: `src/lib/navData.server.ts` (productos activos y últimos artículos, caché de 5 min en memoria). Las ideas de regalo salen de `giftIdeas()` en `src/lib/navMenu.ts` mientras no haya kits activos.
 - **Cuenta**: `GET /api/account/nav-summary` (en `server/routes/account.js`, `Cache-Control: private, no-store`) devuelve nombre, último pedido, suscripción activa o en pausa y 3 favoritos. Se pide solo con sesión.
+- **Sin serifas**: el menú usa solo `--font-body` (Inter), nunca `--font-display`. La jerarquía va con peso, tamaño y color.
 - **Sin trazabilidad ni notas de cata** en los paneles (`SHOW_TRACEABILITY` sigue apagado); íconos con `Icon.astro`; textos con "usted".
 - **Pruebas**: `src/lib/__tests__/navTier.test.ts`, `navBeans.test.ts`, `navMenu.test.ts` y `server/routes/__tests__/account.navSummary.test.js`.
 

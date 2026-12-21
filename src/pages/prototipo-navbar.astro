@@ -90,8 +90,10 @@ const tiers = [
     box-shadow: var(--shadow-sm);
   }
   .proto-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-4); }
-  .proto-card h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); }
-  .proto-tier { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); color: var(--caramel-deep); }
+  .proto-card h2 { margin: 0; font-family: var(--font-body); font-weight: 700; letter-spacing: -.01em; font-size: var(--text-xl); }
+  .proto-tier { margin: 0; font-family: var(--font-body); font-weight: 700; letter-spacing: -.02em; font-size: var(--text-2xl); color: var(--caramel-deep); }
+  /* El título del héroe compartido también va sin serifa en esta página. */
+  .proto :global(.page-hero__title) { font-family: var(--font-body); font-weight: 700; letter-spacing: -.025em; }
   .proto-reasons { margin: var(--space-3) 0 0; padding-left: 1.1rem; color: var(--muted-fg); font-size: var(--text-sm); }
   .proto-source { margin: var(--space-2) 0 var(--space-5); color: var(--muted-fg); font-size: var(--text-xs); }
   .proto-switch { display: grid; gap: var(--space-3); }

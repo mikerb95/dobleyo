@@ -462,14 +462,15 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   }
   .mm-title {
     margin: 0 0 1.25rem;
-    font-family: var(--font-display);
-    font-size: clamp(1.45rem, 1rem + 1vw, 1.95rem);
-    font-weight: 500;
+    font-family: var(--font-body);
+    font-size: clamp(1.4rem, 1rem + .9vw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -.02em;
     line-height: 1.12;
     color: var(--mm-head);
     text-wrap: balance;
   }
-  .mm-title em { font-style: italic; color: var(--mm-hi); }
+  .mm-title em { font-style: normal; color: var(--mm-hi); }
   .mm-lead { margin: 0 0 1.25rem; font-size: .95rem; line-height: 1.55; color: var(--mm-fg); max-width: 34ch; }
   .mm-label {
     margin: 0 0 .7rem;
@@ -546,7 +547,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-post:hover img { transform: scale(1.045); }
   .mm-card__body { display: grid; gap: .2rem; padding: .8rem .1rem 0; }
   .mm-card__meta { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mm-muted); }
-  .mm-card__name { font-family: var(--font-display); font-size: 1.3rem; color: var(--mm-head); line-height: 1.15; }
+  .mm-card__name { font-family: var(--font-body); font-weight: 600; letter-spacing: -.01em; font-size: 1.15rem; color: var(--mm-head); line-height: 1.15; }
   .mm-card__foot,
   .mm-tile__foot { display: flex; justify-content: space-between; align-items: baseline; font-size: .85rem; color: var(--mm-muted); }
   .mm-card__foot strong,
@@ -605,7 +606,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
   .mm-tile { display: grid; gap: .35rem; }
   .mm-tile__media { aspect-ratio: 1; margin-bottom: .35rem; }
-  .mm-tile__name { font-family: var(--font-display); font-size: 1.05rem; color: var(--mm-head); line-height: 1.2; }
+  .mm-tile__name { font-family: var(--font-body); font-weight: 600; font-size: .95rem; color: var(--mm-head); line-height: 1.2; }
 
   /* Suscripción */
   .mm-facts { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .55rem; font-size: .92rem; }
@@ -677,13 +678,13 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
 
   .mm-prices { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--mm-line); }
   .mm-prices a { display: grid; gap: .2rem; padding: .75rem 0; border-bottom: 1px solid var(--mm-line); }
-  .mm-prices__name { color: var(--mm-head); font-family: var(--font-display); font-size: 1.05rem; }
+  .mm-prices__name { color: var(--mm-head); font-family: var(--font-body); font-weight: 600; font-size: .98rem; }
   .mm-prices__name small { font-family: var(--font-body); font-size: .75rem; color: var(--mm-muted); }
   .mm-prices__val { display: flex; gap: .6rem; align-items: baseline; font-variant-numeric: tabular-nums; }
   .mm-prices__val s { color: var(--mm-muted); font-size: .82rem; }
   .mm-prices__val strong { color: var(--mm-hi); font-size: 1.05rem; }
   .mm-mysub { padding: 1.1rem 1.15rem; border-radius: 16px; background: var(--mm-surface-2); border: 1px solid var(--mm-line); }
-  .mm-mysub .mm-mysub__date { margin: .2rem 0 .3rem; font-family: var(--font-display); font-size: 1.7rem; color: var(--mm-head); line-height: 1.1; }
+  .mm-mysub .mm-mysub__date { margin: .2rem 0 .3rem; font-family: var(--font-body); font-weight: 700; letter-spacing: -.02em; font-size: 1.55rem; color: var(--mm-head); line-height: 1.1; }
   .mm-mysub p { margin: 0; font-size: .85rem; }
 
   /* Regalos */
@@ -722,7 +723,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-idea:hover .mm-idea__pics img + img { transform: translateX(6px) rotate(5deg); }
   .mm-idea__pics--one img { border-radius: 12px; }
   .mm-idea__kind { margin: 0 0 .2rem; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mm-muted); }
-  .mm-idea__names { margin: 0 0 .45rem; font-family: var(--font-display); font-size: 1.05rem; line-height: 1.25; color: var(--mm-head); }
+  .mm-idea__names { margin: 0 0 .45rem; font-family: var(--font-body); font-weight: 600; font-size: .98rem; line-height: 1.25; color: var(--mm-head); }
   .mm-idea__names a:hover { color: var(--mm-hi); }
   .mm-idea__foot { margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-variant-numeric: tabular-nums; }
   .mm-idea__foot strong { color: var(--mm-head); }
@@ -757,7 +758,7 @@ const weekdays = ["L", "M", "M", "J", "V", "S", "D"];
   .mm-post { display: grid; gap: .5rem; }
   .mm-post__media { aspect-ratio: 16 / 9; margin-bottom: .35rem; }
   .mm-post .mm-eyebrow { margin: 0; }
-  .mm-post__title { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.2; color: var(--mm-head); text-wrap: balance; }
+  .mm-post__title { font-family: var(--font-body); font-weight: 700; letter-spacing: -.015em; font-size: 1.25rem; line-height: 1.2; color: var(--mm-head); text-wrap: balance; }
   .mm-post:hover .mm-post__title { color: var(--mm-hi); }
   .mm-post__meta { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--mm-muted); }
   .mm-posts { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; }
