@@ -1,0 +1,74 @@
+---
+/**
+ * Sello de costal de fique (decorativo, aria-hidden): anillo con texto en
+ * círculo y marca al centro, con un filtro de tinta gastada (bordes que se
+ * corren y poros donde el sello no cargó tinta). Hereda el color (currentColor).
+ */
+interface Props {
+  ring?: string;
+  center?: string;
+  place?: string;
+  class?: string;
+  /** Semilla del desgaste: dos sellos en la misma página no se ven iguales. */
+  seed?: number;
+}
+const {
+  ring = "CAFÉ DE ESPECIALIDAD · COMPRA DIRECTA AL CAFICULTOR · ",
+  center = "DOBLEYO",
+  place = "BOGOTÁ · COLOMBIA",
+  class: className,
+  seed = 3,
+} = Astro.props;
+const id = `stamp-${seed}`;
+---
+
+<svg class:list={["stamp", className]} viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id={`${id}-ink`} x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed={seed} result="warp" />
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="4" xChannelSelector="R" yChannelSelector="G" result="bled" />
+      <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed={seed + 5} result="pores" />
+      <feColorMatrix in="pores" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 2.15" result="poreMask" />
+      <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="1" seed={seed + 9} result="patch" />
+      <feColorMatrix in="patch" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 0 0 2.9" result="patchMask" />
+      <feComposite in="bled" in2="poreMask" operator="in" result="a" />
+      <feComposite in="a" in2="patchMask" operator="in" />
+    </filter>
+    <path id={`${id}-arc`} d="M200 200 m-146 0 a146 146 0 1 1 292 0 a146 146 0 1 1 -292 0" />
+  </defs>
+  <g filter={`url(#${id}-ink)`} fill="currentColor" stroke="currentColor">
+    <circle cx="200" cy="200" r="186" fill="none" stroke-width="7" />
+    <circle cx="200" cy="200" r="172" fill="none" stroke-width="1.6" />
+    <circle cx="200" cy="200" r="118" fill="none" stroke-width="1.6" />
+    <text class="stamp__ring" stroke="none">
+      <textPath href={`#${id}-arc`} startOffset="0" textLength="900" lengthAdjust="spacing">{ring}</textPath>
+    </text>
+    <text class="stamp__stars" x="200" y="160" text-anchor="middle" stroke="none">★ ★ ★</text>
+    <text class="stamp__center" x="200" y="214" text-anchor="middle" stroke="none">{center}</text>
+    <line x1="120" y1="232" x2="280" y2="232" stroke-width="2" />
+    <text class="stamp__place" x="200" y="258" text-anchor="middle" stroke="none">{place}</text>
+  </g>
+</svg>
+
+<style>
+  .stamp { display: block; pointer-events: none; overflow: visible; }
+  .stamp__ring {
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: .18em;
+  }
+  .stamp__stars { font-family: var(--font-body); font-size: 16px; letter-spacing: .3em; }
+  .stamp__center {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 52px;
+    letter-spacing: .06em;
+  }
+  .stamp__place {
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: .32em;
+  }
+</style>

@@ -1,0 +1,55 @@
+---
+/**
+ * Grabado botánico de una rama de cafeto (decorativo, aria-hidden).
+ * La geometría sale de src/lib/engraving.ts y se calcula al renderizar: no
+ * manda JS al navegador. Color de tinta y de relleno por variables:
+ *   --engr-ink   color de los trazos (por defecto espresso)
+ *   --engr-fill  color de la superficie, para que lo de adelante tape lo de atrás
+ * La opacidad va en el SVG entero (una sola capa), así los rellenos no se notan.
+ */
+import { coffeeBranch } from "../../lib/engraving.ts";
+
+interface Props {
+  seed?: number;
+  nodes?: number;
+  from?: "top-right" | "top-left";
+  class?: string;
+}
+const { seed = 7, nodes = 5, from = "top-right", class: className } = Astro.props;
+const W = 600;
+const H = 900;
+const pieces = coffeeBranch({ seed, width: W, height: H, nodes, from });
+---
+
+<svg
+  class:list={["engr", className]}
+  viewBox={`0 0 ${W} ${H}`}
+  preserveAspectRatio="xMidYMin meet"
+  aria-hidden="true"
+  focusable="false"
+>
+  {pieces.map((p) => (
+    <g>
+      {p.fills.map((d) => <path class="engr__fill" d={d} />)}
+      {p.hatch.map((d) => <path class="engr__hatch" d={d} />)}
+      {p.veins.map((d) => <path class="engr__vein" d={d} />)}
+      {p.outlines.map((d) => <path class="engr__line" d={d} />)}
+    </g>
+  ))}
+</svg>
+
+<style>
+  .engr {
+    display: block;
+    color: var(--engr-ink, var(--espresso));
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .engr__fill { fill: var(--engr-fill, var(--cream)); stroke: none; }
+  .engr__line { stroke-width: 1.6; }
+  .engr__vein { stroke-width: 1.05; }
+  .engr__hatch { stroke-width: .75; }
+</style>
