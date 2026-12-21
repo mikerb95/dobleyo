@@ -108,7 +108,7 @@ export interface FrameStats {
   refreshMs: number;
   /** Mediana de los intervalos medidos. */
   medianMs: number;
-  /** Proporción de fotogramas que tardaron más del doble del refresco. */
+  /** Proporción de fotogramas que perdieron dos o más cuadros (> 2,5 × refresco). */
   slowRatio: number;
   /** Fotogramas por segundo efectivos (redondeados). */
   fps: number;
@@ -127,7 +127,7 @@ export function frameStats(deltas: number[]): FrameStats | null {
   const hz = rates.reduce((best, r) => (Math.abs(1000 / r - p10) < Math.abs(1000 / best - p10) ? r : best), 60);
   const refreshMs = 1000 / hz;
   const medianMs = d[Math.floor(d.length / 2)];
-  const slowRatio = d.filter((x) => x > refreshMs * 2).length / d.length;
+  const slowRatio = d.filter((x) => x > refreshMs * 2.5).length / d.length;
   return { refreshMs, medianMs, slowRatio, fps: Math.round(1000 / medianMs) };
 }
 
@@ -148,8 +148,9 @@ export function tierFromFrames(tier: Tier, stats: FrameStats | null): TierDecisi
 }
 
 /**
- * Durante una animación del nivel alto: si la mitad de los fotogramas tarda
- * más del doble del refresco, la coreografía es demasiado para este equipo.
+ * Durante una animación del nivel alto: si la mediana tarda más del doble del
+ * refresco (menos de ~30 fps en 60 Hz) o la mitad de los fotogramas pierde
+ * dos cuadros o más, la coreografía es demasiado para este equipo.
  */
 export function shouldDowngrade(deltas: number[]): boolean {
   const s = frameStats(deltas);

@@ -227,6 +227,91 @@ accountRouter.delete('/favorites/:productId', authenticateToken, async (req, res
 
 const DEFAULT_PREFS = { newsletter: 1, order_updates: 1, promotions: 1, language: 'es', currency: 'COP' };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// RESUMEN PARA LA NAVEGACIÓN: "Para usted" del mega menú
+// ─────────────────────────────────────────────────────────────────────────────
+
+// GET /api/account/nav-summary
+// Lo mínimo para personalizar los paneles del menú en una sola consulta del
+// navegador: el último pedido, la suscripción vigente y tres favoritos. Sin
+// direcciones ni datos de pago: el menú no los necesita.
+accountRouter.get('/nav-summary', authenticateToken, async (req, res) => {
+  try {
+    const uid = req.user.id;
+    const [user, order, sub, favs] = await Promise.all([
+      query('SELECT first_name FROM users WHERE id = ?', [uid]),
+      query(
+        `SELECT o.reference, o.status, o.created_at, o.total_cop,
+                (SELECT COALESCE(SUM(i.quantity), 0) FROM customer_order_items i WHERE i.order_id = o.id) AS item_count,
+                (SELECT i.product_name FROM customer_order_items i WHERE i.order_id = o.id ORDER BY i.id LIMIT 1) AS first_item_name,
+                (SELECT i.product_image FROM customer_order_items i WHERE i.order_id = o.id ORDER BY i.id LIMIT 1) AS first_item_image
+         FROM customer_orders o
+         WHERE o.user_id = ?
+         ORDER BY o.created_at DESC, o.id DESC
+         LIMIT 1`,
+        [uid]
+      ),
+      query(
+        `SELECT reference, product_name, frequency_days, status, next_billing_date, amount_cop
+         FROM subscriptions
+         WHERE user_id = ? AND status IN ('active', 'paused')
+         ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, next_billing_date ASC
+         LIMIT 1`,
+        [uid]
+      ),
+      query(
+        `SELECT p.id, p.name, p.slug, p.image_url, p.price
+         FROM user_favorites f
+         JOIN products p ON p.id = f.product_id
+         WHERE f.user_id = ? AND p.is_active = 1
+         ORDER BY f.created_at DESC
+         LIMIT 3`,
+        [uid]
+      ),
+    ]);
+
+    const o = order.rows[0];
+    const s = sub.rows[0];
+    res.set('Cache-Control', 'private, no-store');
+    res.json({
+      success: true,
+      data: {
+        firstName: user.rows[0]?.first_name || null,
+        lastOrder: o
+          ? {
+              reference: o.reference,
+              status: o.status,
+              createdAt: o.created_at,
+              totalCop: Number(o.total_cop) || 0,
+              itemCount: Number(o.item_count) || 0,
+              firstItem: o.first_item_name ? { name: o.first_item_name, image: o.first_item_image || null } : null,
+            }
+          : null,
+        subscription: s
+          ? {
+              reference: s.reference,
+              productName: s.product_name,
+              frequencyDays: Number(s.frequency_days),
+              status: s.status,
+              nextBillingDate: s.next_billing_date || null,
+              amountCop: Number(s.amount_cop) || 0,
+            }
+          : null,
+        favorites: favs.rows.map((p) => ({
+          id: p.id,
+          name: p.name,
+          slug: p.slug || null,
+          image: p.image_url || null,
+          price: Number(p.price) || 0,
+        })),
+      },
+    });
+  } catch (err) {
+    logger.error({ err }, '[GET /api/account/nav-summary] Error:');
+    res.status(500).json({ success: false, error: 'Error al cargar el resumen de la cuenta' });
+  }
+});
+
 // GET /api/account/preferences
 accountRouter.get('/preferences', authenticateToken, async (req, res) => {
   try {
