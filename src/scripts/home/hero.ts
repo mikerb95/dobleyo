@@ -274,8 +274,8 @@ export const hero: Piece = (addCleanup) => {
   }
 
   /** Elige una vez por toma hacia dónde sale la nota, para que no salte de lado. */
-  function chooseDir(i: number, anchor: [number, number] | null): Dir | null {
-    if (!anchor) return null;
+  function chooseDir(i: number, anchor: [number, number] | null, anchorEnd: [number, number] | null): Dir | null {
+    if (!anchor || !anchorEnd) return null;
     const [lw, lh] = measureLabel(i);
     const up: 1 | -1 = anchor[1] > boxH * 0.4 ? -1 : 1;
     const tries: Dir[] = [
@@ -284,7 +284,9 @@ export const hero: Piece = (addCleanup) => {
       { right: 1, up: up === 1 ? -1 : 1 },
       { right: -1, up: up === 1 ? -1 : 1 },
     ];
-    return tries.find((d) => fits(anchor, d, lw, lh)) ?? null;
+    // Tiene que caber al empezar y al terminar la toma: el acercamiento lento
+    // aleja el punto del centro, y en pantallas verticales lo lleva al borde
+    return tries.find((d) => fits(anchor, d, lw, lh) && fits(anchorEnd, d, lw, lh)) ?? null;
   }
 
   /** Coloca retícula, línea con codo y rótulo en la dirección elegida. */
@@ -428,7 +430,8 @@ export const hero: Piece = (addCleanup) => {
         origin.y = o[1];
         gsap.fromTo(transition, { mix: 0 }, { mix: 1, duration: 1.15, ease: 'power2.inOut' });
       }
-      noteDir = chooseDir(i, anchorPx);
+      const anchorEnd = a ? coverPoint(a[0], a[1], { ...frame, zoom: gl ? ZOOM_TO : 1 }) : null;
+      noteDir = chooseDir(i, anchorPx, anchorEnd);
       noteMode = noteDir ? 'line' : 'label';
       enterShot(i);
     }

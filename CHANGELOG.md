@@ -61,6 +61,7 @@ El hero tenía la ficha animada del lote en una tarjeta sobre el video (el patr�
 - **Barra de capítulos** de borde a borde (Cosecha, Tueste, Molienda, Preparación, La taza) con avance, salto al capítulo, pausa y contador. En móvil, solo números.
 - El enlace secundario pasa de "Seguir un lote" a "Ver el proceso" (EN: "See the process"); textos nuevos en `home.hero.*` de `es.json` y `en.json`.
 - `src/pages/index.astro` ya no le pasa el lote al hero.
+- Revisión en 7 tamaños (1440x900, 1280x720, 1024x768, 820x1180, 768x1024, 390x844, 360x740): el titular tiene tope por alto de pantalla y el hero mínimo baja a 520 px para que la barra quepa en portátiles de 720 px; más sombra donde la imagen es clara; sombra difusa detrás del rótulo, que pasa a Inter sin cursiva; la nota se valida también con el encuadre final de la toma (en pantallas verticales el acercamiento la llevaba al borde); en mediano la barra muestra solo el nombre del capítulo activo; al bajar la resolución por rendimiento el lienzo ya no parpadea en negro.
 
 ---
 
