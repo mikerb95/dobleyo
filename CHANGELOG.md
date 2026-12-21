@@ -2,6 +2,21 @@
 
 ---
 
+## 2026-12-20: Hero de la portada como película a pantalla completa (Agente: Claude)
+
+### Contexto
+El hero tenía la ficha animada del lote en una tarjeta sobre el video (el patrón de tarjeta en el hero que se ve en todas partes), un video de solo 16 s (4 tomas de 4 s), isolíneas decorativas y un velo plano para leer el texto. El usuario pidió que todo el hero, video incluido, fuera el campo de la animación.
+
+### Cambios
+- **Video nuevo** (`public/assets/vids/hero-film.mp4`, 5,6 MB, y `hero-film-sm.mp4`, 2,3 MB, vertical para móvil): 45 s con las 10 tomas del original (cereza, grano verde, tambor, enfriado, molino, molido, filtrado, apisonado, extracción con color corregido y arte latte). Pósteres `hero-film.webp` y `hero-film-sm.webp`. Se monta con `scripts/build-hero-video.mjs` desde la tabla de `src/lib/heroFilm.ts` (con tests en `src/lib/__tests__/heroFilm.test.ts`).
+- **`src/components/home/HomeHero.astro`**: sin tarjeta ni isolíneas. El video ocupa todo el hero y lo pinta `src/scripts/home/filmGl.ts` (WebGL2): revelado cálido con los colores de la marca, sombra del lado del texto dentro de la imagen, grano de película, luz que sigue al cursor, acercamiento lento por toma y, en cada corte, la toma anterior se parte en granos de café que se tuestan y se van desde el punto que señala la toma nueva.
+- **Anotación de campo**: retícula sobre el detalle de cada toma, línea con codo y rótulo con número de toma, minuto y nombre. Si el detalle cae sobre el texto, queda solo el rótulo arriba.
+- **Barra de capítulos** de borde a borde (Cosecha, Tueste, Molienda, Preparación, La taza) con avance, salto al capítulo, pausa y contador. En móvil, solo números.
+- El enlace secundario pasa de "Seguir un lote" a "Ver el proceso" (EN: "See the process"); textos nuevos en `home.hero.*` de `es.json` y `en.json`.
+- `src/pages/index.astro` ya no le pasa el lote al hero.
+
+---
+
 ## 2026-12-20: Portada con más aire de tienda (Agente: Claude)
 
 ### Contexto

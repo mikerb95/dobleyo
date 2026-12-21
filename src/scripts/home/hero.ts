@@ -36,7 +36,6 @@ const PARALLAX = 0.012;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export const hero: Piece = (addCleanup) => {
-  (window as unknown as { __gsapTmp: typeof gsap }).__gsapTmp = gsap; // TEMPORAL verificación
   const root = document.querySelector<HTMLElement>('[data-hero-film]');
   if (!root) return;
   const stage = root.querySelector<HTMLElement>('.hf__stage')!;
@@ -224,41 +223,85 @@ export const hero: Piece = (addCleanup) => {
     }
   }
 
-  /** Coloca retícula, línea con codo y rótulo; el rótulo nunca tapa el texto ni sale de la caja. */
+  // Geometría de la nota: de la retícula sale una diagonal (DX, DY) y luego
+  // un tramo horizontal (RUN); el rótulo va a GAP del final de la línea.
+  const DX = 36;
+  const DY = 52;
+  const RUN = 64;
+  const GAP = 12;
+  const M = 18;
+  type Dir = { right: 1 | -1; up: 1 | -1 };
+  /** Dirección elegida para la toma actual (null: solo rótulo, sin señalar). */
+  let noteDir: Dir | null = null;
+
+  function geometry([ax, ay]: [number, number], d: Dir, lw: number, lh: number) {
+    const ex = ax + d.right * DX;
+    const ey = ay + d.up * DY;
+    const hx = ex + d.right * RUN;
+    const lx = d.right > 0 ? hx + GAP : hx - GAP - lw;
+    return { ex, ey, hx, lx, ly: ey - lh / 2 };
+  }
+
+  /** El rótulo cabe en la caja (sin pisar la barra) y ni él ni la retícula tocan el texto. */
+  function fits(anchor: [number, number], d: Dir, lw: number, lh: number): boolean {
+    const g = geometry(anchor, d, lw, lh);
+    const bottom = boxH - 96; // la barra de capítulos
+    if (g.lx < M || g.lx + lw > boxW - M || g.ly < M || g.ly + lh > bottom) return false;
+    if (anchor[1] > bottom || anchor[1] < M) return false;
+    const hit = (x0: number, y0: number, x1: number, y1: number, pad: number) =>
+      x1 > copyRect.left - pad && x0 < copyRect.right + pad && y1 > copyRect.top - pad && y0 < copyRect.bottom + pad;
+    return !hit(g.lx, g.ly, g.lx + lw, g.ly + lh, 20) && !hit(anchor[0] - 20, anchor[1] - 20, anchor[0] + 20, anchor[1] + 20, 24);
+  }
+
+  /** Mide el rótulo con el texto de una toma sin tocar el que se ve. */
+  function measureLabel(i: number): [number, number] {
+    if (!label) return [0, 0];
+    const clone = label.cloneNode(true) as HTMLElement;
+    clone.style.cssText = 'visibility:hidden;opacity:0;transform:none';
+    const set = (sel: string, txt: string) => {
+      const el = clone.querySelector<HTMLElement>(sel);
+      if (el) el.textContent = txt;
+    };
+    set('[data-hf-idx]', pad(i + 1));
+    set('[data-hf-shot-tc]', timecode(SHOT_STARTS[i]));
+    set('[data-hf-name]', names[i] ?? '');
+    stage.appendChild(clone);
+    const size: [number, number] = [clone.offsetWidth, clone.offsetHeight];
+    clone.remove();
+    return size;
+  }
+
+  /** Elige una vez por toma hacia dónde sale la nota, para que no salte de lado. */
+  function chooseDir(i: number, anchor: [number, number] | null): Dir | null {
+    if (!anchor) return null;
+    const [lw, lh] = measureLabel(i);
+    const up: 1 | -1 = anchor[1] > boxH * 0.4 ? -1 : 1;
+    const tries: Dir[] = [
+      { right: 1, up },
+      { right: -1, up },
+      { right: 1, up: up === 1 ? -1 : 1 },
+      { right: -1, up: up === 1 ? -1 : 1 },
+    ];
+    return tries.find((d) => fits(anchor, d, lw, lh)) ?? null;
+  }
+
+  /** Coloca retícula, línea con codo y rótulo en la dirección elegida. */
   function layoutNote(anchor: [number, number] | null) {
-    const M = 18;
     if (!label) return;
-    if (!anchor || !reticle) {
+    if (!anchor || !noteDir || !reticle) {
+      // Sin detalle que señalar: el rótulo solo, arriba (izquierda en móvil)
       const x = boxW < 768 ? M : boxW - labelW - Math.max(M, boxW * 0.04);
       gsap.set(label, { x, y: boxW < 768 ? M + 4 : boxH * 0.12 });
       return;
     }
-    const [ax, ay] = anchor;
-    const up = ay > boxH * 0.4 ? -1 : 1;
-    const right = ax + 36 + 64 + 12 + labelW < boxW - M ? 1 : -1;
-    const ex = ax + right * 36;
-    const ey = ay + up * 52;
-    const hx = ex + right * 64;
-    const len = Math.hypot(36, 52);
-    const sx = ax + (right * 36 * 19) / len;
-    const sy = ay + (up * 52 * 19) / len;
-    linePath?.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}L${hx.toFixed(1)} ${ey.toFixed(1)}`);
-    let lx = right > 0 ? hx + 12 : hx - 12 - labelW;
-    lx = Math.min(boxW - M - labelW, Math.max(M, lx));
-    gsap.set(reticle, { x: ax, y: ay });
-    gsap.set(label, { x: lx, y: ey - labelH / 2 });
-  }
-
-  /** ¿El punto (o su rótulo) cae sobre el bloque de texto? Entonces no se señala. */
-  function blocked([ax, ay]: [number, number]): boolean {
-    const pad = 40;
-    const reach = 52 + labelH;
-    return (
-      ax > copyRect.left - pad &&
-      ax < copyRect.right + pad &&
-      ay + reach > copyRect.top - pad &&
-      ay - reach < copyRect.bottom + pad
-    );
+    const g = geometry(anchor, noteDir, labelW, labelH);
+    const len = Math.hypot(DX, DY);
+    // La línea arranca en el borde de la retícula (radio 19), no en su centro
+    const sx = anchor[0] + (noteDir.right * DX * 19) / len;
+    const sy = anchor[1] + (noteDir.up * DY * 19) / len;
+    linePath?.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}L${g.ex.toFixed(1)} ${g.ey.toFixed(1)}L${g.hx.toFixed(1)} ${g.ey.toFixed(1)}`);
+    gsap.set(reticle, { x: anchor[0], y: anchor[1] });
+    gsap.set(label, { x: g.lx, y: g.ly });
   }
 
   // ── Capítulos ────────────────────────────────────────────────────────────
@@ -370,20 +413,21 @@ export const hero: Piece = (addCleanup) => {
       shiftY: gl ? shift.y : 0,
     };
     const a = anchorFor(shot, mobile);
-    let anchorPx = a ? coverPoint(a[0], a[1], frame) : null;
-    if (anchorPx && blocked(anchorPx)) anchorPx = null;
+    const anchorPx = a ? coverPoint(a[0], a[1], frame) : null;
 
     if (i !== current) {
       const first = current === -1;
       current = i;
       if (gl && fresh && !first) {
         gl.freeze();
+        // Los granos se van primero cerca de lo que la toma nueva señala
         const o = anchorPx ?? [boxW * 0.75, boxH * 0.45];
         origin.x = o[0];
         origin.y = o[1];
         gsap.fromTo(transition, { mix: 0 }, { mix: 1, duration: 1.15, ease: 'power2.inOut' });
       }
-      noteMode = anchorPx ? 'line' : 'label';
+      noteDir = chooseDir(i, anchorPx);
+      noteMode = noteDir ? 'line' : 'label';
       enterShot(i);
     }
     layoutNote(anchorPx);
