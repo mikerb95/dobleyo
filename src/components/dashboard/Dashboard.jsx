@@ -112,7 +112,7 @@ function StatStrip({ data, loading, error, onRetry }) {
     {
       label: "Stock bajo",
       value: fmtNum(inv?.low_stock),
-      note: inv?.out_of_stock ? `${fmtNum(inv.out_of_stock)} agotados` : "sin agotados",
+      note: inv?.out_of_stock ? `${fmtNum(inv.out_of_stock)} ${inv.out_of_stock === 1 ? "agotado" : "agotados"}` : "sin agotados",
       tone: inv?.low_stock > 0 ? "warn" : null,
     },
   ];

@@ -866,7 +866,8 @@ async function createEnviaShipment(req, res, { order, shipmentId, collectionValu
 shippingRouter.get('/:id/detail', authenticateToken, requireRole('admin'), async (req, res) => {
     try {
         const result = await query(
-            `SELECT s.*, o.reference, o.customer_name, o.customer_email, o.customer_phone,
+            `SELECT s.*, o.reference, o.status AS order_status, o.created_at AS order_created_at,
+                    o.customer_name, o.customer_email, o.customer_phone,
                     o.shipping_address, o.shipping_city, o.shipping_department, o.shipping_cop,
                     o.shipping_neighborhood, o.shipping_reference, o.shipping_notes
              FROM shipments s JOIN customer_orders o ON o.id = s.order_id
@@ -883,11 +884,25 @@ shippingRouter.get('/:id/detail', authenticateToken, requireRole('admin'), async
              ORDER BY COALESCE(event_date, created_at) DESC`,
             [shipment.id]
         );
+        // Las fechas de las transportadoras llegan en formatos distintos: se
+        // ordenan ya interpretadas, no como texto.
+        const sorted = sortEventsDesc(events.rows);
 
         const trackingUrl = shipment.tracking_url
             || (shipment.provider === 'interrapidisimo' && shipment.guide_number ? trackingUrlForGuide(shipment.guide_number) : null);
 
-        return res.json({ success: true, data: { shipment, events: events.rows, trackingUrl } });
+        // Cadena de custodia: quién lo tiene ahora y desde cuándo lo movió la transportadora.
+        const custody = custodyOf({ shipmentStatus: shipment.status, orderStatus: shipment.order_status, receiptStatus: shipment.receipt_status });
+        const stage = journeyStage({
+            shipmentStatus: shipment.status,
+            orderStatus: shipment.order_status,
+            receiptStatus: shipment.receipt_status,
+            lastEvent: sorted[0] || null,
+        });
+        const firstEvent = sorted[sorted.length - 1] || null;
+        const carrierSince = firstEvent ? (firstEvent.event_date || firstEvent.created_at) : null;
+
+        return res.json({ success: true, data: { shipment, events: sorted, trackingUrl, custody, stage, carrierSince } });
     } catch (err) {
         logger.error({ err }, '[GET /api/shipping/:id/detail] Error:');
         return res.status(500).json({ success: false, error: 'Error al consultar el envío' });
@@ -1546,6 +1561,67 @@ shippingRouter.get('/stuck', authenticateToken, requireRole('admin'), async (req
     }
 });
 
+// ─── GET /api/shipping/custody-summary (admin) ─────────────────────────────
+// Franja de /admin/envios: cuántos pedidos están en bodega, con la
+// transportadora, entregados sin confirmar y reportados como no recibidos.
+
+shippingRouter.get('/custody-summary', authenticateToken, requireRole('admin'), async (req, res) => {
+    try {
+        return res.json({ success: true, data: await custodySummary() });
+    } catch (err) {
+        logger.error({ err }, '[GET /api/shipping/custody-summary] Error:');
+        return res.status(500).json({ success: false, error: 'Error al calcular la custodia de los pedidos' });
+    }
+});
+
+// ─── GET /api/shipping/deliveries (admin) ──────────────────────────────────
+// Pestaña "Entregas": ?filter=unconfirmed (por defecto) | not_received | confirmed.
+
+shippingRouter.get('/deliveries', authenticateToken, requireRole('admin'),
+    [queryValidator('filter').optional().isIn(['unconfirmed', 'not_received', 'confirmed']).withMessage('Filtro inválido')],
+    async (req, res) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
+        try {
+            const rows = await listDeliveries(req.query.filter || 'unconfirmed');
+            return res.json({ success: true, data: rows });
+        } catch (err) {
+            logger.error({ err }, '[GET /api/shipping/deliveries] Error:');
+            return res.status(500).json({ success: false, error: 'Error al listar las entregas' });
+        }
+    }
+);
+
+// ─── PATCH /api/shipping/:id/receipt (admin) ───────────────────────────────
+// El equipo registra lo que el cliente dijo por WhatsApp o teléfono:
+// { status: 'confirmed' | 'not_received', note? }.
+
+shippingRouter.patch('/:id/receipt',
+    authenticateToken, requireRole('admin'),
+    [
+        body('status').isIn(['confirmed', 'not_received']).withMessage('Respuesta inválida'),
+        body('note').optional({ values: 'falsy' }).isString().isLength({ max: 500 }).withMessage('El comentario es muy largo'),
+    ],
+    async (req, res) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
+        try {
+            const data = await recordReceipt({
+                shipmentId: Number(req.params.id),
+                received: req.body.status === 'confirmed',
+                note: req.body.note,
+                source: 'admin',
+                actorUserId: req.user.id,
+            });
+            return res.json({ success: true, data });
+        } catch (err) {
+            if (err instanceof ReceiptError) return res.status(err.status).json({ success: false, code: err.code, error: err.message });
+            logger.error({ err }, '[PATCH /api/shipping/:id/receipt] Error:');
+            return res.status(500).json({ success: false, error: 'Error al registrar el recibido' });
+        }
+    }
+);
+
 // ─── PUT /api/shipping/:id/cancel (admin) ──────────────────────────────────
 
 shippingRouter.put('/:id/cancel', authenticateToken, requireRole('admin'), async (req, res) => {
@@ -1646,7 +1722,7 @@ shippingRouter.get('/', authenticateToken, requireRole('admin'), async (req, res
     try {
         const { status, paymentMode, codPending, limit = 50, offset = 0 } = req.query;
         let sql = `
-            SELECT s.*, o.reference, o.customer_name, o.customer_email, o.shipping_city
+            SELECT s.*, o.reference, o.customer_name, o.customer_email, o.shipping_city, o.status AS order_status
             FROM shipments s JOIN customer_orders o ON o.id = s.order_id
             WHERE 1=1
         `;
@@ -1658,7 +1734,8 @@ shippingRouter.get('/', authenticateToken, requireRole('admin'), async (req, res
         params.push(Number(limit), Number(offset));
 
         const result = await query(sql, params);
-        return res.json({ success: true, data: result.rows });
+        // custody: quién tiene el paquete (dobleyo, carrier, customer, review, returned).
+        return res.json({ success: true, data: withCustody(result.rows) });
     } catch (err) {
         logger.error({ err }, '[GET /api/shipping] Error:');
         return res.status(500).json({ success: false, error: 'Error al listar envíos' });

@@ -23,6 +23,7 @@ import {
 } from '../services/orderPayments.js';
 import { handleSubscriptionTransaction } from './subscriptions.js';
 import { runInBackground } from '../utils/background.js';
+import { shipmentSummariesForOrders } from '../services/shipmentTracking.js';
 
 export const ordersRouter = Router();
 
@@ -586,7 +587,18 @@ ordersRouter.get('/mine', authenticateToken, async (req, res) => {
             itemsByOrder.get(item.order_id).push(item);
         }
 
-        const data = orders.map((o) => ({ ...o, items: itemsByOrder.get(o.id) || [] }));
+        // Envío de cada pedido (transportadora, guía, etapa, recibido). Si falla,
+        // la lista sale igual, sin el bloque de seguimiento.
+        const shipments = await shipmentSummariesForOrders(orders).catch((err) => {
+            logger.error({ err }, '[GET /api/orders/mine] No se pudo armar el seguimiento de los envíos');
+            return new Map();
+        });
+
+        const data = orders.map((o) => ({
+            ...o,
+            items: itemsByOrder.get(o.id) || [],
+            shipment: shipments.get(o.id) || null,
+        }));
         return res.json({ success: true, data });
     } catch (err) {
         logger.error({ err }, '[GET /api/orders/mine] Error:');
