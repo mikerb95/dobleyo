@@ -3,15 +3,17 @@
  * apuntar una, sube al frente y las demás se apartan. En táctil se queda el
  * abanico de reposo (cada ficha es un enlace, no hace falta más).
  */
-import { gsap, gridEntrance, cursorLight, type Piece } from '../motion/core.ts';
+import { gsap, gridEntrance, cursorLight, later, type Piece } from '../motion/core.ts';
 
 export const accessories: Piece = (addCleanup) => {
   const stack = document.querySelector<HTMLElement>('[data-pstack]');
   const grid = document.querySelector<HTMLElement>('.acc-grid');
-  if (grid) {
+  // La rejilla vive más abajo: se arma con `later`.
+  later(grid, () => {
+    if (!grid) return;
     gridEntrance(grid);
     cursorLight(grid, '.card', addCleanup);
-  }
+  });
   if (!stack) return;
   const cards = Array.from(stack.querySelectorAll<HTMLElement>('.pstack__card'));
   // GSAP toma el control del transform: el CSS solo pinta el reposo sin JS

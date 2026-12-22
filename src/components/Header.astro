@@ -768,84 +768,107 @@ const searchHref = lang === "en" ? "/search" : "/buscar";
   })();
 
   (function initNavBeans() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const header = document.querySelector(".site-header");
     const layer = document.querySelector(".nav-beans");
     if (!header || !layer) return;
+    // Solo con mouse, en pantallas donde la capa se ve (en ≤1024 px el CSS la
+    // oculta) y sin movimiento reducido. En celular no se crean ni se descargan.
+    const mq = window.matchMedia(
+      "(min-width: 1025px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)"
+    );
     const beanSrc = "/assets/branding/coffebeannav.png"; // Ruta absoluta desde public
-    const beans = [];
+    const beans: HTMLImageElement[] = [];
     const COUNT = 68;
-    for (let i = 0; i < COUNT; i++) {
-      const img = document.createElement("img");
-      img.className = "bean";
-      img.src = beanSrc;
-      const xPct = 4 + Math.random() * 92;
-      const yPct = 8 + Math.random() * 84;
-      const rot = -40 + Math.random() * 80;
-      const scale = 0.8 + Math.random() * 0.6;
-      const size = 16 + Math.random() * 16 + (Math.random() < 0.15 ? 8 : 0);
-      img.style.left = xPct + "%";
-      img.style.top = yPct + "%";
-      img.style.setProperty("--rot", rot + "deg");
-      img.style.setProperty("--s", scale.toString());
-      img.style.setProperty("--bean-size", size + "px");
-      // @ts-ignore
-      img._xPct = xPct / 100;
-      // @ts-ignore
-      img._yPct = yPct / 100;
-      // @ts-ignore
-      img._rand = Math.random();
-      layer.appendChild(img);
-      beans.push(img);
+    let built = false;
+    function build() {
+      if (built || !mq.matches) return;
+      built = true;
+      for (let i = 0; i < COUNT; i++) {
+        const img = document.createElement("img");
+        img.className = "bean";
+        img.src = beanSrc;
+        const xPct = 4 + Math.random() * 92;
+        const yPct = 8 + Math.random() * 84;
+        const rot = -40 + Math.random() * 80;
+        const scale = 0.8 + Math.random() * 0.6;
+        const size = 16 + Math.random() * 16 + (Math.random() < 0.15 ? 8 : 0);
+        img.style.left = xPct + "%";
+        img.style.top = yPct + "%";
+        img.style.setProperty("--rot", rot + "deg");
+        img.style.setProperty("--s", scale.toString());
+        img.style.setProperty("--bean-size", size + "px");
+        // @ts-ignore
+        img._xPct = xPct / 100;
+        // @ts-ignore
+        img._yPct = yPct / 100;
+        // @ts-ignore
+        img._rand = Math.random();
+        img.alt = "";
+        img.decoding = "async";
+        layer.appendChild(img);
+        beans.push(img);
+      }
     }
+    build();
+    mq.addEventListener("change", build);
 
+    // Un cuadro por movimiento del mouse, nunca un bucle permanente: la
+    // transición del CSS (.6s) ya suaviza el desplazamiento. Solo se escriben
+    // los granos cuyo valor cambió (los lejanos quedan en 0 y no se tocan).
     const pointer = { x: 0, y: 0, active: false };
     let rafId = 0;
-    function animate() {
-      if (pointer.active) {
-        const rect = layer.getBoundingClientRect();
-        const cx = pointer.x - rect.left;
-        const cy = pointer.y - rect.top;
-        for (const b of beans) {
-          // @ts-ignore
-          const bx = (b._xPct || 0.5) * rect.width;
-          // @ts-ignore
-          const by = (b._yPct || 0.5) * rect.height;
-          const dx0 = bx - cx;
-          const dy0 = by - cy;
-          const d = Math.hypot(dx0, dy0) || 0.0001;
-          const radius = 140;
-          // @ts-ignore
-          const strength = 26 + (b._rand || 0) * 22;
-          const falloff = Math.max(0, radius - d) / radius;
-          const repel = falloff * strength;
-          const nx = dx0 / d;
-          const ny = dy0 / d;
-          const dx = nx * repel;
-          const dy = ny * repel;
-          b.style.setProperty("--dx", dx.toFixed(2) + "px");
-          b.style.setProperty("--dy", dy.toFixed(2) + "px");
-        }
-      }
-      rafId = requestAnimationFrame(animate);
+    function setOffset(b: HTMLImageElement & { _dx?: string; _dy?: string }, dx: string, dy: string) {
+      if (b._dx === dx && b._dy === dy) return;
+      b._dx = dx;
+      b._dy = dy;
+      b.style.setProperty("--dx", dx);
+      b.style.setProperty("--dy", dy);
     }
-    rafId = requestAnimationFrame(animate);
+    function frame() {
+      rafId = 0;
+      if (!pointer.active) return;
+      const rect = layer.getBoundingClientRect();
+      const cx = pointer.x - rect.left;
+      const cy = pointer.y - rect.top;
+      for (const b of beans) {
+        // @ts-ignore
+        const bx = (b._xPct || 0.5) * rect.width;
+        // @ts-ignore
+        const by = (b._yPct || 0.5) * rect.height;
+        const dx0 = bx - cx;
+        const dy0 = by - cy;
+        const d = Math.hypot(dx0, dy0) || 0.0001;
+        const radius = 140;
+        // @ts-ignore
+        const strength = 26 + (b._rand || 0) * 22;
+        const falloff = Math.max(0, radius - d) / radius;
+        const repel = falloff * strength;
+        if (repel === 0) {
+          setOffset(b, "0px", "0px");
+          continue;
+        }
+        setOffset(b, ((dx0 / d) * repel).toFixed(1) + "px", ((dy0 / d) * repel).toFixed(1) + "px");
+      }
+    }
 
     header.addEventListener("mouseenter", () => {
+      if (!built) return;
       pointer.active = true;
       header.classList.add("beans-active");
     });
     header.addEventListener("mousemove", (e) => {
+      if (!pointer.active) return;
       pointer.x = e.clientX;
       pointer.y = e.clientY;
+      if (!rafId) rafId = requestAnimationFrame(frame);
     });
     header.addEventListener("mouseleave", () => {
+      if (!built) return;
       pointer.active = false;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
       header.classList.remove("beans-active");
-      beans.forEach((b) => {
-        b.style.setProperty("--dx", "0px");
-        b.style.setProperty("--dy", "0px");
-      });
+      beans.forEach((b) => setOffset(b, "0px", "0px"));
     });
   })();
 

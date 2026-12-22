@@ -576,6 +576,37 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
             envia: "Envia.com", mipaquete: "Mipaquete", interrapidisimo: "Interrapidísimo (API directa)", manual: "Manual",
         };
 
+        // Fechas de la base (UTC de SQLite, "YYYY-MM-DD HH:MM:SS") o ISO, en hora de Colombia.
+        const toDate = (raw: unknown) => {
+            if (!raw) return null;
+            const text = String(raw);
+            const d = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(text) ? text.replace(" ", "T") + "Z" : text);
+            return Number.isNaN(d.getTime()) ? null : d;
+        };
+        const fmtWhen = (raw: unknown) => {
+            const d = toDate(raw);
+            return d
+                ? d.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+                : "-";
+        };
+        const daysSince = (raw: unknown) => {
+            const d = toDate(raw);
+            return d ? Math.max(0, Math.floor((Date.now() - d.getTime()) / 86_400_000)) : null;
+        };
+
+        // Quién tiene el pedido: el servidor manda custody (dobleyo | carrier | customer | review | returned).
+        const RECEIPT_SOURCE: Record<string, string> = { account: "desde Mi cuenta", email: "desde el correo", admin: "registrado por el equipo" };
+        function custodyCell(s: any) {
+            switch (s.custody) {
+                case "dobleyo": return `<span class="status status--pending">DobleYo</span>`;
+                case "carrier": return `<span class="status status--info">${esc(s.delivery_company_name || "Transportadora")}</span>`;
+                case "customer": return `<span class="status status--ok">Cliente</span>${s.receipt_status === "confirmed" ? `<span class="cell-sub">Confirmó el recibido</span>` : ""}`;
+                case "review": return `<span class="status status--error">En revisión</span><span class="cell-sub">El cliente dice que no le llegó</span>`;
+                case "returned": return `<span class="status status--warn">De regreso a DobleYo</span>`;
+                default: return "-";
+            }
+        }
+
         // Descarga/abre un PDF de un endpoint que responde binario (api() espera JSON).
         async function fetchPdf(path: string, opts: RequestInit = {}) {
             const res = await fetch(`/api/shipping${path}`, {
@@ -620,21 +651,118 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         }
 
         // ── Tabs ──────────────────────────────────────────────────
-        document.querySelectorAll(".tab-btn").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-                document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-                btn.classList.add("active");
-                const tab = (btn as HTMLElement).dataset.tab;
-                document.getElementById(`panel-${tab}`)?.classList.add("active");
-                if (tab === "active") loadActive();
-                if (tab === "cod") loadCod();
-                if (tab === "stuck") loadStuck();
+        function activateTab(tab: string) {
+            document.querySelectorAll<HTMLElement>(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+            document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
+            if (tab === "pending") loadPending();
+            if (tab === "active") loadActive();
+            if (tab === "deliveries") loadDeliveries();
+            if (tab === "cod") loadCod();
+            if (tab === "stuck") loadStuck();
+        }
+        document.querySelectorAll<HTMLElement>(".tab-btn").forEach((btn) => {
+            btn.addEventListener("click", () => activateTab(btn.dataset.tab!));
+        });
+
+        // ── Franja de custodia ────────────────────────────────────
+        async function loadCustody() {
+            try {
+                const c = await api("/custody-summary");
+                const set = (key: string, value: number) => {
+                    const el = document.querySelector<HTMLElement>(`[data-kpi="${key}"]`);
+                    if (el) el.textContent = String(value);
+                };
+                set("warehouse", c.awaitingDispatch + c.awaitingPickup);
+                set("carrier", c.withCarrier);
+                set("unconfirmed", c.deliveredUnconfirmed);
+                set("notReceived", c.notReceived);
+                set("confirmed", c.confirmed30d);
+                const sub = document.querySelector<HTMLElement>('[data-kpi-sub="warehouse"]');
+                if (sub) sub.textContent = `${c.awaitingDispatch} sin guía, ${c.awaitingPickup} esperando recogida`;
+                document.querySelector('#custodyStrip [data-filter="not_received"]')?.classList.toggle("is-alert", c.notReceived > 0);
+            } catch {
+                // La franja es informativa: si falla, quedan los guiones.
+            }
+        }
+        document.querySelectorAll<HTMLElement>("#custodyStrip [data-go]").forEach((tile) => {
+            tile.addEventListener("click", () => {
+                if (tile.dataset.filter) deliveriesFilter = tile.dataset.filter;
+                activateTab(tile.dataset.go!);
             });
+        });
+
+        function refreshVisibleList() {
+            if (document.getElementById("panel-active")?.classList.contains("active")) loadActive();
+            if (document.getElementById("panel-deliveries")?.classList.contains("active")) loadDeliveries();
+        }
+
+        // ── Entregas ──────────────────────────────────────────────
+        let deliveriesFilter = "unconfirmed";
+        const DELIVERY_HINTS: Record<string, string> = {
+            unconfirmed: "La transportadora los dio por entregados en los últimos 60 días y el cliente aún no responde. El correo de entrega le pide confirmar.",
+            not_received: "El cliente dice que no le llegó. Revise con la transportadora, escríbale y registre en el detalle lo que se resuelva.",
+            confirmed: "Recibidos confirmados por el cliente o registrados por el equipo, los más recientes primero.",
+        };
+        const DELIVERY_EMPTY: Record<string, string> = {
+            unconfirmed: "No hay entregas pendientes de confirmar.",
+            not_received: "Ningún cliente ha reportado un pedido sin recibir.",
+            confirmed: "Todavía no hay recibidos confirmados.",
+        };
+
+        async function loadDeliveries() {
+            loadCustody();
+            const body = document.getElementById("deliveriesBody")!;
+            const summary = document.getElementById("deliveriesSummary")!;
+            document.getElementById("deliveriesHint")!.textContent = DELIVERY_HINTS[deliveriesFilter];
+            document.querySelectorAll<HTMLButtonElement>("#deliveriesFilter [data-filter]").forEach((b) => {
+                b.setAttribute("aria-pressed", String(b.dataset.filter === deliveriesFilter));
+            });
+            body.innerHTML = `<tr><td colspan="6" class="empty">Cargando...</td></tr>`;
+            try {
+                const rows = await api(`/deliveries?filter=${deliveriesFilter}`);
+                summary.innerHTML = `<strong>${rows.length}</strong> ${rows.length === 1 ? "envío" : "envíos"}`;
+                if (!rows.length) {
+                    body.innerHTML = `<tr><td colspan="6" class="empty">${DELIVERY_EMPTY[deliveriesFilter]}</td></tr>`;
+                    return;
+                }
+                body.innerHTML = rows.map((r: any) => {
+                    const source = esc(RECEIPT_SOURCE[r.receipt_source] ?? "");
+                    let answer: string;
+                    if (r.receipt_status === "confirmed") {
+                        answer = `<span class="status status--ok">Confirmó</span><span class="cell-sub">${fmtWhen(r.receipt_at)}${source ? `, ${source}` : ""}</span>`;
+                    } else if (r.receipt_status === "not_received") {
+                        answer = `<span class="status status--error">No le llegó</span><span class="cell-sub">${fmtWhen(r.receipt_at)}${source ? `, ${source}` : ""}</span>`
+                            + (r.receipt_note ? `<span class="cell-sub">«${esc(r.receipt_note)}»</span>` : "");
+                    } else {
+                        const days = daysSince(r.delivered_at);
+                        const ago = days == null ? "" : days === 0 ? "Entregado hoy" : `Hace ${days} ${days === 1 ? "día" : "días"}`;
+                        answer = `<span class="status status--pending">Sin respuesta</span><span class="cell-sub">${ago}${r.delivery_email_sent_at ? "" : `${ago ? ", " : ""}correo pendiente`}</span>`;
+                    }
+                    return `
+                    <tr>
+                        <td><strong>${esc(r.reference)}</strong></td>
+                        <td>${esc(r.customer_name)}${r.customer_phone ? `<span class="cell-sub">${esc(r.customer_phone)}</span>` : ""}${r.shipping_city ? `<span class="cell-sub">${esc(r.shipping_city)}</span>` : ""}</td>
+                        <td>${esc(r.delivery_company_name ?? "-")}${r.guide_number ? `<span class="cell-sub">Guía ${esc(r.guide_number)}</span>` : ""}</td>
+                        <td>${r.delivered_at ? fmtWhen(r.delivered_at) : "-"}</td>
+                        <td>${answer}</td>
+                        <td><button class="btn-action" data-action="detail" data-id="${r.id}">Detalle</button></td>
+                    </tr>`;
+                }).join("");
+                body.querySelectorAll<HTMLElement>('[data-action="detail"]').forEach((btn) => {
+                    btn.addEventListener("click", () => openDetailModal(Number(btn.dataset.id)));
+                });
+            } catch (err: any) {
+                summary.textContent = "";
+                body.innerHTML = `<tr><td colspan="6" class="empty">Error al cargar: ${esc(err.message)}</td></tr>`;
+            }
+        }
+        document.querySelectorAll<HTMLButtonElement>("#deliveriesFilter [data-filter]").forEach((b) => {
+            b.addEventListener("click", () => { deliveriesFilter = b.dataset.filter!; loadDeliveries(); });
         });
 
         // ── Pendientes ────────────────────────────────────────────
         async function loadPending() {
+            loadCustody();
             const body = document.getElementById("pendingBody")!;
             body.innerHTML = `<tr><td colspan="7" class="empty">Cargando...</td></tr>`;
             try {
@@ -701,13 +829,14 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         }
 
         async function loadActive() {
+            loadCustody();
             const body = document.getElementById("activeBody")!;
-            body.innerHTML = `<tr><td colspan="7" class="empty">Cargando...</td></tr>`;
+            body.innerHTML = `<tr><td colspan="8" class="empty">Cargando...</td></tr>`;
             try {
                 const shipments = await api("/");
                 document.getElementById("activeSummary")!.innerHTML = `<strong>${shipments.length}</strong> envíos`;
                 if (!shipments.length) {
-                    body.innerHTML = `<tr><td colspan="7" class="empty">No hay envíos registrados.</td></tr>`;
+                    body.innerHTML = `<tr><td colspan="8" class="empty">No hay envíos registrados.</td></tr>`;
                     updateBatchButtons();
                     return;
                 }
@@ -736,6 +865,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                         <td>${esc(s.delivery_company_name ?? "-")}</td>
                         <td>${esc(s.guide_number ?? "Pendiente")}</td>
                         <td>${statusCell}${pickupNote}</td>
+                        <td>${custodyCell(s)}</td>
                         <td>${pdfCell}</td>
                         <td>
                             <button class="btn-action" data-action="detail" data-id="${s.id}">Detalle</button>
@@ -793,7 +923,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                     });
                 });
             } catch (err: any) {
-                body.innerHTML = `<tr><td colspan="7" class="empty">Error al cargar: ${esc(err.message)}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="8" class="empty">Error al cargar: ${esc(err.message)}</td></tr>`;
                 updateBatchButtons();
             }
         }
@@ -850,12 +980,79 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         });
 
         // ── Modal detalle ─────────────────────────────────────────
+        const CUSTODY_NOW: Record<string, string> = {
+            dobleyo: "DobleYo, en bodega",
+            customer: "el cliente",
+            review: "en revisión: el cliente dice que no le llegó",
+            returned: "de regreso a DobleYo",
+        };
+
+        // Quién tuvo el paquete y cuándo, del pedido a la respuesta del cliente.
+        function custodyHtml(s: any, custody: string | null, carrierSince: string | null) {
+            const steps: string[] = [];
+            const step = (title: string, meta: string, state = "") =>
+                steps.push(`<li class="${state}"><div><div class="cc-title">${title}</div>${meta ? `<div class="cc-meta">${meta}</div>` : ""}</div></li>`);
+            const carrierName = esc(s.delivery_company_name || "la transportadora");
+            const moving = ["in_transit", "delivered", "returned"].includes(s.status);
+
+            step("Pedido recibido", fmtWhen(s.order_created_at));
+            step("Guía creada", `${fmtWhen(s.created_at)}, ${esc(PROVIDER_LABELS[s.provider] ?? s.provider)}`);
+            if (carrierSince || moving) {
+                step(`Lo recibió ${carrierName}`, carrierSince ? fmtWhen(carrierSince) : "Sin fecha de la transportadora");
+            } else if (s.status !== "cancelled" && s.status !== "error") {
+                step(`Recogida de ${carrierName}`, "Pendiente", "is-todo");
+            }
+            if (s.status === "returned") {
+                step("Devuelto a DobleYo", fmtWhen(s.tracking_updated_at), "is-alert");
+            } else if (s.delivered_at) {
+                step("Entregado según la transportadora", fmtWhen(s.delivered_at));
+                step("Correo de entrega al cliente", s.delivery_email_sent_at
+                    ? `Enviado ${fmtWhen(s.delivery_email_sent_at)}`
+                    : "Pendiente: el mantenimiento lo reintenta", s.delivery_email_sent_at ? "" : "is-todo");
+            } else if (moving) {
+                step("Entrega al cliente", "Pendiente", "is-todo");
+            }
+            const source = esc(RECEIPT_SOURCE[s.receipt_source] ?? "");
+            if (s.receipt_status === "confirmed") {
+                step("El cliente confirmó el recibido", `${fmtWhen(s.receipt_at)}${source ? `, ${source}` : ""}${s.receipt_note ? `. «${esc(s.receipt_note)}»` : ""}`);
+            } else if (s.receipt_status === "not_received") {
+                step("El cliente dice que no le llegó", `${fmtWhen(s.receipt_at)}${source ? `, ${source}` : ""}${s.receipt_note ? `. «${esc(s.receipt_note)}»` : ""}`, "is-alert");
+            } else if (s.delivered_at) {
+                step("Respuesta del cliente", "Aún no confirma", "is-todo");
+            }
+            const holder = custody === "carrier" ? carrierName : (custody ? esc(CUSTODY_NOW[custody] ?? custody) : "");
+            return `<h3 class="section-title">Cadena de custodia</h3>
+                ${holder ? `<p class="custody-now">Lo tiene ahora: <strong>${holder}</strong></p>` : ""}
+                <ol class="custody-chain">${steps.join("")}</ol>`;
+        }
+
+        // Lo que el cliente le dijo al equipo por WhatsApp o teléfono.
+        function receiptAdminHtml(s: any) {
+            if (["cancelled", "refunded", "failed"].includes(s.order_status) || s.receipt_status === "confirmed") return "";
+            const canConfirm = ["in_transit", "delivered"].includes(s.status);
+            const canReport = s.status === "delivered" && !s.receipt_status;
+            if (!canConfirm && !canReport) return "";
+            const intro = s.receipt_status === "not_received"
+                ? "Si ya se resolvió y el cliente tiene el pedido, regístrelo aquí."
+                : "¿El cliente respondió por WhatsApp o por teléfono? Registre lo que dijo.";
+            return `<div class="receipt-admin">
+                <p>${intro}</p>
+                <label for="receiptNote">Comentario (opcional)</label>
+                <textarea id="receiptNote" rows="2" maxlength="500" placeholder="Por ejemplo: lo recibió la portería el viernes"></textarea>
+                <div class="toolbar-actions">
+                    ${canConfirm ? `<button type="button" class="btn-primary-sm" data-receipt-admin="confirmed">Registrar recibido</button>` : ""}
+                    ${canReport ? `<button type="button" class="btn-secondary-sm" data-receipt-admin="not_received">Registrar no recibido</button>` : ""}
+                </div>
+                <div class="save-msg" id="receiptMsg" role="status"></div>
+            </div>`;
+        }
+
         async function openDetailModal(id: number) {
             const bodyEl = document.getElementById("modalDetailBody")!;
             bodyEl.innerHTML = "Cargando...";
             document.getElementById("modalDetailBack")!.classList.add("open");
             try {
-                const { shipment: s, events, trackingUrl } = await api(`/${id}/detail`);
+                const { shipment: s, events, trackingUrl, custody, carrierSince } = await api(`/${id}/detail`);
                 document.getElementById("modalDetailTitle")!.textContent = `Envío ${s.reference}`;
                 const quoted = s.quoted_shipping_cost_cop != null ? Number(s.quoted_shipping_cost_cop) : null;
                 const actual = s.actual_shipping_cost_cop != null ? Number(s.actual_shipping_cost_cop) : null;
@@ -881,9 +1078,11 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                         <div><dt>Destinatario</dt><dd>${esc(s.customer_name)}<br>${esc(s.customer_phone ?? "")}</dd></div>
                         <div><dt>Dirección</dt><dd>${esc(s.shipping_address)}${s.shipping_neighborhood ? `<br>Barrio ${esc(s.shipping_neighborhood)}` : ""}${s.shipping_reference ? `<br>${esc(s.shipping_reference)}` : ""}<br>${esc(s.shipping_city)}${s.shipping_department ? `, ${esc(s.shipping_department)}` : ""}</dd></div>
                         ${s.shipping_notes ? `<div><dt>Nota del cliente</dt><dd>${esc(s.shipping_notes)}</dd></div>` : ""}
-                        <div><dt>Creado</dt><dd>${fmtDate(s.created_at)}</dd></div>
-                        <div><dt>Último seguimiento</dt><dd>${fmtDate(s.tracking_updated_at)}</dd></div>
+                        <div><dt>Creado</dt><dd>${fmtWhen(s.created_at)}</dd></div>
+                        <div><dt>Último seguimiento</dt><dd>${fmtWhen(s.tracking_updated_at)}</dd></div>
                     </dl>
+                    ${custodyHtml(s, custody, carrierSince)}
+                    ${receiptAdminHtml(s)}
                     <h3 class="section-title">Historial</h3>
                     ${events.length
                         ? `<ol class="timeline">${events.map((ev: any) => `
@@ -893,6 +1092,26 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                             </div></li>`).join("")}</ol>`
                         : `<p class="empty" style="padding:1rem;">Aún no hay eventos de seguimiento. Use "Refrescar" para consultarlos.</p>`}
                 `;
+                bodyEl.querySelectorAll<HTMLButtonElement>("[data-receipt-admin]").forEach((btn) => {
+                    btn.addEventListener("click", async () => {
+                        const buttons = bodyEl.querySelectorAll<HTMLButtonElement>("[data-receipt-admin]");
+                        const msg = bodyEl.querySelector<HTMLElement>("#receiptMsg")!;
+                        const note = (bodyEl.querySelector<HTMLTextAreaElement>("#receiptNote")?.value || "").trim();
+                        buttons.forEach((b) => { b.disabled = true; });
+                        msg.style.color = "";
+                        msg.textContent = "Guardando...";
+                        try {
+                            await api(`/${id}/receipt`, { method: "PATCH", body: JSON.stringify({ status: btn.dataset.receiptAdmin, note: note || undefined }) });
+                            await openDetailModal(id);
+                            refreshVisibleList();
+                            loadCustody();
+                        } catch (err: any) {
+                            msg.style.color = "var(--danger)";
+                            msg.textContent = err.message;
+                            buttons.forEach((b) => { b.disabled = false; });
+                        }
+                    });
+                });
             } catch (err: any) {
                 bodyEl.innerHTML = `<div class="alert-box alert-err">${esc(err.message)}</div>`;
             }

@@ -119,7 +119,7 @@ const freeKitsText =
           <p>Próximamente: estamos preparando nuevos kits de regalo.</p>
           <a href="/tienda" class="gk__empty-cta">Ver la tienda <Icon name="arrow-right" size={18} /></a>
           {/* Los motivos van después del texto: el navegador pinta el mensaje sin esperar el dibujo. */}
-          <div class="gk__motif gk__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={4} /></div>
+          <div class="gk__motif gk__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
           <div class="gk__motif gk__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
         </div>
       )}
@@ -237,20 +237,26 @@ const freeKitsText =
       overflow: hidden;
     }
     .gk__empty p { margin: 0 auto; max-width: 34rem; font-size: var(--text-lg); text-wrap: balance; }
+    /* Las medidas e intensidad de SectionBranch (las del prototipo), pero
+       medidas contra el panel y no contra la ventana: el panel no va a sangre.
+       Sin desvanecido: el lino la recorta en su borde, como un cambio de
+       superficie. En escritorio va un poco más afuera que en una sección
+       (8rem) porque el mensaje queda a la altura de la parte ancha de la rama. */
     .gk__motif {
       --engr-fill: var(--linen);
       position: absolute;
       z-index: -1;
       pointer-events: none;
-      opacity: .14;
-      -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 95%);
-      mask-image: linear-gradient(to bottom, black 50%, transparent 95%);
     }
-    .gk__motif--r { width: 15rem; right: -7rem; top: -2rem; }
-    .gk__motif--l { display: none; width: 18rem; left: -6rem; top: -3rem; }
+    .gk__motif--r { width: 78vw; right: -28vw; top: -4rem; opacity: .12; }
+    .gk__motif--l { display: none; }
     @media (min-width: 768px) {
-      .gk__motif--r { width: 22rem; right: -6rem; top: -4rem; opacity: .17; }
-      .gk__motif--l { display: block; opacity: .15; }
+      .gk__motif--r { width: 52vw; right: -9vw; top: -5rem; opacity: .2; }
+      .gk__motif--l { display: block; width: 40vw; left: -6vw; top: -2rem; opacity: .17; }
+    }
+    @media (min-width: 1024px) {
+      .gk__motif--r { width: min(46rem, 51vw); right: calc(-1 * min(8rem, 9vw)); top: -7rem; }
+      .gk__motif--l { width: min(36rem, 40vw); left: calc(-1 * min(8rem, 9vw)); top: -4rem; }
     }
 
     /* ── Así llega ──────────────────────────────────────────────────────── */

@@ -11,7 +11,7 @@
  * Sin WebGL, el <video> se ve tal cual (cortes secos) y todo lo demás sigue.
  * Sin video (ahorro de datos o error de códec), queda el póster quieto.
  */
-import { gsap, ScrollTrigger, SplitText, magnetic, whileVisible, type Piece } from '../motion/core.ts';
+import { gsap, ScrollTrigger, SplitText, magnetic, whileVisible, whenIdle, type Piece } from '../motion/core.ts';
 import {
   SHOTS,
   SHOT_STARTS,
@@ -78,23 +78,29 @@ export const hero: Piece = (addCleanup) => {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (!video || conn?.saveData) return;
 
-  let gl: FilmGl | null = canvas ? createFilmGl(canvas) : null;
+  // El WebGL (compilar shaders bloquea el hilo principal) y la descarga del
+  // video esperan a que la página quede quieta: fuera de la transición de
+  // vista y sin competir con lo que pinta la primera pantalla. Mientras
+  // tanto se ve el póster, que es un cuadro de la misma película.
+  let gl: FilmGl | null = null;
+  let glTried = false;
+  let started = false;
   let videoOk = false;
   let userPaused = false;
   let visible = false;
 
-  video.preload = 'auto';
   // Invisible hasta que reproduce de verdad: si el navegador no decodifica
   // H.264 pinta un cuadro gris, y es mejor dejar ver el póster del fondo.
   gsap.set(video, { opacity: 0 });
 
   const syncPlayback = () => {
-    if (visible && !userPaused) void video.play().catch(() => undefined);
+    if (started && visible && !userPaused) void video.play().catch(() => undefined);
     else video.pause();
   };
   const onPlaying = () => {
     if (videoOk) return;
     videoOk = true;
+    ensureGl();
     if (!gl) gsap.to(video, { opacity: 1, duration: 0.8, ease: 'power1.out' });
     chapterBtns.forEach((b) => (b.disabled = false));
     if (playBtn) playBtn.hidden = false;
@@ -138,6 +144,19 @@ export const hero: Piece = (addCleanup) => {
   const ro = new ResizeObserver(measure);
   ro.observe(stage);
   addCleanup(() => ro.disconnect());
+
+  function ensureGl() {
+    if (glTried) return;
+    glTried = true;
+    gl = canvas ? createFilmGl(canvas) : null;
+    if (gl) measure();
+  }
+  whenIdle(() => {
+    ensureGl();
+    started = true;
+    video.preload = 'auto';
+    syncPlayback();
+  });
 
   // ── Cursor y scroll ──────────────────────────────────────────────────────
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -289,13 +308,32 @@ export const hero: Piece = (addCleanup) => {
     return tries.find((d) => fits(anchor, d, lw, lh) && fits(anchorEnd, d, lw, lh)) ?? null;
   }
 
+  // Se escriben en cada cuadro: setters rápidos y solo si el valor cambió
+  // (gsap.set crea un tween nuevo cada vez).
+  const placer = (el: Element | null) => {
+    if (!el) return () => undefined;
+    const sx = gsap.quickSetter(el, 'x', 'px');
+    const sy = gsap.quickSetter(el, 'y', 'px');
+    let lx = NaN;
+    let ly = NaN;
+    return (x: number, y: number) => {
+      const rx = Math.round(x * 10) / 10;
+      const ry = Math.round(y * 10) / 10;
+      if (rx !== lx) sx((lx = rx));
+      if (ry !== ly) sy((ly = ry));
+    };
+  };
+  const placeLabel = placer(label);
+  const placeReticle = placer(reticle);
+
+  let lastD = '';
   /** Coloca retícula, línea con codo y rótulo en la dirección elegida. */
   function layoutNote(anchor: [number, number] | null) {
     if (!label) return;
     if (!anchor || !noteDir || !reticle) {
       // Sin detalle que señalar: el rótulo solo, arriba (izquierda en móvil)
       const x = boxW < 768 ? M : boxW - labelW - Math.max(M, boxW * 0.04);
-      gsap.set(label, { x, y: boxW < 768 ? M + 4 : boxH * 0.12 });
+      placeLabel(x, boxW < 768 ? M + 4 : boxH * 0.12);
       return;
     }
     const g = geometry(anchor, noteDir, labelW, labelH);
@@ -303,14 +341,19 @@ export const hero: Piece = (addCleanup) => {
     // La línea arranca en el borde de la retícula (radio 19), no en su centro
     const sx = anchor[0] + (noteDir.right * DX * 19) / len;
     const sy = anchor[1] + (noteDir.up * DY * 19) / len;
-    linePath?.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}L${g.ex.toFixed(1)} ${g.ey.toFixed(1)}L${g.hx.toFixed(1)} ${g.ey.toFixed(1)}`);
-    gsap.set(reticle, { x: anchor[0], y: anchor[1] });
-    gsap.set(label, { x: g.lx, y: g.ly });
+    const d = `M${sx.toFixed(1)} ${sy.toFixed(1)}L${g.ex.toFixed(1)} ${g.ey.toFixed(1)}L${g.hx.toFixed(1)} ${g.ey.toFixed(1)}`;
+    if (linePath && d !== lastD) {
+      lastD = d;
+      linePath.setAttribute('d', d);
+    }
+    placeReticle(anchor[0], anchor[1]);
+    placeLabel(g.lx, g.ly);
   }
 
   // ── Capítulos ────────────────────────────────────────────────────────────
   let lastSecond = -1;
   let lastChapter = -1;
+  const fillSetters = fills.map((f) => (f ? gsap.quickSetter(f, 'scaleX') : null));
   function updateRail(t: number) {
     const { index, progress } = chapterAt(t);
     if (index !== lastChapter) {
@@ -321,10 +364,9 @@ export const hero: Piece = (addCleanup) => {
         if (j === index) b.setAttribute('aria-current', 'step');
         else b.removeAttribute('aria-current');
       });
-      fills.forEach((f, j) => f && j !== index && gsap.set(f, { scaleX: j < index ? 1 : 0 }));
+      fillSetters.forEach((set, j) => set && j !== index && set(j < index ? 1 : 0));
     }
-    const f = fills[index];
-    if (f) gsap.set(f, { scaleX: progress });
+    fillSetters[index]?.(Math.round(progress * 1000) / 1000);
     const sec = Math.floor(t);
     if (sec !== lastSecond && tcEl) {
       lastSecond = sec;
@@ -492,6 +534,11 @@ export const hero: Piece = (addCleanup) => {
     noteTl?.kill();
     gl?.destroy();
     gl = null;
+    // Cortar la descarga al salir: si no, el video sigue bajando megas que
+    // compiten con la página siguiente.
+    video.pause();
+    video.preload = 'none';
+    video.load();
     root.classList.remove('is-gl', 'is-paused');
     chapterBtns.forEach((b) => {
       b.disabled = true;

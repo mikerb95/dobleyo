@@ -12,11 +12,13 @@ import { farms } from './farms.ts';
 import { why } from './why.ts';
 import { grids } from './grids.ts';
 
+// Con selector: la pieza vive entera en esa sección y, si queda por debajo
+// de la primera pantalla, se arma después (ver `later` en core.ts).
 registerPiece(hero);
-registerPiece(strip);
-registerPiece(journey);
-registerPiece(manifesto);
-registerPiece(farms);
-registerPiece(why);
+registerPiece(strip, '[data-origin-strip]');
+registerPiece(journey, '[data-journey]');
+registerPiece(manifesto, '[data-manifesto]');
+registerPiece(farms, '[data-farms]');
+registerPiece(why, '[data-why]');
 registerPiece(grids);
 start();

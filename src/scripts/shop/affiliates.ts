@@ -16,7 +16,8 @@ export const affiliates: Piece = (addCleanup) => {
   const text = handle.dataset.handle ?? '';
 
   gsap.from(root, { y: 30, opacity: 0, duration: 0.9, ease: 'power3.out', delay: 0.35, clearProps: 'transform,opacity' });
-  gsap.to(caret, { opacity: 0, duration: 0.5, repeat: -1, yoyo: true, ease: 'steps(1)' });
+  // El cursor parpadea solo con la pieza en pantalla, como el resto del bucle.
+  loopWhileVisible(root, gsap.to(caret, { opacity: 0, duration: 0.5, repeat: -1, yoyo: true, ease: 'steps(1)' }), addCleanup);
 
   const typed = { n: 0 };
   const tl = gsap.timeline({ repeat: -1, repeatDelay: 1.6, delay: 0.8 });

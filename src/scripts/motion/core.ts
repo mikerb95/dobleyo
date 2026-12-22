@@ -7,6 +7,11 @@
  *   `astro:before-swap` (ScrollTriggers, observers y listeners incluidos).
  * - Fail-open: si el visitante prefiere movimiento reducido, las piezas no se
  *   montan y el HTML del servidor (estado final) queda tal cual.
+ * - Solo se monta antes de pintar lo que está en la primera pantalla. Lo de
+ *   más abajo (piezas con `root` o partes envueltas en `later`) se arma al
+ *   acercarse con el scroll o cuando el navegador queda libre, después de la
+ *   transición de vista. Así el cambio de página no espera por secciones que
+ *   nadie ve todavía.
  */
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -22,16 +27,157 @@ export type Cleanup = () => void;
 /** Una pieza recibe un registrador de limpiezas para lo que GSAP no revierte solo. */
 export type Piece = (addCleanup: (fn: Cleanup) => void) => void;
 
-const pieces: Piece[] = [];
+const pieces: { piece: Piece; root?: string }[] = [];
 let ctx: gsap.Context | null = null;
 let extra: Cleanup[] = [];
+const addCleanup = (fn: Cleanup) => extra.push(fn);
 
 export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function registerPiece(piece: Piece): void {
-  pieces.push(piece);
+/**
+ * Registra una pieza. Con `root` (selector del elemento que la contiene
+ * entera) la pieza no corre si el elemento no está en la página, y si está
+ * fuera de la primera pantalla se monta después (ver `later`). Sin `root`
+ * corre siempre al montar: para lo que se ve arriba o toca varias zonas.
+ */
+export function registerPiece(piece: Piece, root?: string): void {
+  pieces.push({ piece, root });
+}
+
+// ─── Montaje diferido ──────────────────────────────────────────────────────
+// Margen por debajo de la pantalla con el que una sección diferida se arma.
+const NEAR_MARGIN = '0px 0px 60% 0px';
+// Espera tras asentarse la página (fin de la transición o carga) antes de
+// usar el tiempo libre: deja correr sin tirones las entradas de arriba.
+const IDLE_AFTER_MS = 1200;
+
+type Lazy = { el: Element; fn: () => void; done: boolean };
+let lazies: Lazy[] = [];
+let lazyIo: IntersectionObserver | null = null;
+let watching = false;
+let idleId = 0;
+let idleTimer = 0;
+let running = false;
+// Cambia en cada desmontaje: lo programado para una página no corre en otra.
+let generation = 0;
+// Fin de la transición de vista de la navegación en curso (ya cumplida en una
+// carga normal). Lo diferido no arranca antes: la animación va primero.
+let settled: Promise<unknown> = Promise.resolve();
+
+const requestIdle = (cb: () => void): number =>
+  'requestIdleCallback' in window ? window.requestIdleCallback(cb, { timeout: 1500 }) : window.setTimeout(cb, 1);
+const cancelIdle = (id: number): void => {
+  if ('cancelIdleCallback' in window) window.cancelIdleCallback(id);
+  else window.clearTimeout(id);
+};
+
+/** Corre `fn` dentro del contexto de la página (para que el desmontaje lo revierta). */
+function run(fn: () => void): void {
+  if (!ctx) return;
+  const guarded = () => {
+    try {
+      fn();
+    } catch (err) {
+      // Una pieza rota no debe tumbar las demás ni dejar contenido oculto.
+      console.error('[motion]', err);
+    }
+  };
+  if (running) guarded();
+  else ctx.add(guarded);
+}
+
+function runLazy(lazy: Lazy): void {
+  if (lazy.done) return;
+  lazy.done = true;
+  lazyIo?.unobserve(lazy.el);
+  run(lazy.fn);
+}
+
+/** ¿Se ve ya algo del elemento? (lo que se ve tiene que quedar listo antes de pintar) */
+function inFirstView(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight && (r.width > 0 || r.height > 0);
+}
+
+/**
+ * Monta `fn` para la sección `el`: en el acto si ya está a la vista (así su
+ * estado inicial entra en la primera pintura y no parpadea); si no, cuando se
+ * acerca con el scroll o cuando el navegador queda libre, lo que pase antes.
+ * Úsese dentro de una pieza para las partes que viven más abajo.
+ */
+export function later(el: Element | null | undefined, fn: () => void): void {
+  if (!el || !ctx) return;
+  if (inFirstView(el)) {
+    run(fn);
+    return;
+  }
+  const lazy: Lazy = { el, fn, done: false };
+  lazies.push(lazy);
+  if (watching) lazyIo?.observe(el);
+}
+
+/** Empieza a vigilar el scroll para lo diferido (idempotente). */
+function watch(): void {
+  if (watching || !ctx) return;
+  watching = true;
+  window.removeEventListener('scroll', watch);
+  lazyIo = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const lazy = lazies.find((l) => l.el === entry.target && !l.done);
+        if (lazy) runLazy(lazy);
+      }
+    },
+    { rootMargin: NEAR_MARGIN }
+  );
+  for (const lazy of lazies) if (!lazy.done) lazyIo.observe(lazy.el);
+}
+
+/** Arma lo pendiente de arriba hacia abajo, una sección por rato libre. */
+function drain(): void {
+  const next = lazies.find((l) => !l.done);
+  if (!next || !ctx) return;
+  idleId = requestIdle(() => {
+    runLazy(next);
+    drain();
+  });
+}
+
+let idleJobs: number[] = [];
+
+/**
+ * Corre `fn` cuando la página quedó quieta (terminó la transición de vista) y
+ * el navegador tiene un rato libre. Para trabajo caro que no cambia la
+ * primera pintura (WebGL, descargas grandes). Se cancela al salir.
+ */
+export function whenIdle(fn: () => void): void {
+  if (!ctx) return;
+  const gen = generation;
+  void settled.then(() => {
+    if (gen !== generation) return;
+    idleJobs.push(
+      requestIdle(() => {
+        if (gen === generation) run(fn);
+      })
+    );
+  });
+}
+
+function scheduleLazies(): void {
+  const gen = generation;
+  void settled.then(() => {
+    if (gen !== generation || !ctx || !lazies.some((l) => !l.done)) return;
+    // Quien hace scroll antes de tiempo no debe encontrar secciones sin armar.
+    window.addEventListener('scroll', watch, { passive: true });
+    idleTimer = window.setTimeout(() => {
+      if (gen !== generation) return;
+      watch();
+      drain();
+    }, IDLE_AFTER_MS);
+  });
 }
 
 let mounted = false;
@@ -44,22 +190,44 @@ function mount(): void {
   mounted = true;
   if (prefersReducedMotion()) return;
   document.documentElement.classList.add('motion-on');
-  ctx = gsap.context(() => {
-    for (const piece of pieces) {
-      try {
-        piece((fn) => extra.push(fn));
-      } catch (err) {
-        // Una pieza rota no debe tumbar las demás ni dejar contenido oculto.
-        console.error('[motion]', err);
+  // El contexto existe antes de correr las piezas: `later` y `run` lo usan.
+  ctx = gsap.context(() => {});
+  running = true;
+  ctx.add(() => {
+    for (const { piece, root } of pieces) {
+      if (!root) {
+        run(() => piece(addCleanup));
+        continue;
       }
+      const el = document.querySelector(root);
+      if (el) later(el, () => piece(addCleanup));
     }
   });
-  // Las fuentes cambian medidas: recalcular pines y disparadores cuando llegan.
-  document.fonts?.ready.then(() => ScrollTrigger.refresh());
+  running = false;
+  scheduleLazies();
+  // Las fuentes cambian medidas: recalcular disparadores cuando llegan. Solo
+  // si faltaba alguna: tras un cambio de página ya están y el recálculo de
+  // todos los disparadores caería dentro de la transición sin cambiar nada.
+  if (document.fonts && document.fonts.status !== 'loaded') {
+    const gen = generation;
+    void document.fonts.ready.then(() => {
+      if (gen === generation) ScrollTrigger.refresh();
+    });
+  }
 }
 
 function unmount(): void {
   mounted = false;
+  generation++;
+  window.removeEventListener('scroll', watch);
+  window.clearTimeout(idleTimer);
+  cancelIdle(idleId);
+  idleJobs.forEach(cancelIdle);
+  idleJobs = [];
+  lazyIo?.disconnect();
+  lazyIo = null;
+  lazies = [];
+  watching = false;
   extra.forEach((fn) => {
     try {
       fn();
@@ -79,7 +247,11 @@ export function start(): void {
   if (started) return;
   started = true;
   document.addEventListener('astro:page-load', mount);
-  document.addEventListener('astro:before-swap', unmount);
+  document.addEventListener('astro:before-swap', (e) => {
+    const vt = (e as Event & { viewTransition?: { finished: Promise<unknown> } }).viewTransition;
+    settled = vt ? vt.finished.catch(() => undefined) : Promise.resolve();
+    unmount();
+  });
   // Si el módulo carga después del primer astro:page-load, montar ya.
   if (document.readyState !== 'loading') queueMicrotask(mount);
 }
@@ -115,8 +287,8 @@ export function whileVisible(
   });
 }
 
-/** Timeline en bucle que solo corre en pantalla. */
-export function loopWhileVisible(el: Element, tl: gsap.core.Timeline, addCleanup: (fn: Cleanup) => void): void {
+/** Timeline (o tween) en bucle que solo corre en pantalla. */
+export function loopWhileVisible(el: Element, tl: gsap.core.Animation, addCleanup: (fn: Cleanup) => void): void {
   tl.pause();
   whileVisible(el, () => tl.play(), () => tl.pause(), addCleanup);
 }

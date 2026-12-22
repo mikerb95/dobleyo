@@ -86,6 +86,16 @@ const ARC = "M70 60 C 230 -18, 530 -18, 690 60";
     text-transform: uppercase;
     color: var(--muted-fg);
   }
+  /* Rótulo sobre el grabado: entre 820 y 1399 px la rama pasa detrás de
+     "Quien lo disfruta" y le bajaba el contraste a 3,5:1. Un fondo de papel
+     con el borde difuminado aparta los trazos alrededor de la etiqueta sin
+     mover ni achicar la rama (sombras alrededor de las letras no alcanzan a
+     letras de 11 px: los trazos se colaban entre palabras). */
+  .mf__labels span {
+    border-radius: 999px;
+    background: var(--paper);
+    box-shadow: 0 0 6px 5px var(--paper);
+  }
   .mf__attr {
     font-size: .75rem;
     font-weight: 600;

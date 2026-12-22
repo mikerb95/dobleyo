@@ -6,7 +6,7 @@
  *
  * El HTML del servidor pinta la caja abierta: aquí se parte de cerrada.
  */
-import { gsap, ScrollTrigger, gridEntrance, cursorLight, type Piece } from '../motion/core.ts';
+import { gsap, ScrollTrigger, gridEntrance, cursorLight, later, loopWhileVisible, type Piece } from '../motion/core.ts';
 
 // Debe coincidir con el transform de .gift__lid en GiftBox.astro
 const OPEN = { xPercent: 9, yPercent: -15, rotation: 7 };
@@ -42,9 +42,9 @@ export const gifts: Piece = (addCleanup) => {
     intro.from(stage, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out' }, 0);
     open(intro, 0.9);
 
-    // Un leve vaivén de la etiqueta mientras se ve la caja
+    // Un leve vaivén de la etiqueta, solo mientras se ve la caja
     const tag = root.querySelector('.gift__tag');
-    if (tag) gsap.to(tag, { rotation: 4, svgOrigin: '152 168', duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    if (tag) loopWhileVisible(root, gsap.to(tag, { rotation: 4, svgOrigin: '152 168', duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1 }), addCleanup);
 
     let current: gsap.core.Timeline | null = null;
     const onSwitch = () => {
@@ -60,15 +60,18 @@ export const gifts: Piece = (addCleanup) => {
   }
 
   // ── Kits ─────────────────────────────────────────────────────────────────
+  // Kits e información viven más abajo: se arman con `later`.
   const grid = page.querySelector<HTMLElement>('.gk__grid');
-  if (grid) {
+  later(grid, () => {
+    if (!grid) return;
     gridEntrance(grid);
     cursorLight(grid, '.kit', addCleanup);
-  }
+  });
 
   // ── Así llega: íconos que se trazan y la regla de envío ─────────────────
   const info = page.querySelector<HTMLElement>('.gb__grid');
-  if (info) {
+  later(info, () => {
+    if (!info) return;
     const paths = info.querySelectorAll('.gb__icon svg > *');
     const ship = info.querySelector<HTMLElement>('[data-ship]');
     const kits = ship ? Array.from(ship.querySelectorAll<HTMLElement>('.ship__kit')) : [];
@@ -97,5 +100,5 @@ export const gifts: Piece = (addCleanup) => {
         }
       },
     });
-  }
+  });
 };

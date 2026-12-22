@@ -15,14 +15,17 @@ import { affiliates } from './affiliates.ts';
 import { accessories } from './accessories.ts';
 import { product } from './product.ts';
 
+// Con selector: la pieza vive entera en ese elemento y, si queda por debajo
+// de la primera pantalla, se arma después (ver `later` en core.ts). Las que
+// tocan varias zonas (sections, gifts, accessories) difieren sus partes por dentro.
 registerPiece(counter);
-registerPiece(catalog);
+registerPiece(catalog, '#shopResults');
 registerPiece(subscription);
 registerPiece(gifts);
-registerPiece(guides);
+registerPiece(guides, '[data-brew]');
 registerPiece(sections);
-registerPiece(partners);
-registerPiece(affiliates);
+registerPiece(partners, '[data-sline]');
+registerPiece(affiliates, '[data-rflow]');
 registerPiece(accessories);
 registerPiece(product);
 start();
