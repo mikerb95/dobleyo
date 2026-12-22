@@ -19,12 +19,6 @@ const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } 
 ---
 
 <section class:list={["page-hero", `page-hero--${align}`, `page-hero--${size}`]}>
-  {motif && (
-    <>
-      <div class="page-hero__motif page-hero__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
-      <div class="page-hero__motif page-hero__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
-    </>
-  )}
   <div class="page-hero__inner container">
     {eyebrow && <p class="eyebrow page-hero__eyebrow">{eyebrow}</p>}
     <h1 class="page-hero__title">{title}</h1>
@@ -32,6 +26,14 @@ const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } 
     <slot name="subtitle" />
     <slot />
   </div>
+  {/* El grabado va después del texto en el HTML (z-index -1 lo deja detrás):
+      el título se pinta sin esperar a que llegue el dibujo. */}
+  {motif && (
+    <>
+      <div class="page-hero__motif page-hero__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
+      <div class="page-hero__motif page-hero__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
+    </>
+  )}
 </section>
 
 <style>

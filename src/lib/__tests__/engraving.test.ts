@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { coffeeBranch, leaf, cherry, flower } from '../engraving.ts';
+import { coffeeBranch, compactBranch, compactPaths, leaf, cherry, flower } from '../engraving.ts';
 import { mulberry32 } from '../motion/contours.ts';
 
 const allPaths = (pieces: { fills: string[]; outlines: string[]; veins: string[]; hatch: string[] }[]) =>
@@ -64,5 +64,80 @@ describe('piezas sueltas', () => {
 
   it('la flor tiene cinco pétalos', () => {
     expect(flower([0, 0], 20, 0).outlines).toHaveLength(5);
+  });
+});
+
+/** Lee un trazo con M, m, l y z (y pares implícitos) y devuelve los subtrazos en absoluto. */
+function decode(d: string) {
+  const subs: { pts: [number, number][]; closed: boolean }[] = [];
+  const tokens = d.match(/[MmLlZz]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [];
+  let cmd = '';
+  let cur: [number, number] = [0, 0];
+  let start: [number, number] = [0, 0];
+  for (let i = 0; i < tokens.length; ) {
+    const t = tokens[i];
+    if (/[MmLlZz]/.test(t)) {
+      cmd = t;
+      i++;
+      if (t === 'z' || t === 'Z') {
+        subs[subs.length - 1].closed = true;
+        cur = start;
+      }
+      continue;
+    }
+    const x = Number(tokens[i]);
+    const y = Number(tokens[i + 1]);
+    i += 2;
+    const rel = cmd === 'm' || cmd === 'l';
+    const p: [number, number] = rel ? [cur[0] + x, cur[1] + y] : [x, y];
+    if (cmd === 'M' || cmd === 'm') {
+      subs.push({ pts: [p], closed: false });
+      start = p;
+      cmd = cmd === 'm' ? 'l' : 'L';
+    } else {
+      subs[subs.length - 1].pts.push(p);
+    }
+    cur = p;
+  }
+  return subs;
+}
+
+describe('serialización compacta', () => {
+  const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.11;
+
+  it('conserva los subtrazos, sus extremos y si son cerrados', () => {
+    for (const p of coffeeBranch({ seed: 7, width: 600, height: 900, nodes: 5 })) {
+      for (const layer of [p.fills, p.outlines, p.veins, p.hatch]) {
+        const original = layer.map((d) => ({
+          pts: d.replace(/Z$/, '').slice(1).split('L').map((q) => q.split(' ').map(Number) as [number, number]),
+          closed: d.endsWith('Z'),
+        }));
+        const out = decode(compactPaths(layer));
+        expect(out).toHaveLength(original.length);
+        out.forEach((sub, i) => {
+          const o = original[i];
+          expect(sub.closed).toBe(o.closed);
+          expect(near(sub.pts[0], o.pts[0])).toBe(true);
+          if (!o.closed) expect(near(sub.pts[sub.pts.length - 1], o.pts[o.pts.length - 1])).toBe(true);
+          // Solo quita puntos: cada punto que queda es uno del original.
+          for (const q of sub.pts) expect(o.pts.some((r) => near(q, r))).toBe(true);
+        });
+      }
+    }
+  });
+
+  it('no deja números inválidos y pesa mucho menos', () => {
+    const opts = { seed: 23, width: 600, height: 900, nodes: 3, from: 'top-left' as const };
+    const before = allPaths(coffeeBranch(opts)).join('').length;
+    const layers = compactBranch(opts);
+    const after = layers.map((l) => l.fill + l.hatch + l.vein + l.line).join('').length;
+    expect(layers.map((l) => l.fill + l.hatch + l.vein + l.line).join('')).not.toMatch(/NaN|Infinity|undefined/);
+    expect(after).toBeLessThan(before * 0.45);
+  });
+
+  it('guarda la rama en memoria por opciones', () => {
+    const a = compactBranch({ seed: 7, width: 600, height: 900, nodes: 4 });
+    expect(compactBranch({ seed: 7, width: 600, height: 900, nodes: 4 })).toBe(a);
+    expect(compactBranch({ seed: 7, width: 600, height: 900, nodes: 5 })).not.toBe(a);
   });
 });

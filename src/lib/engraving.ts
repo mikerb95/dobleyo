@@ -392,3 +392,125 @@ export function coffeeBranch(opts: BranchOptions): EngravingLayers[] {
   const stemPiece: EngravingLayers = { fills: [stemShape], outlines: [stemShape], veins: [], hatch: stemHatch };
   return [...leaves, stemPiece, ...fruit, ...flowers];
 }
+
+/* ── Serialización compacta ──────────────────────────────────────────────────
+   El grabado va en línea en el HTML de cada página que lo usa, así que el peso
+   importa: cada pieza tiene decenas de trazos y cada trazo decenas de puntos.
+   Aquí se une cada capa de una pieza en un solo <path>, se quitan los puntos
+   que no cambian el dibujo (Ramer-Douglas-Peucker con tolerancia de una
+   fracción de píxel) y se escriben coordenadas relativas. El dibujo queda
+   igual y el HTML pesa una fracción. */
+
+type Sub = { pts: Pt[]; closed: boolean };
+
+function parsePath(d: string): Sub[] {
+  const subs: Sub[] = [];
+  let cur: Sub | null = null;
+  for (const [, cmd, args] of d.matchAll(/([MLZ])([^MLZ]*)/g)) {
+    if (cmd === 'Z') {
+      if (cur) cur.closed = true;
+      continue;
+    }
+    if (cmd === 'M' || !cur) {
+      cur = { pts: [], closed: false };
+      subs.push(cur);
+    }
+    const [x, y] = args.trim().split(/[\s,]+/).map(Number);
+    cur.pts.push([x, y]);
+  }
+  return subs;
+}
+
+/** Ramer-Douglas-Peucker: conserva los puntos que se alejan más de `eps` de la cuerda. */
+function simplify(pts: Pt[], eps: number): Pt[] {
+  if (pts.length < 3) return pts;
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  let far = 0;
+  let idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const d = len < 1e-9
+      ? Math.hypot(p[0] - a[0], p[1] - a[1])
+      : Math.abs(dy * p[0] - dx * p[1] + b[0] * a[1] - b[1] * a[0]) / len;
+    if (d > far) { far = d; idx = i; }
+  }
+  if (far <= eps) return [a, b];
+  return [...simplify(pts.slice(0, idx + 1), eps).slice(0, -1), ...simplify(pts.slice(idx), eps)];
+}
+
+/** Número con un decimal y sin cero inicial: 0.5 → .5, -0.5 → -.5. */
+function num(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  if (r === 0) return '0';
+  return String(r).replace(/^(-?)0\./, '$1.');
+}
+
+/** Par de números: el signo menos ya sirve de separador. */
+function pair(x: number, y: number): string {
+  const sy = num(y);
+  return num(x) + (sy[0] === '-' ? '' : ' ') + sy;
+}
+
+/**
+ * Une varios trazos absolutos (M, L, Z) en uno solo, simplificado y con
+ * coordenadas relativas. `eps` es la tolerancia en unidades del viewBox.
+ */
+export function compactPaths(ds: string[], eps = 0.2): string {
+  let out = '';
+  let cur: Pt = [0, 0];
+  for (const sub of ds.flatMap(parsePath)) {
+    let pts = sub.closed ? simplify([...sub.pts, sub.pts[0]], eps).slice(0, -1) : simplify(sub.pts, eps);
+    if (sub.closed && pts.length < 3) pts = sub.pts;
+    if (!pts.length) continue;
+    // Se redondea antes de restar, así lo relativo no acumula error.
+    const r = pts.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10] as Pt);
+    out += out ? `m${pair(r[0][0] - cur[0], r[0][1] - cur[1])}` : `M${pair(r[0][0], r[0][1])}`;
+    if (r.length > 1) {
+      out += 'l';
+      for (let i = 1; i < r.length; i++) {
+        const seg = pair(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]);
+        out += i > 1 && seg[0] !== '-' ? ` ${seg}` : seg;
+      }
+    }
+    if (sub.closed) {
+      out += 'z';
+      cur = r[0];
+    } else {
+      cur = r[r.length - 1];
+    }
+  }
+  return out;
+}
+
+export interface CompactLayers {
+  fill: string;
+  hatch: string;
+  vein: string;
+  line: string;
+}
+
+const branchCache = new Map<string, CompactLayers[]>();
+
+/**
+ * La rama lista para pintar: una entrada por pieza, en orden de dibujo, con
+ * cada capa en un solo trazo. Se guarda en memoria por opciones: las páginas
+ * con render en el servidor no la recalculan en cada visita.
+ */
+export function compactBranch(opts: BranchOptions): CompactLayers[] {
+  const key = JSON.stringify([opts.seed, opts.width, opts.height, opts.nodes ?? 5, opts.from ?? 'top-right']);
+  let layers = branchCache.get(key);
+  if (!layers) {
+    layers = coffeeBranch(opts).map((p) => ({
+      fill: compactPaths(p.fills),
+      hatch: compactPaths(p.hatch),
+      vein: compactPaths(p.veins),
+      line: compactPaths(p.outlines),
+    }));
+    branchCache.set(key, layers);
+  }
+  return layers;
+}

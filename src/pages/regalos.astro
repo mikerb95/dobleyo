@@ -116,10 +116,11 @@ const freeKitsText =
         <div class="gk__empty tex-host">
           <span class="tex tex--grain" aria-hidden="true"></span>
           <span class="tex tex--mottle" aria-hidden="true"></span>
-          <div class="gk__motif gk__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={4} /></div>
-          <div class="gk__motif gk__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
           <p>Próximamente: estamos preparando nuevos kits de regalo.</p>
           <a href="/tienda" class="gk__empty-cta">Ver la tienda <Icon name="arrow-right" size={18} /></a>
+          {/* Los motivos van después del texto: el navegador pinta el mensaje sin esperar el dibujo. */}
+          <div class="gk__motif gk__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={4} /></div>
+          <div class="gk__motif gk__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
         </div>
       )}
     </section>

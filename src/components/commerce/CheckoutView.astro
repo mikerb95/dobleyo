@@ -45,7 +45,7 @@ const cod = codEnabled();
 
     <!-- Carrito vacío -->
     <div id="cartEmpty" class="co-empty" style="display:none;">
-      <p class="co-empty__text">{tr("Tu carrito está vacío.")}</p>
+      <p class="co-empty__text">{tr("Su carrito está vacío.")}</p>
       <a href={en ? "/shop" : "/tienda"} class="co-btn-primary" style="display:inline-flex; width:auto; padding:.75rem 2rem;">{tr("Ver tienda")}</a>
     </div>
 
@@ -174,7 +174,7 @@ const cod = codEnabled();
                   <div class="co-select-wrap">
                     <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5C5.52 1.5 3.5 3.52 3.5 6c0 3.5 4.5 8.5 4.5 8.5S12.5 9.5 12.5 6c0-2.48-2.02-4.5-4.5-4.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="6" r="1.5" stroke="currentColor" stroke-width="1.4"/></svg>
                     <select id="fDept" class="co-select" required>
-                      <option value="">{tr("Selecciona departamento…")}</option>
+                      <option value="">{tr("Seleccione departamento…")}</option>
                     </select>
                     <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </div>
@@ -184,7 +184,7 @@ const cod = codEnabled();
                   <div class="co-select-wrap">
                     <svg class="co-select-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="7" width="12" height="7.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M5 14.5v-4h2.5v4M8.5 14.5v-4H11v4M1 7l7-5.5L15 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     <select id="fCity" class="co-select" required disabled>
-                      <option value="">{tr("Primero selecciona departamento")}</option>
+                      <option value="">{tr("Primero seleccione departamento")}</option>
                     </select>
                     <svg class="co-select-arrow" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </div>
@@ -324,7 +324,7 @@ const cod = codEnabled();
 
             <p class="co-legal">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" style="flex-shrink:0"><path d="M6 1L2 3v2.5c0 2.4 1.7 4.6 4 5.2 2.3-.6 4-2.8 4-5.2V3L6 1z" stroke="#9ca3af" stroke-width="1" stroke-linejoin="round"/></svg>
-              {tr("Pago cifrado y seguro. Al continuar aceptas nuestros")}
+              {tr("Pago cifrado y seguro. Al continuar acepta nuestros")}
               <a href={en ? "/terms" : "/terminos"}>{tr("Términos y Condiciones")}</a>.
             </p>
           </div>
@@ -341,7 +341,7 @@ const cod = codEnabled();
       <!-- Resumen lateral -->
       <aside class="co-summary-col">
         <div class="co-summary-card">
-          <h2 class="co-summary-title">{tr("Tu pedido")}</h2>
+          <h2 class="co-summary-title">{tr("Su pedido")}</h2>
 
           <div id="sumList" class="co-sum-list"></div>
 
@@ -817,14 +817,14 @@ import { trUi } from '../../i18n/ui.ts';
         function populateCities(dept) {
           fCityEl.innerHTML = '';
           if (!dept) {
-            fCityEl.innerHTML = `<option value="">${tr('Primero selecciona departamento')}</option>`;
+            fCityEl.innerHTML = `<option value="">${tr('Primero seleccione departamento')}</option>`;
             fCityEl.disabled = true;
             return;
           }
           const cities = (CO_DATA[dept] || []).slice().sort((a, b) => a[1].localeCompare(b[1], 'es'));
           const placeholder = document.createElement('option');
           placeholder.value = '';
-          placeholder.textContent = tr('Selecciona ciudad…');
+          placeholder.textContent = tr('Seleccione ciudad…');
           fCityEl.appendChild(placeholder);
           cities.forEach(([code, city]) => {
             const opt = document.createElement('option');
@@ -996,8 +996,8 @@ import { trUi } from '../../i18n/ui.ts';
         function validateStep2(show = true) {
           const f = readForm();
           const errors = [];
-          if (!f.fDept) errors.push(['fDept', tr('Selecciona un departamento')]);
-          if (!f.fCity) errors.push(['fCity', tr('Selecciona una ciudad')]);
+          if (!f.fDept) errors.push(['fDept', tr('Seleccione un departamento')]);
+          if (!f.fCity) errors.push(['fCity', tr('Seleccione una ciudad')]);
           if (!f.fAddr) errors.push(['fAddr', tr('Campo obligatorio')]);
           return reportErrors(errors, show);
         }
@@ -1350,7 +1350,7 @@ import { trUi } from '../../i18n/ui.ts';
             window.location.href = data.data.checkoutUrl || confirmUrl;
 
           } catch {
-            payError.textContent = tr('Error de conexión. Inténtalo de nuevo.');
+            payError.textContent = tr('Error de conexión. Inténtelo de nuevo.');
             payError.style.display = 'block';
             payBtn.disabled = false;
             payBtn.classList.remove('co-btn-primary--loading');
