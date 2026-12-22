@@ -131,7 +131,10 @@ const bags = coffees
   .map((c: CounterCoffee) => {
     const origin = c.origin as string;
     const title = origin.toUpperCase().replace(/\s*,\s*/g, " · ");
-    const weight = c.weight ? `${c.weight} ${c.weight_unit || "g"}` : null;
+    // 2,5 kg en español y 2.5 kg en inglés
+    const weight = c.weight
+      ? `${Number(c.weight).toLocaleString(en ? "en-US" : "es-CO", { maximumFractionDigits: 2 })} ${c.weight_unit || "g"}`
+      : null;
     return {
       ...c,
       href: `${en ? "/product" : "/producto"}/${c.id}`,
