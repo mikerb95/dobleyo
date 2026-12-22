@@ -1,10 +1,27 @@
+import crypto from 'crypto';
 import { Router } from 'express';
+import { body, validationResult } from 'express-validator';
 import { logger } from '../logger.js';
 import * as auth from '../auth.js';
 import { query } from '../db.js';
 import { logAudit } from '../services/audit.js';
 
 const usersRouter = Router();
+
+// Roles que acepta el CHECK de la tabla users. Validarlos aquí evita que un rol
+// inválido llegue a la base y termine en un error 500.
+const USER_ROLES = ['admin', 'client', 'provider', 'caficultor'];
+const roleRule = body('role').optional({ values: 'null' }).isIn(USER_ROLES).withMessage('Rol inválido');
+
+function rejectInvalid(req, res) {
+  const errors = validationResult(req);
+  if (errors.isEmpty()) return false;
+  res.status(422).json({ success: false, error: errors.array()[0].msg, errors: errors.array() });
+  return true;
+}
+
+// Clave temporal con generador criptográfico (Math.random no lo es).
+const generateTempPassword = () => crypto.randomBytes(12).toString('base64url');
 
 // GET /api/users - Obtener todos los usuarios (solo admin)
 usersRouter.get('/', auth.authenticateToken, auth.requireRole('admin'), async (req, res) => {
@@ -56,7 +73,8 @@ usersRouter.get('/', auth.authenticateToken, auth.requireRole('admin'), async (r
 });
 
 // PUT /api/users/:id - Editar usuario (solo admin)
-usersRouter.put('/:id', auth.authenticateToken, auth.requireRole('admin'), async (req, res) => {
+usersRouter.put('/:id', auth.authenticateToken, auth.requireRole('admin'), [roleRule], async (req, res) => {
+  if (rejectInvalid(req, res)) return;
   try {
     const { id } = req.params;
     const { name, first_name, last_name, mobile_phone, city, state_province, country, role, is_verified, tax_id } = req.body;
@@ -119,11 +137,8 @@ usersRouter.put('/:id', auth.authenticateToken, auth.requireRole('admin'), async
     // Agregar el ID al final de los valores
     const updateQuery = `UPDATE users SET ${updates.join(', ')} WHERE id = ?`;
     values.push(parseInt(id));
-    console.log('[PUT /api/users/:id] Query:', updateQuery);
-    console.log('[PUT /api/users/:id] Values:', values);
 
-    const result = await query(updateQuery, values);
-    console.log('[PUT /api/users/:id] Update result:', result);
+    await query(updateQuery, values);
 
     // Retornar usuario actualizado
     const updated = await query(
@@ -149,8 +164,6 @@ usersRouter.put('/:id', auth.authenticateToken, auth.requireRole('admin'), async
       WHERE id = ?`,
       [parseInt(id)]
     );
-
-    console.log('[PUT /api/users/:id] Updated user:', updated.rows[0]);
 
     // Registrar en auditoría
     await logAudit(
@@ -179,7 +192,7 @@ usersRouter.delete('/:id', auth.authenticateToken, auth.requireRole('admin'), as
 
     // No permitir eliminar al usuario actual
     if (req.user.id === parseInt(id)) {
-      return res.status(400).json({ error: 'No puedes eliminar tu propio usuario' });
+      return res.status(400).json({ success: false, error: 'No puede eliminar su propio usuario' });
     }
 
     // Validar que el usuario existe
@@ -193,6 +206,8 @@ usersRouter.delete('/:id', auth.authenticateToken, auth.requireRole('admin'), as
     // Eliminar usuario
     await query('DELETE FROM users WHERE id = ?', [id]);
 
+    await logAudit(req.user.id, 'delete_user', 'user', parseInt(id), { email: userEmail });
+
     res.json({
       message: `Usuario ${userEmail} eliminado exitosamente`,
       deletedId: id
@@ -204,7 +219,8 @@ usersRouter.delete('/:id', auth.authenticateToken, auth.requireRole('admin'), as
 });
 
 // POST /api/users - Crear nuevo usuario (solo admin)
-usersRouter.post('/', auth.authenticateToken, auth.requireRole('admin'), async (req, res) => {
+usersRouter.post('/', auth.authenticateToken, auth.requireRole('admin'), [roleRule], async (req, res) => {
+  if (rejectInvalid(req, res)) return;
   try {
     const { email, name, mobile_phone, city, state_province, country, role, is_verified } = req.body;
 
@@ -220,7 +236,7 @@ usersRouter.post('/', auth.authenticateToken, auth.requireRole('admin'), async (
     }
 
     // Generar contraseña temporal aleatoria
-    const tempPassword = Math.random().toString(36).slice(-12);
+    const tempPassword = generateTempPassword();
     const passwordHash = await auth.hashPassword(tempPassword);
 
     // Crear usuario

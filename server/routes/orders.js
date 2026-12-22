@@ -717,8 +717,14 @@ ordersRouter.get('/',
 ordersRouter.patch('/:ref/status',
     authenticateToken,
     requireRole('admin'),
-    [body('status').isIn(['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'])
-        .withMessage('Estado inválido')],
+    [
+        body('status').isIn(['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'])
+            .withMessage('Estado inválido'),
+        body('refundReference').optional({ values: 'falsy' }).isString().trim()
+            .isLength({ max: 120 }).withMessage('La referencia del reembolso admite hasta 120 caracteres'),
+        body('reason').optional({ values: 'falsy' }).isString().trim()
+            .isLength({ max: 500 }).withMessage('El motivo admite hasta 500 caracteres'),
+    ],
     async (req, res) => {
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
@@ -727,12 +733,26 @@ ordersRouter.patch('/:ref/status',
         try {
             const { ref } = req.params;
             const { status, notes } = req.body;
+            const refundReference = typeof req.body.refundReference === 'string' ? req.body.refundReference.trim() : '';
+            const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
 
             const before = await query(`SELECT id, status, customer_email, customer_name, total_cop FROM customer_orders WHERE reference = ?`, [ref]);
             if (!before.rows.length) {
                 return res.status(404).json({ success: false, error: 'Orden no encontrada' });
             }
             const previousStatus = before.rows[0].status;
+
+            // Cambios con efectos fuera del panel. "Reembolsado" le envía al cliente un
+            // correo que dice que el dinero ya se devolvió, y el sistema no reembolsa
+            // solo: se exige la referencia del reembolso hecho en la pasarela.
+            // "Pagado" a mano se salta applyPaymentTransaction(): se exige el motivo.
+            // Los dos quedan en la auditoría, no en `notes` (nota del cliente).
+            if (status !== previousStatus && status === 'refunded' && !refundReference) {
+                return res.status(422).json({ success: false, error: 'Indique la referencia del reembolso hecho en la pasarela de pagos' });
+            }
+            if (status !== previousStatus && status === 'paid' && !reason) {
+                return res.status(422).json({ success: false, error: 'Indique el motivo para marcar el pedido como pagado a mano' });
+            }
 
             const result = await query(
                 `UPDATE customer_orders
@@ -755,14 +775,22 @@ ordersRouter.patch('/:ref/status',
                 if (statusDeducted) await notifyConfirmedSale(result.rows[0].id);
             }
 
-            await logAudit(req.user.id, 'update', 'customer_orders', result.rows[0].id, { status, previousStatus });
+            await logAudit(req.user.id, 'update', 'customer_orders', result.rows[0].id, {
+                status,
+                previousStatus,
+                ...(refundReference ? { refundReference } : {}),
+                ...(reason ? { reason } : {}),
+            });
 
             // Avisar al cliente de los cambios que le importan. 'shipped' tiene su propio
             // correo (con la guía) desde shipping.js; 'paid' lo cubre la confirmación.
+            // runInBackground: en Vercel una promesa suelta puede quedar a medias (AGENTS.md 3.13).
             const { customer_email, customer_name, total_cop } = before.rows[0];
             if (status !== previousStatus && ['delivered', 'cancelled', 'refunded'].includes(status) && customer_email && req.body.notify !== false) {
-                sendOrderStatusEmail(customer_email, customer_name, { reference: ref, status, total: total_cop })
-                    .catch((err) => logger.error({ err, ref }, '[PATCH /api/orders/:ref/status] Error enviando correo de estado'));
+                runInBackground(
+                    sendOrderStatusEmail(customer_email, customer_name, { reference: ref, status, total: total_cop }),
+                    `correo de estado ${status} del pedido ${ref}`
+                );
             }
 
             return res.json({ success: true, data: result.rows[0] });

@@ -118,6 +118,14 @@ const DEMO_CITIES = [
 ];
 
 forecastRouter.post('/forecast/demo-sale', authenticateToken, requireRole('admin'), async (req, res) => {
+  // La venta simulada escribe en sales_tracking, la misma tabla de las ventas reales
+  // de MercadoLibre: en producción inflaría el Resumen, el mapa y el pronóstico.
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(403).json({
+      success: false,
+      error: 'La venta simulada está desactivada en producción porque se guardaría junto a las ventas reales',
+    });
+  }
   try {
     // Elegir 1-3 productos aleatorios
     const shuffled = [...DEMO_PRODUCTS].sort(() => Math.random() - 0.5);

@@ -134,6 +134,7 @@ El checkout era un solo formulario largo que llevaba directo a pagar. El usuario
 - Indicador de pasos, botones Volver y Editar, y correo inválido al volver a editar.
 - Capturas a 390 px de los tres pasos, sin desbordes.
 - Medición en Playwright (Chromium) de 360 a 1440 px en español e inglés: sin desbordes ni campos aplastados; ancho mínimo del celular 131 px (360) y 180 px (1180).
+- Firefox y WebKit (Playwright) a 390, 834 y 1280 px: validación, avance, cotización, revisión, Atrás y Adelante, indicador y recarga en `#pago`, sin desbordes ni errores del checkout.
 - Sesión simulada interceptando `/api/auth/me` (sin cuentas reales y con `/api/orders` bloqueado): precarga de nombre, correo, celular, departamento, ciudad y dirección.
 - `vitest`: 578 pruebas pasan.
 
