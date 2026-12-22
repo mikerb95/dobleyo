@@ -1,6 +1,6 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { SHOW_CUPPING } from "../../lib/flags.ts";
+import { SHOW_CUPPING, SHOW_TRACEABILITY } from "../../lib/flags.ts";
 ---
 
 <AdminLayout title="Generación de Etiquetas · DobleYo">
@@ -11,8 +11,9 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
         <div class="page-breadcrumb">Producción · Trazabilidad</div>
         <h1 class="page-title">Generación de Etiquetas</h1>
         <p class="page-subtitle">
-          Cree etiquetas con código QR de trazabilidad desde un lote preparado o
-          a partir de un perfil de café personalizado.
+          {SHOW_TRACEABILITY
+            ? "Cree etiquetas con código QR de trazabilidad desde un lote preparado o a partir de un perfil de café personalizado."
+            : "Cree etiquetas desde un lote preparado o a partir de un perfil de café personalizado."}
         </p>
       </div>
       <div class="page-header-actions">
@@ -158,13 +159,17 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
                 <div class="form-hint">¿Cuántas etiquetas desea imprimir?</div>
               </div>
 
-              <label class="checkbox-item" style="margin-bottom: 8px;">
-                <input type="checkbox" id="includeQRLots" name="includeQR" checked />
-                <span>Incluir código QR de trazabilidad</span>
-              </label>
-              <div class="form-hint" style="margin-bottom: 8px;">
-                Permite a los clientes escanear la información del café.
-              </div>
+              {SHOW_TRACEABILITY && (
+                <Fragment>
+                  <label class="checkbox-item" style="margin-bottom: 8px;">
+                    <input type="checkbox" id="includeQRLots" name="includeQR" checked />
+                    <span>Incluir código QR de trazabilidad</span>
+                  </label>
+                  <div class="form-hint" style="margin-bottom: 8px;">
+                    Permite a los clientes escanear la información del café.
+                  </div>
+                </Fragment>
+              )}
 
               <div class="form-actions">
                 <button type="submit" class="btn btn-save" id="submitLots">
@@ -443,11 +448,23 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
   <!-- Scripts -->
   <script>
     import qrcode from "qrcode-generator";
-    import { SHOW_CUPPING } from "../../lib/flags.ts";
+    import { SHOW_CUPPING, SHOW_TRACEABILITY } from "../../lib/flags.ts";
 
     // ── QR real de trazabilidad ────────────────────────────────────
+    // Con SHOW_TRACEABILITY apagada, /trazabilidad redirige a la tienda: ninguna
+    // etiqueta lleva QR (ni nueva ni reimpresa). El enlace usa el dominio del
+    // sitio (astro.config `site`), no el de la pestaña: una etiqueta generada en
+    // local o en una vista previa también debe llevar a dobleyo.cafe.
+    const QR_ENABLED = SHOW_TRACEABILITY;
+    const SITE_ORIGIN = (import.meta.env.SITE || "https://dobleyo.cafe").replace(/\/+$/, "");
+
     function traceabilityUrl(code) {
-      return `${location.origin}/trazabilidad?lote=${encodeURIComponent(code)}`;
+      return `${SITE_ORIGIN}/trazabilidad?lote=${encodeURIComponent(code)}`;
+    }
+
+    function wantsQrForLots() {
+      const box = document.getElementById("includeQRLots");
+      return QR_ENABLED && !!box?.checked;
     }
 
     function qrSvg(code) {
@@ -532,7 +549,7 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
         };
         qty = parseInt(document.getElementById("quantityLots").value) || 0;
         code = `LBL-${selectedLot.code}-0001`;
-        showQr = document.getElementById("includeQRLots").checked;
+        showQr = wantsQrForLots();
       } else if (activeTab === "cero") {
         const acidity = document.getElementById("customAcidity").value;
         const body = document.getElementById("customBody").value;
@@ -553,7 +570,7 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
         // El backend agrega un timestamp único al código real (LBL-TMP-ORI-VAR-<ts>-0001);
         // aquí solo se muestra un adelanto aproximado.
         code = `LBL-TMP-${o}-${v}-•••-0001`;
-        showQr = true;
+        showQr = QR_ENABLED;
       }
 
       const pvQr = document.getElementById("pvQr");
@@ -732,7 +749,7 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
           </div>
           <div class="lbl-notes">${esc(d.notes) || "Notas de sabor del café…"}</div>` : ""}
           <div class="lbl-foot">
-            ${d.hasQr ? `<div class="lbl-qr" aria-hidden="true">${qrSvg(d.code)}</div>` : ""}
+            ${QR_ENABLED && d.hasQr ? `<div class="lbl-qr" aria-hidden="true">${qrSvg(d.code)}</div>` : ""}
             <div class="lbl-meta">
               <div class="lbl-code">${esc(d.code)}</div>
               ${SHOW_CUPPING ? `<div class="lbl-score">Puntaje: <strong>${score}</strong></div>` : ""}
@@ -831,7 +848,7 @@ import { SHOW_CUPPING } from "../../lib/flags.ts";
       if (!selectedLot) return toast("Seleccione un lote preparado", "error");
 
       const quantity = parseInt(document.getElementById("quantityLots").value);
-      const includeQR = document.getElementById("includeQRLots").checked;
+      const includeQR = wantsQrForLots();
       const btn = document.getElementById("submitLots");
       btn.disabled = true;
       const prev = btn.textContent;

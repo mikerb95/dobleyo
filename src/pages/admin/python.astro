@@ -29,12 +29,16 @@ const revenueMax = fcRevenue
 const MODEL_LABEL: Record<string, string> = { holt: "Holt", moving_avg: "Media móvil" };
 const fmtCOP  = (n: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n || 0);
 const fmtWeek = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
+
+// "Simular venta" escribe en sales_tracking, la tabla de las ventas reales: solo
+// se ofrece en desarrollo (el servidor además la rechaza en producción).
+const demoSaleEnabled = import.meta.env.DEV;
 ---
 
-<AdminLayout title="Módulo Python · DobleYo Admin" section="python">
+<AdminLayout title="Análisis de demanda · DobleYo Admin" section="python">
   <script type="application/json" id="catalogProductNames" set:html={JSON.stringify(catalogProducts.map(p => p.name))} />
   <header class="page-header">
-    <h1>Módulo Python</h1>
+    <h1>Análisis de demanda</h1>
     <p>Seguimiento del pronóstico de demanda y registro manual de pedidos esperados por categoría o producto.</p>
   </header>
 
@@ -43,7 +47,7 @@ const fmtWeek = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("es-
     <div class="section-divider" style="margin-top:1.5rem">
       <div>
         <h2>Pronóstico de Demanda</h2>
-        <p>Estimación de ventas para las próximas 8 semanas a partir del historial de MercadoLibre. El modelo recalcula automáticamente cada noche; si acaba de sincronizar ventas nuevas, actualícelo con el botón.</p>
+        <p>Estimación de ventas para las próximas 8 semanas a partir del historial de MercadoLibre. El pronóstico se recalcula al pulsar «Recalcular ahora»: hágalo después de sincronizar ventas nuevas.</p>
         {fcGeneratedAt && (
           <span class="fc-meta">
             Última actualización: {new Date(fcGeneratedAt + " UTC").toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
@@ -52,7 +56,9 @@ const fmtWeek = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("es-
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
         <div style="display:flex;gap:8px;align-items:center">
-          <button id="btn-demo-sale" class="btn-demo" type="button">+ Simular venta</button>
+          {demoSaleEnabled && (
+            <button id="btn-demo-sale" class="btn-demo" type="button">+ Simular venta</button>
+          )}
           <button id="btn-recalc" class="btn-recalc" type="button">Recalcular ahora</button>
         </div>
         <span id="fc-status" class="fc-status"></span>
@@ -62,8 +68,7 @@ const fmtWeek = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("es-
     {(!fcRevenue && fcUnits.length === 0) && (
       <div class="stat-card">
         <p class="stat-empty">
-          Aún no hay pronóstico. Pulse <strong>«Recalcular ahora»</strong> o espere a la corrida automática nocturna.
-          Requiere ventas registradas en MercadoLibre.
+          Aún no hay pronóstico. Pulse <strong>«Recalcular ahora»</strong>; requiere ventas registradas en MercadoLibre.
         </p>
       </div>
     )}

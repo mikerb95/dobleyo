@@ -86,6 +86,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                 <div class="modal-section">
                     <div class="modal-section-title">Actualizar estado</div>
                     <div class="status-form">
+                        <label class="sr-only" for="newStatus">Nuevo estado</label>
                         <select id="newStatus" class="ped-input">
                             <option value="pending_payment">Pendiente de pago</option>
                             <option value="paid">Pagado</option>
@@ -95,7 +96,20 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                             <option value="cancelled">Cancelado</option>
                             <option value="refunded">Reembolsado</option>
                         </select>
-                        <button class="btn btn-primary" id="btnSaveStatus" type="button">Guardar</button>
+                        <div class="status-effects" id="statusEffects" role="status" hidden>
+                            <p class="status-effects-text" id="statusEffectsText"></p>
+                            <div class="status-field" id="refundField" hidden>
+                                <label for="refundReference">Referencia del reembolso en la pasarela <span class="required">*</span></label>
+                                <input id="refundReference" class="ped-input" type="text" maxlength="120" autocomplete="off" placeholder="Número de la devolución en ePayco o Wompi" />
+                            </div>
+                            <div class="status-field" id="reasonField" hidden>
+                                <label for="statusReason" id="statusReasonLabel">Motivo</label>
+                                <input id="statusReason" class="ped-input" type="text" maxlength="500" autocomplete="off" />
+                            </div>
+                        </div>
+                        <div class="status-actions">
+                            <button class="btn btn-primary" id="btnSaveStatus" type="button">Guardar</button>
+                        </div>
                     </div>
                     <div class="save-msg" id="saveMsg"></div>
                 </div>
@@ -153,6 +167,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         let currentPage = 0;
         let totalOrders = 0;
         let currentRef = "";
+        let currentStatus = "";
 
         const getFilters = () => ({
             status: (document.getElementById("fStatus") as HTMLSelectElement)
@@ -288,11 +303,14 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         // ── Modal ─────────────────────────────────────────────────
         function openModal(ref: string, status: string, order: any) {
             currentRef = ref;
+            currentStatus = status;
             document.getElementById("modalTitle")!.textContent =
                 `Pedido ${ref}`;
             (document.getElementById("newStatus") as HTMLSelectElement).value =
                 status;
             document.getElementById("saveMsg")!.textContent = "";
+            resetStatusFields();
+            renderStatusEffects();
 
             const fields: [string, string][] = [
                 ["Referencia", order?.reference ?? ref],
@@ -331,18 +349,102 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                 document.getElementById("modalBack")!.classList.remove("open");
         });
 
+        // ── Consecuencias del cambio de estado ───────────────────
+        // Cancelar, reembolsar y marcar como pagado mueven stock o le escriben
+        // al cliente: se explica antes de guardar y el botón dice qué se confirma.
+        // Reembolsado exige la referencia de la devolución hecha en la pasarela
+        // (el sistema no devuelve dinero) y Pagado a mano exige un motivo.
+        type StatusEffect = {
+            text: string;
+            action: string;
+            needsReference?: boolean;
+            reason?: "required" | "optional";
+        };
+        const STATUS_EFFECTS: Record<string, StatusEffect> = {
+            cancelled: {
+                text: "Si el stock ya se había descontado, vuelve al inventario. El cliente recibe un correo que avisa la cancelación.",
+                action: "Confirmar cancelación",
+                reason: "optional",
+            },
+            refunded: {
+                text: "El sistema no devuelve el dinero: haga primero la devolución en el panel de la pasarela de pagos. Al confirmar, el stock vuelve al inventario y el cliente recibe un correo que dice que el reembolso ya se procesó.",
+                action: "Confirmar reembolso",
+                needsReference: true,
+                reason: "optional",
+            },
+            paid: {
+                text: "Marcarlo como pagado a mano descuenta el stock sin la verificación de la pasarela. Úselo solo si confirmó el pago por otro medio.",
+                action: "Confirmar pago manual",
+                reason: "required",
+            },
+            delivered: {
+                text: "El cliente recibe un correo que avisa la entrega.",
+                action: "Guardar",
+            },
+        };
+
+        function selectedStatus(): string {
+            return (document.getElementById("newStatus") as HTMLSelectElement).value;
+        }
+
+        function resetStatusFields() {
+            (document.getElementById("refundReference") as HTMLInputElement).value = "";
+            (document.getElementById("statusReason") as HTMLInputElement).value = "";
+        }
+
+        function renderStatusEffects() {
+            const status = selectedStatus();
+            const effect = status !== currentStatus ? STATUS_EFFECTS[status] : undefined;
+            const box = document.getElementById("statusEffects") as HTMLElement;
+            const btn = document.getElementById("btnSaveStatus") as HTMLButtonElement;
+            box.hidden = !effect;
+            btn.textContent = effect?.action ?? "Guardar";
+            if (!effect) return;
+            document.getElementById("statusEffectsText")!.textContent = effect.text;
+            (document.getElementById("refundField") as HTMLElement).hidden = !effect.needsReference;
+            (document.getElementById("reasonField") as HTMLElement).hidden = !effect.reason;
+            const reasonLabel = document.getElementById("statusReasonLabel")!;
+            reasonLabel.textContent = effect.reason === "required" ? "Motivo del pago manual " : "Motivo (opcional)";
+            if (effect.reason === "required") {
+                const mark = document.createElement("span");
+                mark.className = "required";
+                mark.textContent = "*";
+                reasonLabel.append(mark);
+            }
+        }
+
+        document.getElementById("newStatus")?.addEventListener("change", () => {
+            document.getElementById("saveMsg")!.textContent = "";
+            renderStatusEffects();
+        });
+
         // Save status
         document
             .getElementById("btnSaveStatus")
             ?.addEventListener("click", async () => {
                 if (!currentRef) return;
-                const status = (
-                    document.getElementById("newStatus") as HTMLSelectElement
-                ).value;
+                const status = selectedStatus();
+                const effect = status !== currentStatus ? STATUS_EFFECTS[status] : undefined;
+                const refundReference = (document.getElementById("refundReference") as HTMLInputElement).value.trim();
+                const reason = (document.getElementById("statusReason") as HTMLInputElement).value.trim();
                 const btn = document.getElementById(
                     "btnSaveStatus",
                 ) as HTMLButtonElement;
                 const msg = document.getElementById("saveMsg")!;
+                msg.style.color = "var(--danger)";
+
+                if (effect?.needsReference && !refundReference) {
+                    msg.textContent = "Indique la referencia de la devolución hecha en la pasarela.";
+                    (document.getElementById("refundReference") as HTMLInputElement).focus();
+                    return;
+                }
+                if (effect?.reason === "required" && !reason) {
+                    msg.textContent = "Indique el motivo del pago manual.";
+                    (document.getElementById("statusReason") as HTMLInputElement).focus();
+                    return;
+                }
+
+                const actionLabel = btn.textContent;
                 btn.disabled = true;
                 btn.textContent = "Guardando...";
                 msg.textContent = "";
@@ -355,11 +457,17 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                             method: "PATCH",
                             credentials: "include",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ status }),
+                            body: JSON.stringify({
+                                status,
+                                ...(effect?.needsReference ? { refundReference } : {}),
+                                ...(effect?.reason && reason ? { reason } : {}),
+                            }),
                         },
                     );
                     const data = await res.json();
-                    if (!res.ok) throw new Error(data.error ?? "Error");
+                    if (!res.ok) throw new Error(data.error ?? data.errors?.[0]?.msg ?? "Error");
+                    currentStatus = status;
+                    resetStatusFields();
                     msg.textContent = "Estado actualizado.";
                     msg.style.color = "var(--ok)";
                     // Refresh table
@@ -369,7 +477,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                     msg.style.color = "var(--danger)";
                 } finally {
                     btn.disabled = false;
-                    btn.textContent = "Guardar";
+                    btn.textContent = actionLabel ?? "Guardar";
+                    renderStatusEffects();
                 }
             });
 
@@ -447,11 +556,24 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
   .pg-pedidos .detail-value { color: var(--color-text); text-align: right; max-width: 60%; word-break: break-word; }
   .pg-pedidos .modal-section { margin-top: 20px; }
   .pg-pedidos .modal-section-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
-  .pg-pedidos .status-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .pg-pedidos .status-form select {
-    flex: 1; min-width: 160px; height: 36px; padding: 0 10px;
+  .pg-pedidos .status-form { display: flex; flex-direction: column; gap: 10px; }
+  .pg-pedidos .status-form select,
+  .pg-pedidos .status-field input {
+    width: 100%; height: 36px; padding: 0 10px;
     border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
     background: var(--paper); color: var(--color-text); font: inherit; font-size: 13px;
   }
+  .pg-pedidos .status-effects {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 12px; border: 1px solid var(--c-warning-border);
+    border-radius: var(--radius-sm); background: var(--c-warning-bg);
+  }
+  .pg-pedidos .status-effects[hidden],
+  .pg-pedidos .status-field[hidden] { display: none; }
+  .pg-pedidos .status-effects-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-text); }
+  .pg-pedidos .status-field { display: flex; flex-direction: column; gap: 4px; }
+  .pg-pedidos .status-field label { font-size: 12px; font-weight: 600; color: var(--color-text); }
+  .pg-pedidos .status-field .required { color: var(--danger); }
+  .pg-pedidos .status-actions { display: flex; justify-content: flex-end; }
   .pg-pedidos .save-msg { font-size: 12px; margin-top: 8px; }
 </style>
