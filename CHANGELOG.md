@@ -2,6 +2,50 @@
 
 ---
 
+## 2026-12-22: Panel de administración: riesgos, menú por tareas, celular, sesión y Resumen con ventas pagadas (Agente: Claude)
+
+### Contexto
+El usuario revisó el informe de mejoras del panel y pidió implementar ya cuatro grupos: correcciones de riesgo, celular y accesibilidad, Resumen confiable, y sesión y velocidad. Aprobó cerrar el panel a solo admin y el menú por tareas. Decidió que los ingresos cuenten solo ventas pagadas y que el "Módulo Python" se llame "Análisis de demanda". Quitar el respaldo desde el panel y agrupar las páginas del SENA quedan como están.
+
+### Correcciones de riesgo
+- **Pedidos**: marcar un pedido como reembolsado pide la referencia de la devolución hecha en la pasarela, y marcarlo pagado a mano pide el motivo. Los dos datos quedan en la auditoría, no en las notas del cliente. El modal explica qué hace cada estado (el sistema no devuelve dinero) y el correo de estado sale con `runInBackground`. Largo máximo de 120 y 500 caracteres. 7 pruebas.
+- **Venta simulada**: `POST /api/ml/forecast/demo-sale` responde 403 en producción porque escribía en `sales_tracking`, junto a las ventas reales. El botón "Simular venta" solo sale en desarrollo. 2 pruebas.
+- **Usuarios**: el rol se valida contra la lista de roles, la contraseña temporal sale de `crypto.randomBytes` (antes `Math.random`), eliminar un usuario queda en la auditoría y se quitaron logs con datos personales. 6 pruebas.
+- **Etiquetas**: con `SHOW_TRACEABILITY` apagada no se ofrece ni se imprime el QR. Antes salía marcado por defecto y llevaba a una página que redirige a la tienda. El enlace del QR usa el dominio del sitio, no el de la pestaña.
+- **Escape de datos**: `src/lib/html.ts` con `esc()` y `safeUrl()`, con pruebas. Se aplicó a lo que se pinta con `innerHTML` desde la base o desde fuentes externas en Ubicaciones, Conteo cíclico, Almacén tostado, Costeo, Precio FNC (sucursal y enlace del boletín) y Catación.
+- **Pronóstico**: Análisis de demanda y Estadísticas explican que el pronóstico se recalcula al pulsar "Recalcular ahora".
+
+### Menú y acceso
+- **Panel solo para admin**: `middleware.ts` y `AdminLayout` dejan entrar solo al rol admin. El ingreso del panel ya no ofrece la entrada de caficultor. El código de ese rol sigue igual (sus ítems del menú quedan ocultos).
+- **Menú por tareas**: Ventas, Producción (con "Registros por etapa" plegable), Inventario y bodega, Finanzas, Clientes y contenido y Administración. Entran cuatro páginas que no tenían enlace: Registrar venta externa, Ingreso de productos, Libro de transacciones y Valor de inventario. "Módulo Python" pasa a "Análisis de demanda", "Demanda" a "Gestión de demanda" (su título) y "Ventas" a "Ventas en MercadoLibre", que es lo que muestra esa página. Análisis y Gestión de demanda quedan en Producción; Presupuesto y Devtools, en Administración.
+
+### Celular y accesibilidad
+- Debajo de 768 px los campos van a 16 px (iOS deja de ampliar la página al enfocarlos) y los botones, chips y controles segmentados a 44 px de alto. En el cajón del menú (debajo de 1024 px) los ítems y los botones de la barra miden 44 px.
+- Enlace "Saltar al contenido", `aria-expanded` en el botón del menú y en el de usuario, Escape cierra el menú o el desplegable y devuelve el foco, `aria-current` en la página activa e íconos decorativos con `aria-hidden`.
+
+### Sesión y velocidad
+- La página ya no arranca oculta (`body { visibility: hidden }`): el middleware verifica la sesión antes de servirla. El chequeo en el navegador carga el usuario con un tiempo límite de 10 s y no manda al ingreso por una red lenta.
+- `auth-refresh.js` va en el `<head>` del panel con `data-session-fetch`. Una llamada a `/api/` que responde 401 renueva la sesión y se repite una vez, y al volver a la pestaña después de 10 min se renueva antes de pedir datos. Las renovaciones van de a una, también entre pestañas (Web Locks): el servidor rota el refresh token y, si le llegaban dos a la vez, cerraba la sesión. `src/lib/api.js` usa esa misma renovación.
+
+### Resumen con ventas pagadas
+- `GET /api/dashboard/summary` y `/kpis` suman solo ventas pagadas de los tres canales. Tienda web: pagadas, en preparación, enviadas o entregadas; contraentrega solo entregada o marcada pagada; solo pedidos en COP. MercadoLibre: `paid` y `partially_refunded`. Ventas externas: `completada`. Antes sumaban todo `sales_tracking` (canceladas incluidas) y no veían la tienda ni las ventas externas.
+- Filtro por canal (`channel=all|web|ml|external`), reparto de ingresos por canal y estados de los tres canales agrupados (incluye "Contraentrega por cobrar").
+- Producción desde el pipeline real: café verde y tostado en bodega (`storage_quants`, kg y lotes), unidades empacadas del periodo, puntaje SCA de las cataciones del periodo y la serie de cosechas y tostiones. Antes leía la tabla `lots`.
+- Las fechas y formatos de periodo van como parámetros de la consulta.
+- 9 pruebas nuevas que corren el SQL real contra SQLite en memoria.
+
+### Verificación
+- `vitest`: 54 archivos, 631 pruebas.
+- Navegador (Playwright, con la API respondida en la prueba para no consultar la base): menú en escritorio y celular, cajón con Escape y foco, campos a 16 px y botones a 44 px en celular, enlace de salto, Etiquetas sin QR y Resumen con filtro de canal. Las 13 páginas tocadas cargan sin errores de JavaScript y un mensaje de error con HTML no se ejecuta.
+- `astro check`: sin errores nuevos de fondo. Suma 6 del mismo tipo que los 135 que ya existen por importar con extensión `.ts` (la convención del repo, que no tiene `tsconfig.json`).
+
+### Pendiente
+- `POST /api/auth/refresh` sigue borrando las cookies cuando le llega una renovación concurrente dentro del minuto de gracia (DEBT-025). El navegador ya no las manda a la vez.
+- Ventas en MercadoLibre sigue siendo solo de ese canal; un análisis de ventas de los tres canales queda para después.
+- Varias rutas de la API siguen aceptando el rol caficultor (DEBT-022), aunque ese rol ya no entra al panel.
+
+---
+
 ## 2026-12-21: Verificación a fondo de superficies y texturas: peso, primer pintado, contraste real y foco (Agente: Claude)
 
 ### Contexto

@@ -1,0 +1,493 @@
+---
+/**
+ * Cuerpo de "Rastrea tu envío" (/rastrea-tu-envio) y "Track your order"
+ * (/en/track). El buscador es una etiqueta kraft cosida, como el rótulo de un
+ * costal: es la pieza con carácter de la página; lo demás queda sobrio.
+ *
+ * Todo lo que depende del envío lo pinta src/scripts/tracking/track.ts desde
+ * /api/tracking. Los íconos del resultado salen de los <template data-trk-icon>
+ * (Icon.astro es el único medio para íconos). Estilos globales con prefijo
+ * .trk porque el resultado se arma con innerHTML.
+ */
+import Icon from "./Icon.astro";
+import SectionBranch from "./textures/SectionBranch.astro";
+
+interface Props {
+  lang?: "es" | "en";
+}
+
+const { lang = "es" } = Astro.props;
+const WHATSAPP_URL = "https://wa.me/573204981580";
+
+const copy = {
+  es: {
+    title: "Rastrea tu envío",
+    lede: "Escribe el número de guía o el de tu pedido y mira dónde va, quién lo tiene y si ya llegó.",
+    fieldLabel: "Número de guía o de pedido",
+    placeholder: "Ej.: 240041234567 o DY-…",
+    hint: "La guía llega en el correo de despacho. El número de pedido empieza por DY-.",
+    submit: "Rastrear",
+    param: "numero",
+    helpTitle: "¿Dónde encuentro el número?",
+    help: [
+      { icon: "mail", title: "Número de guía", text: "Llega en el correo «Su pedido va en camino», apenas la transportadora recibe el paquete." },
+      { icon: "file-text", title: "Número de pedido", text: "Empieza por DY- y está en el correo de confirmación de compra. Sirve aunque el pedido aún no haya salido." },
+      { icon: "lock", title: "Mi cuenta", text: "Si compraste con tu cuenta, ahí están tus pedidos con su seguimiento.", link: { href: "/cuenta#pedidos", label: "Ir a Mi cuenta" } },
+    ],
+    whatsappLead: "¿No lo encuentras o algo no cuadra?",
+    whatsapp: "Escríbenos por WhatsApp",
+    noscript: "Para ver el seguimiento activa JavaScript en tu navegador. También puedes escribirnos por WhatsApp.",
+  },
+  en: {
+    title: "Track your order",
+    lede: "Enter your tracking number or your order number to see where it is, who has it and whether it arrived.",
+    fieldLabel: "Tracking or order number",
+    placeholder: "E.g. 240041234567 or DY-…",
+    hint: "The tracking number comes in the shipping email. Order numbers start with DY-.",
+    submit: "Track",
+    param: "number",
+    helpTitle: "Where do I find the number?",
+    help: [
+      { icon: "mail", title: "Tracking number", text: "It's in the shipping email, sent as soon as the courier picks up your package." },
+      { icon: "file-text", title: "Order number", text: "It starts with DY- and comes in your order confirmation email. It works even before your order ships." },
+      { icon: "lock", title: "Your account", text: "If you ordered while logged in, your orders and their tracking are there.", link: { href: "/account#orders", label: "Go to my account" } },
+    ],
+    whatsappLead: "Can't find it or something looks off?",
+    whatsapp: "Message us on WhatsApp",
+    noscript: "Turn on JavaScript in your browser to see tracking. You can also message us on WhatsApp.",
+  },
+}[lang];
+---
+
+<div class="trk" data-trk data-lang={lang} data-whatsapp={WHATSAPP_URL}>
+  <section class="trk-hero">
+    <h1>{copy.title}</h1>
+    <p class="trk-lede">{copy.lede}</p>
+
+    <form class="trk-label tex-host" method="get" role="search" data-trk-form>
+      <span class="tex tex--grain" aria-hidden="true"></span>
+      <span class="tex tex--stitch-top" aria-hidden="true"></span>
+      <label class="trk-label__title" for="trk-code">{copy.fieldLabel}</label>
+      <div class="trk-field">
+        <input
+          id="trk-code"
+          name={copy.param}
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          maxlength="60"
+          required
+          placeholder={copy.placeholder}
+          aria-describedby="trk-hint"
+          data-trk-input
+        />
+        <button class="btn trk-submit" type="submit" data-trk-submit>
+          <Icon name="search" size={18} />
+          <span data-trk-submit-label>{copy.submit}</span>
+        </button>
+      </div>
+      <p class="trk-hint" id="trk-hint">{copy.hint}</p>
+    </form>
+
+    <SectionBranch side="right" />
+  </section>
+
+  <p class="trk-status" data-trk-status role="status" aria-live="polite"></p>
+
+  <article class="trk-result" data-trk-result aria-live="polite" hidden></article>
+
+  <section class="trk-help" data-trk-help aria-labelledby="trk-help-title">
+    <h2 id="trk-help-title">{copy.helpTitle}</h2>
+    <ul class="trk-help__list">
+      {copy.help.map((item) => (
+        <li class="trk-help__item">
+          <Icon name={item.icon as "mail"} size={20} />
+          <div>
+            <h3>{item.title}</h3>
+            <p>
+              {item.text}
+              {item.link && <> <a href={item.link.href}>{item.link.label}</a></>}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p class="trk-help__wa">
+      <span>{copy.whatsappLead}</span>
+      <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+        <Icon name="whatsapp" size={18} />
+        {copy.whatsapp}
+      </a>
+    </p>
+  </section>
+
+  <noscript><p class="trk-noscript">{copy.noscript}</p></noscript>
+
+  <template data-trk-icon="check"><Icon name="check" size={18} /></template>
+  <template data-trk-icon="package"><Icon name="package" size={16} /></template>
+  <template data-trk-icon="truck"><Icon name="truck" size={16} /></template>
+  <template data-trk-icon="alert-triangle"><Icon name="alert-triangle" size={18} /></template>
+  <template data-trk-icon="whatsapp"><Icon name="whatsapp" size={18} /></template>
+</div>
+
+<style is:global>
+  .trk {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding-bottom: var(--space-16);
+    color: var(--espresso);
+  }
+  .trk [hidden] { display: none !important; }
+  .trk h1, .trk h2, .trk h3 { font-family: var(--font-body); color: var(--espresso); }
+
+  /* ── Encabezado y buscador ─────────────────────────────── */
+  .trk-hero {
+    position: relative;
+    isolation: isolate;
+    padding: var(--space-12) 0 var(--space-8);
+  }
+  .trk-hero h1 {
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin: 0 0 var(--space-3);
+  }
+  .trk-lede {
+    font-size: var(--text-lg);
+    line-height: 1.6;
+    color: var(--ink-muted);
+    max-width: 34rem;
+    margin: 0 0 var(--space-8);
+  }
+
+  /* Etiqueta kraft cosida: superficie opaca con grano y puntada arriba. */
+  .trk-label {
+    background: var(--kraft-band);
+    border-radius: var(--radius-md);
+    padding: calc(var(--space-6) + 0.9rem) var(--space-5) var(--space-5);
+    box-shadow: var(--shadow-md);
+  }
+  .trk-label__title {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--espresso);
+    margin-bottom: var(--space-2);
+  }
+  .trk-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .trk-field input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-body);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    color: var(--espresso);
+    background: var(--cream);
+    border: 1px solid rgba(var(--espresso-rgb), 0.3);
+    border-radius: var(--radius-sm);
+    padding: 0.8rem 1rem;
+  }
+  .trk-field input::placeholder {
+    color: var(--ink-muted);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  /* Sobre kraft el caramelo no llega a 3:1: el foco va en espresso. */
+  .trk-label input:focus-visible,
+  .trk-label .btn:focus-visible {
+    outline: 2px solid var(--espresso);
+    outline-offset: 2px;
+  }
+  .trk-submit {
+    justify-content: center;
+    font-size: var(--text-base);
+    padding: 0.85rem 1.5rem;
+  }
+  .trk-submit:disabled { opacity: 0.7; cursor: progress; }
+  .trk-hint {
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    color: var(--coffee-700);
+    margin: var(--space-3) 0 0;
+  }
+
+  .trk-status {
+    margin: var(--space-6) 0 0;
+    font-size: var(--text-base);
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+  .trk-status:empty { display: none; }
+  .trk-status[data-kind="error"] {
+    color: var(--espresso);
+    background: var(--danger-bg);
+    border-radius: var(--radius-md);
+    padding: var(--space-4) var(--space-5);
+  }
+
+  /* ── Resultado ─────────────────────────────────────────── */
+  .trk-result { margin-top: var(--space-10); }
+  .trk-result a { color: var(--caramel-deep); }
+
+  .trk-result__head {
+    margin: 0 calc(-1 * var(--space-3)) var(--space-6);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+  }
+  .trk-headline {
+    font-size: var(--text-3xl);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin: 0 0 var(--space-3);
+  }
+  .trk-headline:focus { outline: none; }
+  .trk-headline:focus-visible { outline: 2px solid var(--caramel); outline-offset: 4px; }
+  .trk-result__head.is-delivered .trk-headline { color: var(--leaf); }
+  .trk-result__head.is-stopped .trk-headline { color: var(--coffee-700); }
+  .trk-summary {
+    font-size: var(--text-lg);
+    line-height: 1.55;
+    max-width: 36rem;
+    margin: 0;
+  }
+  /* Cambió algo mientras la página estaba abierta: un solo destello. */
+  .trk-result__head.is-updated { animation: trk-updated 1.4s var(--ease); }
+  @keyframes trk-updated {
+    from { background: rgba(var(--caramel-rgb), 0.16); }
+    to { background: transparent; }
+  }
+
+  /* Recorrido: lo andado es una línea caramelo; lo que falta, puntada de costal. */
+  .trk-route {
+    list-style: none;
+    margin: 0 0 var(--space-8);
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .trk-route__stop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    text-align: center;
+    min-width: 0;
+  }
+  .trk-route__stop + .trk-route__stop::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    right: 50%;
+    width: 100%;
+    height: 8px;
+    transform: translateY(-50%);
+    background: rgba(var(--espresso-rgb), 0.38);
+    -webkit-mask: var(--tex-stitch) 0 50% / 14px 8px repeat-x;
+    mask: var(--tex-stitch) 0 50% / 14px 8px repeat-x;
+  }
+  .trk-route__stop.is-done::before,
+  .trk-route__stop.is-current::before {
+    height: 2px;
+    background: var(--caramel);
+    -webkit-mask: none;
+    mask: none;
+  }
+  .trk-route__dot {
+    position: relative;
+    z-index: 1;
+    width: 12px;
+    height: 12px;
+    margin-top: 8px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 2px solid rgba(var(--espresso-rgb), 0.38);
+  }
+  .trk-route__stop.is-done .trk-route__dot { background: var(--caramel); border-color: var(--caramel); }
+  .trk-route__pin {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--caramel);
+    color: var(--cream);
+    box-shadow: 0 0 0 4px rgba(var(--caramel-rgb), 0.18);
+  }
+  .is-delivered ~ .trk-route .trk-route__pin { background: var(--leaf); box-shadow: 0 0 0 4px var(--leaf-bg); }
+  .trk-route__label {
+    font-size: 0.72rem;
+    line-height: 1.25;
+    color: var(--ink-muted);
+    padding: 0 2px;
+  }
+  .trk-route__stop.is-done .trk-route__label { color: var(--espresso); }
+  .trk-route__stop.is-current .trk-route__label { color: var(--espresso); font-weight: 700; }
+
+  .trk-issue {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-6);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md);
+    background: var(--danger-bg);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+  .trk-issue svg { color: var(--danger); margin-top: 1px; }
+
+  .trk-facts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4) var(--space-6);
+    margin: 0 0 var(--space-8);
+    padding: var(--space-5) 0;
+    border-block: 1px solid rgba(var(--espresso-rgb), 0.12);
+  }
+  .trk-facts dt { font-size: var(--text-sm); color: var(--ink-muted); margin: 0 0 2px; }
+  .trk-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .trk-facts__link { display: block; width: fit-content; margin-top: 2px; font-size: var(--text-sm); font-weight: 500; }
+  .trk-num { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+  /* Recibido */
+  .trk-receipt {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-8);
+    padding: var(--space-6);
+    border-radius: var(--radius-lg);
+    background: var(--linen);
+  }
+  .trk-receipt h3 { font-size: var(--text-xl); font-weight: 700; margin: 0 0 var(--space-2); }
+  .trk-receipt h3:focus { outline: none; }
+  .trk-receipt p { margin: 0; line-height: 1.55; color: var(--coffee-700); }
+  .trk-receipt.is-confirmed { background: var(--leaf-bg); }
+  .trk-receipt__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--cream);
+    color: var(--leaf);
+  }
+  .trk-receipt__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+  .trk-receipt .btn.outline { color: var(--espresso); border-color: rgba(var(--espresso-rgb), 0.35); }
+  .trk-receipt .btn:focus-visible { outline: 2px solid var(--espresso); outline-offset: 2px; }
+  .trk-receipt__small { font-size: var(--text-sm); margin-top: var(--space-3) !important; }
+  .trk-receipt__error { color: var(--danger) !important; font-size: var(--text-sm); margin-top: var(--space-3) !important; }
+  .trk-receipt__error:empty { display: none; }
+  .trk-report { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+  .trk-report label { font-size: var(--text-sm); font-weight: 600; color: var(--espresso); }
+  .trk-report textarea {
+    font: inherit;
+    font-size: var(--text-base);
+    color: var(--espresso);
+    background: var(--cream);
+    border: 1px solid rgba(var(--espresso-rgb), 0.3);
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 0.8rem;
+    resize: vertical;
+  }
+  .trk-report textarea:focus-visible { outline: 2px solid var(--espresso); outline-offset: 2px; }
+
+  /* Movimientos */
+  .trk-moves h3 { font-size: var(--text-lg); font-weight: 700; margin: 0 0 var(--space-4); }
+  .trk-moves__list { list-style: none; margin: 0; padding: 0; }
+  .trk-moves__list li { position: relative; padding: 0 0 var(--space-5) var(--space-6); }
+  .trk-moves__list li::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 0.42rem;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: rgba(var(--espresso-rgb), 0.3);
+  }
+  .trk-moves__list li:first-child::before { background: var(--caramel); box-shadow: 0 0 0 3px rgba(var(--caramel-rgb), 0.2); }
+  .trk-moves__list li::after {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 1.1rem;
+    bottom: 0.1rem;
+    width: 1px;
+    background: rgba(var(--espresso-rgb), 0.15);
+  }
+  .trk-moves__list li:last-child::after { display: none; }
+  .trk-moves__title { margin: 0; font-weight: 600; line-height: 1.4; }
+  .trk-moves__detail, .trk-moves__date { margin: 2px 0 0; font-size: var(--text-sm); color: var(--ink-muted); }
+  .trk-moves__date { font-variant-numeric: tabular-nums; }
+  .trk-moves__empty { margin: 0; color: var(--ink-muted); }
+
+  .trk-live {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: var(--space-6) 0 0;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+  .trk-live__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--leaf); transform: translateY(-1px); }
+  .trk-help-line { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--ink-muted); }
+
+  /* ── Ayuda (sin búsqueda) ──────────────────────────────── */
+  .trk-help { margin-top: var(--space-12); }
+  .trk-help h2 { font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--space-5); }
+  .trk-help__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+  .trk-help__item { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; }
+  .trk-help__item > svg { color: var(--caramel-deep); margin-top: 2px; }
+  .trk-help__item h3 { font-size: var(--text-base); font-weight: 700; margin: 0 0 var(--space-1); }
+  .trk-help__item p { margin: 0; font-size: var(--text-sm); line-height: 1.55; color: var(--ink-muted); }
+  .trk-help a { color: var(--caramel-deep); font-weight: 600; }
+  .trk-help__wa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-8) 0 0;
+  }
+  .trk-help__wa a { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .trk-noscript { margin-top: var(--space-6); color: var(--ink-muted); }
+
+  @media (min-width: 480px) {
+    .trk-field { flex-direction: row; }
+    .trk-route__label { font-size: 0.8rem; }
+    .trk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 768px) {
+    .trk-hero { padding: var(--space-16) 0 var(--space-10); }
+    .trk-label { padding: calc(var(--space-8) + 0.9rem) var(--space-8) var(--space-8); }
+    .trk-help__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
+    .trk-help__item { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .trk-result__head.is-updated { animation: none; }
+  }
+</style>
+
+<script>
+  import "../scripts/tracking/track.ts";
+</script>

@@ -278,7 +278,7 @@ async function productionSummary(days, pattern) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// GET /api/dashboard/kpis — KPIs con tendencia (delta vs período anterior) y
+// GET /api/dashboard/kpis: KPIs con tendencia (delta vs período anterior) y
 // sparkline (últimos 14 días). Ventas pagadas de los tres canales. Lo usa la
 // app móvil.
 // ──────────────────────────────────────────────────────────────────────────
