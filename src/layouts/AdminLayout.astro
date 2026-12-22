@@ -400,10 +400,11 @@ const pageClass = `pg-${pageSlug.replace(/[^a-z0-9-]/gi, "")}`;
         .btn, .btn-sm, .seg > button, .chip { min-height: 44px; }
 
         /* iOS amplía la página al enfocar un campo con letra menor a 16 px.
-           El selector es largo a propósito: les gana a los estilos de cada página. */
-        body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
-        body select,
-        body textarea { font-size: 16px; }
+           !important a propósito: cada página fija el tamaño de sus campos y
+           esta corrección tiene que ganarles a todas en el celular. */
+        input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+        select,
+        textarea { font-size: 16px !important; }
       }
 
       /* Enlace para saltar el menú con teclado (la base está en styles.css). */

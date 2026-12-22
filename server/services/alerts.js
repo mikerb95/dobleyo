@@ -101,6 +101,21 @@ export function notifyShippingIssue({ reference, customerName, guideNumber, stat
   });
 }
 
+/**
+ * La transportadora dio el pedido por entregado y el cliente reporta que no le
+ * llegó. Toca reclamar a la transportadora y contactar al cliente.
+ */
+export function notifyReceiptProblem({ reference, customerName, guideNumber, carrier, note }) {
+  const envio = [carrier, guideNumber ? `guía ${guideNumber}` : null].filter(Boolean).join(', ');
+  sendNtfyAsync({
+    title:    `Pedido no recibido · ${reference}`,
+    message:  `${customerName || 'Cliente'} dice que no le llegó el pedido${envio ? ` (${envio})` : ''}.${note ? `\nComentario: ${note}` : ''}\nLa transportadora lo reporta como entregado: abra un reclamo y contacte al cliente.`,
+    priority: 5,
+    tags:     ['package', 'rotating_light'],
+    click:    `${SITE_URL}/admin/envios`,
+  });
+}
+
 // ── Suscripciones ───────────────────────────────────────────────────────────
 
 /**

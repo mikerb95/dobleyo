@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { logger } from '../logger.js';
 import { query } from '../db.js';
+import { trackingPageUrl } from '../utils/trackingLink.js';
 
 // Servicio central de correo (Resend).
 //
@@ -447,7 +448,7 @@ export const sendShippingNotificationEmail = async (email, customerName, shipmen
           ['Número de guía', esc(guideNumber || 'Pendiente')],
         ])}
         ${isCod ? note(`<strong>Pago contraentrega:</strong> tenga disponibles ${cop(collectionValue)} al recibir su pedido.`) : ''}
-        ${button(trackingUrl || `${SITE_URL}/confirmacion?ref=${encodeURIComponent(reference)}`, 'Seguir mi pedido')}
+        ${button(trackingUrl || trackingPageUrl(reference), 'Seguir mi pedido')}
         ${small('Si tiene preguntas sobre su envío, responda este correo.')}
       `,
     }),
@@ -463,7 +464,7 @@ const WHATSAPP_URL = process.env.WHATSAPP_URL || 'https://wa.me/573204981580';
  * corrija antes de que el paquete se devuelva. Un correo por novedad distinta.
  */
 export const sendShippingIssueEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, issue, address }) => {
-  const trackUrl = `${SITE_URL}/confirmacion?ref=${encodeURIComponent(reference)}`;
+  const trackUrl = trackingPageUrl(reference);
   return sendEmail({
     to: email,
     subject: `Novedad en la entrega de su pedido ${reference}`,
@@ -485,6 +486,52 @@ export const sendShippingIssueEmail = async (email, customerName, { reference, g
         ${p('Si algún dato está mal o falta una indicación (apartamento, torre, barrio o punto de referencia), escríbanos por WhatsApp o responda este correo y lo gestionamos con la transportadora.')}
         ${button(WHATSAPP_URL, 'Escribir por WhatsApp')}
         ${small(`También puede seguir su pedido en <a href="${trackUrl}" style="color:${C.caramel};">esta página</a>.`)}
+      `,
+    }),
+  });
+};
+
+/** Fecha corta en hora de Colombia ("22 de diciembre"). Acepta fechas de SQLite (UTC). */
+function deliveryDate(raw) {
+  if (!raw) return '';
+  const text = String(raw);
+  const d = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(text) ? `${text.replace(' ', 'T')}Z` : text);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long' });
+}
+
+/**
+ * La transportadora reporta el pedido como entregado. Pide al cliente que
+ * confirme el recibido con un clic (enlace firmado, sin iniciar sesión) o que
+ * avise si no le llegó. Un solo correo por pedido.
+ */
+export const sendOrderDeliveredEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, deliveredAt }) => {
+  const confirmUrl = trackingPageUrl(reference);
+  const hasKey = confirmUrl.includes('clave=');
+  const carrier = deliveryCompanyName || 'La transportadora';
+  const date = deliveryDate(deliveredAt);
+  return sendEmail({
+    to: email,
+    subject: `Su pedido ${reference} fue entregado`,
+    category: 'order_delivered',
+    idempotencyKey: `order-delivered/${reference}`,
+    html: layout({
+      preheader: 'Confírmenos con un clic si ya lo tiene en sus manos.',
+      heading: 'Su pedido fue entregado',
+      body: `
+        ${p(greeting(customerName))}
+        ${p(`${esc(carrier)} reporta su pedido como entregado${date ? ` el ${esc(date)}` : ''}.`)}
+        ${infoBox([
+          ['Pedido', esc(reference)],
+          ...(deliveryCompanyName ? [['Transportadora', esc(deliveryCompanyName)]] : []),
+          ...(guideNumber ? [['Número de guía', esc(guideNumber)]] : []),
+        ], 'success')}
+        ${hasKey
+          ? p('¿Ya lo tiene en sus manos? Confírmelo con un clic. Si no le llegó, avísenos desde el mismo enlace y lo resolvemos con la transportadora.')
+          : p('Si no le llegó, avísenos y lo resolvemos con la transportadora.')}
+        ${button(confirmUrl, hasKey ? 'Confirmar que lo recibí' : 'Ver mi pedido')}
+        ${small(`¿No lo ha recibido? Escríbanos por <a href="${WHATSAPP_URL}" style="color:${C.caramel};">WhatsApp</a> o responda este correo.`)}
+        ${small(`Esperamos que disfrute cada taza. Cuando lo pruebe, cuéntenos qué le pareció en <a href="${SITE_URL}/cuenta#pedidos" style="color:${C.caramel};">su cuenta</a>.`)}
       `,
     }),
   });

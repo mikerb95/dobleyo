@@ -6,9 +6,21 @@ import { logger } from '../logger.js';
 import { query } from '../db.js';
 import { authenticateToken, requireRole } from '../auth.js';
 import { logAudit, logSystemAudit } from '../services/audit.js';
-import { sendShippingNotificationEmail, sendOrderStatusEmail, sendShippingIssueEmail } from '../services/email.js';
+import { sendShippingNotificationEmail, sendShippingIssueEmail } from '../services/email.js';
 import { sendConfirmationEmailForOrder, reconcilePendingPayments } from '../services/orderPayments.js';
 import { notifyShippingIssue } from '../services/alerts.js';
+import {
+    notifyShipmentDelivered,
+    retryDeliveredEmails,
+    custodySummary,
+    listDeliveries,
+    withCustody,
+    recordReceipt,
+    ReceiptError,
+} from '../services/shipmentTracking.js';
+import { custodyOf, journeyStage, sortEventsDesc } from '../utils/shipmentJourney.js';
+import { trackingPageUrl } from '../utils/trackingLink.js';
+import { runInBackground } from '../utils/background.js';
 import {
     FREE_SHIPPING_FROM_COP,
     FLAT_SHIPPING_COP,
@@ -84,16 +96,18 @@ const webhookLimiter = rateLimit({
     keyGenerator: ipKeyGenerator,
 });
 
-// Correo de "pedido entregado" al cliente. Fire-and-forget: el tracking no debe
-// fallar por un correo. La idempotencia de Resend evita duplicados si el webhook y
-// el sondeo detectan la entrega casi al mismo tiempo.
-function notifyDelivered(shipment) {
-    if (!shipment?.customer_email) return;
-    sendOrderStatusEmail(shipment.customer_email, shipment.customer_name, {
-        reference: shipment.reference,
-        status: 'delivered',
-    }).catch((err) => logger.error({ err, reference: shipment.reference }, '[Shipping] Error enviando correo de entrega'));
+// Pedido entregado: guarda la fecha y manda el correo que pide confirmar el
+// recibido (server/services/shipmentTracking.js). Corre después de responder,
+// con waitUntil; el tracking no falla por un correo. La marca
+// delivery_email_sent_at evita duplicados si el webhook y el sondeo detectan la
+// entrega a la vez o si el estado oscila.
+function notifyDelivered(shipmentId) {
+    notifyShipmentDelivered(shipmentId);
 }
+
+// Página de seguimiento del pedido con la clave para confirmar el recibido.
+// Los pedidos en USD vienen del sitio en inglés.
+const trackingPageFor = (order) => trackingPageUrl(order.reference, { lang: order.currency === 'USD' ? 'en' : 'es' });
 
 function handleMipaqueteError(res, err, fallbackMsg) {
     if (err instanceof MipaqueteConfigError || err instanceof InterConfigError || err instanceof EnviaConfigError) {
@@ -232,17 +246,16 @@ shippingRouter.post('/:orderId/dispatch-manual',
             await query(`UPDATE customer_orders SET status = 'shipped' WHERE id = ? AND status NOT IN ('delivered','cancelled','refunded')`, [order.id]);
             await logAudit(req.user.id, 'create', 'shipments', shipmentId, { orderId: order.id, carrierName, guideNumber, manual: true, comments });
 
-            const confirmUrl = order.currency === 'USD'
-                ? `https://en.dobleyo.cafe/confirmation?ref=${order.reference}`
-                : `${SITE_URL}/confirmacion?ref=${order.reference}`;
-            sendShippingNotificationEmail(order.customer_email, order.customer_name, {
+            // El botón del correo lleva a la página de seguimiento de DobleYo; la URL
+            // de la transportadora (si la escribió el admin) queda solo en el correo.
+            runInBackground(sendShippingNotificationEmail(order.customer_email, order.customer_name, {
                 reference: order.reference,
                 guideNumber,
                 deliveryCompanyName: carrierName,
-                trackingUrl: trackingUrl || confirmUrl,
+                trackingUrl: trackingUrl || trackingPageFor(order),
                 isCod: false,
                 collectionValue: 0,
-            }).catch((err) => logger.error({ err }, '[Shipping] Error enviando email de despacho manual'));
+            }), 'el correo de despacho manual');
 
             return res.status(201).json({ success: true, data: { shipmentId, guideNumber, carrierName } });
         } catch (err) {
@@ -651,14 +664,14 @@ shippingRouter.post('/create',
             if (guideNumber) {
                 await query(`UPDATE customer_orders SET status = 'shipped' WHERE id = ? AND status NOT IN ('delivered','cancelled','refunded')`, [orderId]);
                 await query(`UPDATE shipments SET guide_notified_at = datetime('now') WHERE id = ?`, [shipmentId]);
-                sendShippingNotificationEmail(order.customer_email, order.customer_name, {
+                runInBackground(sendShippingNotificationEmail(order.customer_email, order.customer_name, {
                     reference: order.reference,
                     guideNumber,
                     deliveryCompanyName: req.body.deliveryCompanyName || '',
-                    trackingUrl: `${SITE_URL}/confirmacion?ref=${order.reference}`,
+                    trackingUrl: trackingPageFor(order),
                     isCod: paymentMode === 'cod',
                     collectionValue: paymentMode === 'cod' ? declaredValueCop : 0,
-                }).catch((err) => logger.error({ err }, '[Shipping] Error enviando email de despacho'));
+                }), 'el correo de despacho');
             }
 
             return res.status(201).json({ success: true, data: { shipmentId, mpCode, guideNumber, pdfUrls } });
@@ -742,14 +755,14 @@ async function createInterShipment(req, res, { order, shipmentId, collectionValu
         collectionValueCop, quotedShippingCostCop, actualCost, weightKg, destinyDaneCode, pickupCode,
     });
 
-    sendShippingNotificationEmail(order.customer_email, order.customer_name, {
+    runInBackground(sendShippingNotificationEmail(order.customer_email, order.customer_name, {
         reference: order.reference,
         guideNumber,
         deliveryCompanyName: 'Interrapidísimo',
-        trackingUrl: trackingUrlForGuide(guideNumber),
+        trackingUrl: trackingPageFor(order),
         isCod: paymentMode === 'cod',
         collectionValue: collectionValueCop,
-    }).catch((err) => logger.error({ err }, '[Shipping] Error enviando email de despacho (Inter)'));
+    }), 'el correo de despacho (Inter)');
 
     return res.status(201).json({
         success: true,
@@ -828,14 +841,14 @@ async function createEnviaShipment(req, res, { order, shipmentId, collectionValu
         paymentMode, collectionValueCop, quotedShippingCostCop, actualCost: label.totalPrice, weightKg, destinyDaneCode, pickupCode,
     });
 
-    sendShippingNotificationEmail(order.customer_email, order.customer_name, {
+    runInBackground(sendShippingNotificationEmail(order.customer_email, order.customer_name, {
         reference: order.reference,
         guideNumber: label.trackingNumber,
         deliveryCompanyName,
-        trackingUrl: label.trackUrl || `${SITE_URL}/confirmacion?ref=${order.reference}`,
+        trackingUrl: trackingPageFor(order),
         isCod: paymentMode === 'cod',
         collectionValue: collectionValueCop,
-    }).catch((err) => logger.error({ err }, '[Shipping] Error enviando email de despacho (Envia)'));
+    }), 'el correo de despacho (Envia)');
 
     return res.status(201).json({
         success: true,
@@ -1095,9 +1108,10 @@ function handleShippingIssue(shipment, ev, { guideNumber, deliveryCompanyName, n
     }).catch((err) => logger.error({ err, reference: shipment.reference }, '[Shipping] Error enviando correo de novedad'));
 }
 
-async function refreshShipment(shipmentId, source) {
+// Exportada para la consulta pública de /api/tracking (refresco si el dato está viejo).
+export async function refreshShipment(shipmentId, source) {
     const shipmentResult = await query(
-        `SELECT s.*, o.reference, o.customer_name, o.customer_email,
+        `SELECT s.*, o.reference, o.currency, o.customer_name, o.customer_email,
                 o.shipping_address, o.shipping_city, o.shipping_department,
                 o.shipping_neighborhood, o.shipping_reference
          FROM shipments s JOIN customer_orders o ON o.id = s.order_id
@@ -1164,14 +1178,14 @@ async function refreshShipment(shipmentId, source) {
     if (guideNumber && !shipment.guide_notified_at) {
         await query(`UPDATE shipments SET guide_notified_at = datetime('now') WHERE id = ?`, [shipmentId]);
         await query(`UPDATE customer_orders SET status = 'shipped' WHERE id = ? AND status NOT IN ('delivered','cancelled','refunded')`, [shipment.order_id]);
-        sendShippingNotificationEmail(shipment.customer_email, shipment.customer_name, {
+        runInBackground(sendShippingNotificationEmail(shipment.customer_email, shipment.customer_name, {
             reference: shipment.reference,
             guideNumber,
             deliveryCompanyName: deliveryCompanyName || '',
-            trackingUrl: `${SITE_URL}/confirmacion?ref=${shipment.reference}`,
+            trackingUrl: trackingPageFor(shipment),
             isCod: shipment.payment_mode === 'cod',
             collectionValue: shipment.collection_value_cop,
-        }).catch((err) => logger.error({ err }, '[Shipping] Error enviando email de despacho'));
+        }), 'el correo de despacho');
     }
 
     if (newStatus === 'delivered' && shipment.status !== 'delivered') {
@@ -1182,7 +1196,7 @@ async function refreshShipment(shipmentId, source) {
         if (!delivered.rows.length) {
             logger.warn({ orderId: shipment.order_id, shipmentId }, '[Shipping] Tracking marca entregado pero la orden está cancelada/reembolsada; se ignora el cambio de estado de la orden');
         } else {
-            notifyDelivered(shipment);
+            notifyDelivered(shipment.id);
         }
     }
 
@@ -1229,7 +1243,7 @@ async function refreshInterShipment(shipment, source) {
             `UPDATE customer_orders SET status = 'delivered' WHERE id = ? AND status NOT IN ('cancelled','refunded') RETURNING id`,
             [shipment.order_id]
         );
-        if (delivered.rows.length) notifyDelivered(shipment);
+        if (delivered.rows.length) notifyDelivered(shipment.id);
     }
 
     return { shipmentId: shipment.id, guideNumber: shipment.guide_number, pickupCode: shipment.pickup_code, status: newStatus };
@@ -1276,7 +1290,7 @@ async function refreshEnviaShipment(shipment, source) {
             `UPDATE customer_orders SET status = 'delivered' WHERE id = ? AND status NOT IN ('cancelled','refunded') RETURNING id`,
             [shipment.order_id]
         );
-        if (delivered.rows.length) notifyDelivered(shipment);
+        if (delivered.rows.length) notifyDelivered(shipment.id);
     }
 
     return { shipmentId: shipment.id, guideNumber: shipment.guide_number, pickupCode: shipment.pickup_code, status: newStatus };
@@ -1400,6 +1414,7 @@ async function runShippingMaintenance() {
     let orphanResults = [];
     let expiredCount = 0;
     let emailsSent = 0;
+    let deliveredEmailsSent = 0;
     let paymentsRecovered = 0;
 
     if (timeLeft() > 1000) {
@@ -1427,6 +1442,13 @@ async function runShippingMaintenance() {
             return 0;
         });
     }
+    // Correos de "entregado" que fallaron (Resend caído, por ejemplo).
+    if (timeLeft() > 500) {
+        deliveredEmailsSent = await retryDeliveredEmails(5).catch((err) => {
+            logger.error({ err }, '[Shipping maintenance] Error reintentando correos de entregado');
+            return 0;
+        });
+    }
 
     const summary = {
         processed: results.length,
@@ -1436,6 +1458,7 @@ async function runShippingMaintenance() {
         paymentsRecovered,
         ordersExpired: expiredCount,
         confirmationEmailsSent: emailsSent,
+        deliveredEmailsSent,
         durationMs: Date.now() - startedAt,
     };
     logSystemAudit('poll', 'shipments', 'refresh-all', summary).catch(() => {});
@@ -1585,7 +1608,7 @@ shippingRouter.patch('/:id/status',
                      RETURNING reference, customer_name, customer_email`,
                     [shipment.order_id]
                 );
-                if (delivered.rows.length) notifyDelivered(delivered.rows[0]);
+                if (delivered.rows.length) notifyDelivered(shipment.id);
             } else if (req.body.status === 'cancelled') {
                 await query(`UPDATE customer_orders SET status = 'processing' WHERE id = ? AND status = 'shipped'`, [shipment.order_id]);
             }
@@ -1695,8 +1718,8 @@ shippingRouter.post('/webhook', webhookLimiter, async (req, res) => {
                     [shipmentId, JSON.stringify(payload).slice(0, 8000)]
                 );
                 // Re-consultar con nuestro apikey; nunca confiar en el contenido del webhook.
-                refreshShipment(shipmentId, 'webhook').catch((err) =>
-                    logger.error({ err, shipmentId }, '[Shipping webhook] Error al re-consultar tracking'));
+                // Después de responder (waitUntil): Mipaquete no espera el refresco.
+                runInBackground(refreshShipment(shipmentId, 'webhook'), `el refresco del envío ${shipmentId} (webhook Mipaquete)`);
             }
         }
 
@@ -1750,8 +1773,10 @@ shippingRouter.post('/envia/webhook', webhookLimiter, async (req, res) => {
                     `INSERT INTO shipment_events (shipment_id, source, raw_payload) VALUES (?, 'webhook', ?)`,
                     [shipmentId, JSON.stringify(payload).slice(0, 8000)]
                 );
-                refreshShipment(shipmentId, 'webhook').catch((err) =>
-                    logger.error({ err, shipmentId }, '[Envia webhook] Error al re-consultar tracking'));
+                // Envia espera la respuesta 8 segundos y reintenta si no llega: se
+                // responde ya y el refresco (con el posible correo de entregado)
+                // termina después con waitUntil.
+                runInBackground(refreshShipment(shipmentId, 'webhook'), `el refresco del envío ${shipmentId} (webhook Envia)`);
             }
         }
 

@@ -12,17 +12,26 @@ export const fmtCOPshort = (n) => {
   return `$${v}`;
 };
 export const fmtNum = (n) => new Intl.NumberFormat("es-CO").format(n || 0);
+export const fmtKg = (n) => `${(Number(n) || 0).toLocaleString("es-CO", { maximumFractionDigits: 1 })} kg`;
 
+// Estados agrupados de los tres canales (el servidor los arma en `bucket`).
+// Pagado y reembolso parcial suman a los ingresos; el resto no.
 const STATUS = {
-  paid:             { label: "Pagado", cls: "status--paid" },
-  delivered:        { label: "Entregado", cls: "status--paid" },
-  confirmed:        { label: "Confirmado", cls: "status--confirmed" },
-  shipped:          { label: "Enviado", cls: "status--confirmed" },
-  ready_to_ship:    { label: "Listo para envío", cls: "status--confirmed" },
-  handling:         { label: "En preparación", cls: "status--confirmed" },
-  pending:          { label: "Pendiente", cls: "status--pending" },
-  payment_required: { label: "Pago requerido", cls: "status--pending" },
-  cancelled:        { label: "Cancelado", cls: "status--cancelled" },
+  paid:               { label: "Pagado", cls: "status--paid" },
+  partially_refunded: { label: "Reembolso parcial", cls: "status--paid" },
+  cod_pending:        { label: "Contraentrega por cobrar", cls: "status--confirmed" },
+  pending:            { label: "Pendiente de pago", cls: "status--pending" },
+  cancelled:          { label: "Cancelado", cls: "status--cancelled" },
+  refunded:           { label: "Reembolsado", cls: "status--cancelled" },
+  other:              { label: "Otro estado", cls: "" },
+};
+
+// Detalle de cada canal desde la gráfica de ingresos. Con todos los canales
+// no hay un solo destino: se muestra el reparto.
+const REVENUE_LINK = {
+  web: { href: "/admin/pedidos", label: "Ver pedidos" },
+  ml: { href: "/admin/ventas", label: "Ver ventas en MercadoLibre" },
+  external: { href: "/admin/venta", label: "Registrar venta externa" },
 };
 const STATUS_VAR = {
   "status--paid": "var(--st-paid)",
@@ -31,7 +40,7 @@ const STATUS_VAR = {
   "status--cancelled": "var(--st-cancelled)",
 };
 
-export default function ExecutiveSummary({ data, loading, error, onRetry }) {
+export default function ExecutiveSummary({ data, channel = "all", loading, error, onRetry }) {
   if (error) {
     return (
       <div className={styles.errorTile} role="alert">
@@ -43,7 +52,7 @@ export default function ExecutiveSummary({ data, loading, error, onRetry }) {
   return (
     <>
       <div className={styles.cols21}>
-        <RevenuePanel series={data?.sales?.timeline} loading={loading} />
+        <RevenuePanel series={data?.sales?.timeline} byChannel={data?.sales?.by_channel} channel={channel} loading={loading} />
         <StatusPanel items={data?.by_status} loading={loading} />
       </div>
       <div className={styles.cols11}>
@@ -84,22 +93,50 @@ function periodLabel(p) {
     : date.toLocaleDateString("es-CO", { timeZone: "UTC", month: "short", year: "2-digit" });
 }
 
-function RevenuePanel({ series, loading }) {
+function RevenuePanel({ series, byChannel, channel, loading }) {
   const data = series ?? [];
+  const link = REVENUE_LINK[channel];
   return (
     <section className="panel" aria-labelledby="dash-revenue">
       <div className="panel-header">
         <h2 id="dash-revenue" className="panel-title">Ingresos por periodo</h2>
-        <a className="card-action" href="/admin/ventas">Ver análisis de ventas</a>
+        {link && <a className="card-action" href={link.href}>{link.label}</a>}
       </div>
       {loading ? (
         <div className={styles.panelMsg}><span className="skeleton" style={{ width: "100%", height: 200 }} /></div>
       ) : data.length < 2 ? (
-        <p className="empty-state">Aún no hay suficientes ventas en el periodo para graficar.</p>
+        <p className="empty-state">Aún no hay suficientes ventas pagadas en el periodo para graficar.</p>
       ) : (
         <AreaChart series={data} />
       )}
+      {!loading && channel === "all" && <ChannelSplit items={byChannel ?? []} />}
     </section>
+  );
+}
+
+/* ── Reparto de ingresos por canal ─────────────────────────────────── */
+function ChannelSplit({ items }) {
+  const total = items.reduce((s, c) => s + c.revenue, 0);
+  if (!total) return null;
+  return (
+    <div className={styles.channelSplit}>
+      <div className={styles.stackBar} role="img"
+           aria-label={`Ingresos por canal: ${items.map((c) => `${c.label} ${fmtCOP(c.revenue)}`).join(", ")}`}>
+        {items.filter((c) => c.revenue > 0).map((c) => (
+          <span key={c.id} className={styles[`ch_${c.id}`]} style={{ width: `${(c.revenue / total) * 100}%` }} />
+        ))}
+      </div>
+      <ul className={styles.channelList}>
+        {items.map((c) => (
+          <li key={c.id}>
+            <i className={`${styles.swatch} ${styles[`ch_${c.id}`]}`} aria-hidden="true" />
+            <span>{c.label}</span>
+            <span className={`mono ${styles.muted}`}>{fmtNum(c.orders)} {c.orders === 1 ? "pedido" : "pedidos"}</span>
+            <b className="mono">{fmtCOP(c.revenue)}</b>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

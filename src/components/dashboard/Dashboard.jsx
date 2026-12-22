@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import ExecutiveSummary, { fmtCOP, fmtCOPshort, fmtNum, Delta, Sparkline } from "./components/ExecutiveSummary.jsx";
+import ExecutiveSummary, { fmtCOP, fmtCOPshort, fmtNum, fmtKg, Delta, Sparkline } from "./components/ExecutiveSummary.jsx";
 import ActivityFeed from "./components/ActivityFeed.jsx";
 import { useApi } from "../../lib/api.js";
 import styles from "./Dashboard.module.css";
@@ -10,13 +10,23 @@ const RANGES = [
   { id: "12m", label: "12 m", long: "Últimos 12 meses" },
 ];
 
+// Canales del Resumen. Solo suman las ventas pagadas (definición en
+// server/routes/dashboard.js).
+const CHANNELS = [
+  { id: "all", label: "Todos" },
+  { id: "web", label: "Tienda" },
+  { id: "ml", label: "MercadoLibre" },
+  { id: "external", label: "Externas" },
+];
+
 const TZ = "America/Bogota";
 
 export default function Dashboard({ user: userProp = null }) {
   const [user, setUser] = useState(userProp);
   const [range, setRange] = useState("30d");
+  const [channel, setChannel] = useState("all");
   const [cutoff] = useState(() => new Date());
-  const summary = useApi(`/dashboard/summary?range=${range}`, { deps: [range] });
+  const summary = useApi(`/dashboard/summary?range=${range}&channel=${channel}`, { deps: [range, channel] });
   const alerts  = useApi("/dashboard/alerts");
   const feed    = useApi("/dashboard/activity?limit=8");
 
@@ -29,6 +39,7 @@ export default function Dashboard({ user: userProp = null }) {
   }, []);
 
   const rangeInfo = RANGES.find((r) => r.id === range);
+  const channelInfo = CHANNELS.find((c) => c.id === channel);
 
   return (
     <div className={styles.page}>
@@ -37,10 +48,17 @@ export default function Dashboard({ user: userProp = null }) {
           <div className="page-breadcrumb">Principal / Resumen</div>
           <h1 className="page-title">Resumen operativo</h1>
           <div className="page-meta">
-            {formatToday(cutoff)} · Corte {cutoff.toLocaleTimeString("es-CO", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false })} COT · {rangeInfo?.long} vs. periodo anterior
+            {formatToday(cutoff)} · Corte {cutoff.toLocaleTimeString("es-CO", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false })} COT · {rangeInfo?.long} vs. periodo anterior · Ventas pagadas{channel === "all" ? " de todos los canales" : `: ${channelInfo?.label}`}
           </div>
         </div>
         <div className={styles.headActions}>
+          <div className="seg" role="group" aria-label="Canal de venta">
+            {CHANNELS.map((c) => (
+              <button key={c.id} type="button" aria-pressed={channel === c.id} onClick={() => setChannel(c.id)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
           <div className="seg" role="group" aria-label="Periodo">
             {RANGES.map((r) => (
               <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
@@ -59,7 +77,7 @@ export default function Dashboard({ user: userProp = null }) {
         <Operation data={summary.data} loading={summary.loading} />
       </div>
 
-      <ExecutiveSummary data={summary.data} loading={summary.loading} error={summary.error} onRetry={summary.refetch} />
+      <ExecutiveSummary data={summary.data} channel={channel} loading={summary.loading} error={summary.error} onRetry={summary.refetch} />
 
       <div className={styles.cols12}>
         <ProductionPanel timeline={summary.data?.production?.timeline} loading={summary.loading} />
@@ -180,10 +198,16 @@ function Attention({ items, loading, error, onRetry }) {
 function Operation({ data, loading }) {
   const prod = data?.production;
   const inv = data?.inventory;
+  const stock = (s) => (s?.lots ? `${fmtKg(s.kg)} · ${fmtNum(s.lots)} ${s.lots === 1 ? "lote" : "lotes"}` : "Sin existencias");
   const rows = [
-    { label: "Lotes en verde", value: fmtNum(prod?.green_lots), href: "/admin/inventory-storage" },
-    { label: "Lotes tostados", value: fmtNum(prod?.roasted_lots), href: "/admin/roasted-storage" },
-    { label: "Puntaje SCA promedio", value: prod?.avg_score ? String(prod.avg_score).replace(".", ",") : "Sin catación", href: "/admin/cupping" },
+    { label: "Café verde en bodega", value: stock(prod?.green), href: "/admin/inventory-storage" },
+    { label: "Café tostado en bodega", value: stock(prod?.roasted), href: "/admin/roasted-storage" },
+    { label: "Empacado en el periodo", value: prod?.packaged?.units ? `${fmtNum(prod.packaged.units)} unid.` : "Sin empaques", href: "/admin/packaging" },
+    {
+      label: "Puntaje SCA promedio",
+      value: prod?.sca?.avg != null ? `${String(prod.sca.avg).replace(".", ",")} (${fmtNum(prod.sca.count)})` : "Sin cataciones",
+      href: "/admin/cupping",
+    },
     { label: "Productos agotados", value: fmtNum(inv?.out_of_stock), href: "/admin/inventario" },
   ];
   return (
@@ -215,18 +239,18 @@ function ProductionPanel({ timeline, loading }) {
       <div className="panel-header">
         <h2 id="dash-prod" className="panel-title">Producción de lotes</h2>
         <div className={styles.legend}>
-          <span><i className={styles.swReg} aria-hidden="true" />Registrados <b className="mono">{fmtNum(reg)}</b></span>
-          <span><i className={styles.swRoast} aria-hidden="true" />Tostados <b className="mono">{fmtNum(roast)}</b></span>
+          <span><i className={styles.swReg} aria-hidden="true" />Cosechas <b className="mono">{fmtNum(reg)}</b></span>
+          <span><i className={styles.swRoast} aria-hidden="true" />Tostiones <b className="mono">{fmtNum(roast)}</b></span>
         </div>
       </div>
       {loading ? (
         <div className={styles.panelMsg}><span className="skeleton" style={{ width: "100%", height: 120 }} /></div>
       ) : data.length === 0 ? (
-        <p className="empty-state">Sin lotes registrados en el periodo.</p>
+        <p className="empty-state">Sin cosechas ni tostiones en el periodo.</p>
       ) : (
-        <div className={styles.gbars} role="img" aria-label={`Lotes por periodo: ${reg} registrados y ${roast} tostados`}>
+        <div className={styles.gbars} role="img" aria-label={`Por periodo: ${reg} cosechas registradas y ${roast} tostiones recibidas`}>
           {data.map((d) => (
-            <div key={d.period} className={styles.gbarsCol} title={`${d.period}: ${d.registered} registrados, ${d.roasted} tostados`}>
+            <div key={d.period} className={styles.gbarsCol} title={`${d.period}: ${d.registered} cosechas, ${d.roasted} tostiones`}>
               <span className={styles.gbarReg} style={{ height: `${((d.registered || 0) / max) * 100}%` }} />
               <span className={styles.gbarRoast} style={{ height: `${((d.roasted || 0) / max) * 100}%` }} />
             </div>
