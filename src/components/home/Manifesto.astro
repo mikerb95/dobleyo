@@ -3,11 +3,13 @@
  * Manifiesto: "somos el puente entre quien lo cultiva y quien lo disfruta".
  * El puente se dibuja: un arco une la montaña (isolíneas) con la taza y un
  * grano lo recorre a medida que se hace scroll. Las palabras de la cita se
- * encienden al mismo ritmo.
+ * encienden al mismo ritmo. La rama de cafeto entra por la derecha, en el
+ * aire que deja la cita centrada.
  */
 import type { Lang } from "../../i18n/index.ts";
 import { t } from "../../i18n/index.ts";
 import { contourRings } from "../../lib/motion/contours.ts";
+import SectionBranch from "../textures/SectionBranch.astro";
 
 interface Props {
   lang: Lang;
@@ -42,10 +44,14 @@ const ARC = "M70 60 C 230 -18, 530 -18, 690 60";
   </div>
 
   <p class="mf__attr">{k("attr")}</p>
+
+  <SectionBranch side="right" />
 </section>
 
 <style>
   .mf {
+    position: relative;
+    isolation: isolate;
     padding: 5.5rem 0 5rem;
     border-top: 1px solid var(--border);
     text-align: center;

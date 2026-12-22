@@ -7,13 +7,14 @@ const EN_HOST = 'en.dobleyo.cafe';
 // tal cual sin importar el subdominio.
 const EXCLUDED_PREFIXES = ['/api/', '/assets/', '/_astro/', '/_image', '/admin', '/en/'];
 
-// Mismos roles que deja pasar el chequeo de cliente de AdminLayout.
-const ADMIN_ROLES = ['admin', 'caficultor'];
+// Mismos roles que deja pasar el chequeo de cliente de AdminLayout. El panel es
+// solo del equipo de DobleYo: el rol caficultor sigue en el sistema, pero no entra.
+const ADMIN_ROLES = ['admin'];
 
 // El kanban de iteraciones es documentación pública: vive fuera de /admin.
 const MOVED = { '/admin/iteraciones': '/iteraciones' } as Record<string, string>;
 
-// Ingreso al panel (GitHub para admins, enlace a /login para caficultores).
+// Ingreso al panel (GitHub).
 const ADMIN_LOGIN = '/admin/login';
 
 const isAdminPath = (pathname: string) =>
@@ -62,9 +63,9 @@ export default async function middleware(request: Request) {
   }
 
   // El HTML del panel (menú incluido) no sale sin una sesión válida. Sin token,
-  // a /admin/login; con un rol que no es del panel, a la tienda. Ese login (y
-  // /login para caficultores) renueva la sesión en silencio antes de pedir
-  // credenciales, porque el access token vence a los 15 minutos.
+  // a /admin/login; con un rol que no es del panel, a la tienda. Ese login
+  // renueva la sesión en silencio antes de pedir credenciales, porque el
+  // access token vence a los 15 minutos.
   if (isAdminPath(pathname)) {
     const role = await sessionRole(request);
     if (!role) {

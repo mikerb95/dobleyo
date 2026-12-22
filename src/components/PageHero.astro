@@ -1,10 +1,11 @@
 ---
 /**
- * Encabezado de página clara. Con motif (por defecto) lleva el grabado de la
- * rama de cafeto a los lados, desvanecido hacia abajo: llena el aire que deja
- * un título centrado sin competir con él. Apáguelo donde no es café (cacao).
+ * Encabezado de página clara. Con motif (por defecto) lleva la rama de cafeto
+ * con el tamaño y la intensidad del prototipo de fondos: a la derecha siempre
+ * y, si el título va centrado, otra a la izquierda desde 1024 px. Llena el
+ * aire que deja el título sin competir con él. Apáguelo donde no es café (cacao).
  */
-import Engraving from "./textures/Engraving.astro";
+import SectionBranch from "./textures/SectionBranch.astro";
 
 export interface Props {
   eyebrow?: string;
@@ -26,12 +27,12 @@ const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } 
     <slot name="subtitle" />
     <slot />
   </div>
-  {/* El grabado va después del texto en el HTML (z-index -1 lo deja detrás):
+  {/* La rama va después del texto en el HTML (z-index -1 la deja detrás):
       el título se pinta sin esperar a que llegue el dibujo. */}
   {motif && (
     <>
-      <div class="page-hero__motif page-hero__motif--r motif" aria-hidden="true"><Engraving seed={7} nodes={5} /></div>
-      <div class="page-hero__motif page-hero__motif--l motif" aria-hidden="true"><Engraving seed={23} nodes={3} from="top-left" /></div>
+      <SectionBranch side="right" />
+      {align === "center" && <SectionBranch side="left" desktop />}
     </>
   )}
 </section>
@@ -46,27 +47,6 @@ const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } 
     margin-bottom: var(--space-12);
     isolation: isolate;
     overflow: hidden;
-  }
-
-  /* Grabado: detrás del texto, a sangre por arriba y desvanecido hacia abajo. */
-  .page-hero__motif {
-    --engr-fill: var(--paper);
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, black 45%, transparent 92%);
-    mask-image: linear-gradient(to bottom, black 45%, transparent 92%);
-  }
-  .page-hero__motif--r { width: 16rem; right: -7rem; top: -2rem; opacity: .09; }
-  .page-hero__motif--l { display: none; width: 22rem; left: -7rem; top: -3rem; opacity: .13; }
-
-  @media (min-width: 768px) {
-    .page-hero__motif--r { width: 24rem; right: -8rem; top: -3rem; opacity: .13; }
-  }
-
-  @media (min-width: 1024px) {
-    .page-hero__motif--r { width: 30rem; right: -5rem; top: -4rem; opacity: .16; }
-    .page-hero--center .page-hero__motif--l { display: block; }
   }
 
   .page-hero__inner {

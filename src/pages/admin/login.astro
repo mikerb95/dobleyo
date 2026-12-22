@@ -205,14 +205,6 @@ import logo from "../../assets/logo.png";
       }
       .alert[hidden] { display: none; }
 
-      .foot {
-        margin: 24px 0 0;
-        padding-top: 16px;
-        border-top: 1px solid rgba(var(--espresso-rgb), .1);
-        font-size: var(--text-sm);
-        color: var(--ink-muted);
-      }
-      .foot a { color: var(--caramel-deep); font-weight: 500; }
 
       @media (min-width: 480px) {
         .card { padding: 40px 36px 28px; }
@@ -236,9 +228,6 @@ import logo from "../../assets/logo.png";
         </span>
       </a>
 
-      <p class="foot">
-        ¿Es caficultor? <a id="caficultorLink" href="/login?redirect=/admin">Ingrese con su cuenta</a>
-      </p>
     </main>
 
     <script>
@@ -258,8 +247,6 @@ import logo from "../../assets/logo.png";
       if (redirect && redirect.startsWith("/admin")) {
         const gh = document.getElementById("githubBtn") as HTMLAnchorElement;
         gh.href = "/api/auth/github?redirect=" + encodeURIComponent(redirect);
-        const caf = document.getElementById("caficultorLink") as HTMLAnchorElement;
-        caf.href = "/login?redirect=" + encodeURIComponent(redirect);
       }
 
       if (errorCode) {
@@ -281,7 +268,7 @@ import logo from "../../assets/logo.png";
           return refreshed.ok ? getMe() : null;
         })
         .then((user) => {
-          if (user && (user.role === "admin" || user.role === "caficultor")) {
+          if (user && user.role === "admin") {
             window.location.replace(redirect && redirect.startsWith("/admin") ? redirect : "/admin");
           }
         })

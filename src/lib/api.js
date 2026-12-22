@@ -23,11 +23,17 @@ export class ApiError extends Error {
 // llega con el token vencido: en vez de mandar al login, se renueva con el
 // refresh token (7 días) y se repite la petición una vez. Una sola renovación
 // a la vez: el servidor rota el refresh token y detecta reusos.
+// auth-refresh.js (presente en todas las páginas con sesión) serializa la
+// renovación también entre pestañas; sin él, se renueva aquí mismo.
 
 let refreshing = null;
 
+const sharedSession = () => (typeof window !== "undefined" ? window.authRefresh : null);
+
 /** Renueva la sesión. Resuelve true si quedó vigente. */
 export function refreshSession() {
+  const shared = sharedSession();
+  if (shared?.refresh) return shared.refresh({ redirect: false });
   if (!refreshing) {
     refreshing = fetch("/api/auth/refresh", { method: "POST", credentials: "include" })
       .then((r) => r.ok)
@@ -41,6 +47,8 @@ export function refreshSession() {
 export async function fetchWithSession(url, init = {}) {
   const opts = { credentials: "include", ...init };
   const res = await fetch(url, opts);
+  // En el panel, auth-refresh.js ya renovó y repitió la petición ante el 401.
+  if (sharedSession()?.interceptsFetch) return res;
   if (res.status !== 401 || /\/api\/auth\/(refresh|login|logout)/.test(String(url))) return res;
   if (!(await refreshSession())) return res;
   return fetch(url, opts);

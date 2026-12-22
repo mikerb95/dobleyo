@@ -8,6 +8,7 @@ import HomeFarms from "../components/home/HomeFarms.astro";
 import WhyGrid from "../components/home/WhyGrid.astro";
 import CoffeeShelf from "../components/home/CoffeeShelf.astro";
 import CacaoShelf from "../components/home/CacaoShelf.astro";
+import SectionBranch from "../components/textures/SectionBranch.astro";
 import { getFeaturedLot } from "../lib/lot.server.ts";
 import { products as staticProducts } from "../data/products.ts";
 import { getCanonicalUrl, getHreflangPair } from "../i18n/index.ts";
@@ -236,6 +237,8 @@ try {
         <p class="newsletter-msg" id="homeNlMsg" style="display:none"></p>
       </div>
     </div>
+    {/* La rama entra por la izquierda: el manifiesto la tiene a la derecha. */}
+    <SectionBranch side="left" />
   </section>
 
   <!-- Últimas entradas del blog -->
@@ -357,6 +360,8 @@ try {
        NEWSLETTER EN HOME
     ============================================= */
     .newsletter-section {
+      position: relative;
+      isolation: isolate;
       padding: 5rem 0;
       background: transparent;
       border-top: 1px solid var(--border);
