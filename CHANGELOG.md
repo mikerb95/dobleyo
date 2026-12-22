@@ -2,6 +2,20 @@
 
 ---
 
+## 2026-12-21: Tope diario de fotos en la app de ingreso (Agente: Claude)
+
+### Contexto
+El usuario pidió limitar a unas 30 por día las fotos que se usan para ingresar artículos al inventario.
+
+### Cambios
+- **Tope de 30 fotos con IA por día para toda la empresa** (día de Colombia), configurable con `INGRESO_FOTOS_POR_DIA` (agregada a `.env.example`). Cuenta cada lectura con foto que llega al modelo (cámara o imagen subida), también las que salen mal porque igual se cobran. No cuentan los PDF, el texto, "Redactar con IA" ni una foto que ya se había leído (sale de la caché sin costo).
+- **Servidor** (`server/services/ingreso/lector.js`): `limiteDeFotos()` y `estadoDeFotos()`. Las llamadas de fotos quedan en `asistente_consumo` con el id `ingreso:imagen:<huella>` y se cuentan ahí, sin tabla nueva ni migración. Al llegar al tope responde 429 con un mensaje que ofrece escribir, subir un PDF o llenar a mano; si no puede contar, falla cerrado (503).
+- **API**: `GET /api/ingreso/estado` devuelve `fotos: { usadas, limite, restantes }`.
+- **Celular**: la pantalla de método muestra "Fotos con IA hoy: quedan N de 30" y se actualiza cada vez que se vuelve a ella. Sin fotos, la cámara se apaga, "Subir la ficha" acepta solo PDF y el aviso dice qué hacer.
+- **Pruebas**: integración del tope (lectura permitida hasta el límite, 429 después, PDF, texto y caché siguen funcionando, valores inválidos de la variable) y Playwright con el estado "tope alcanzado".
+
+---
+
 ## 2026-12-21: Correcciones de la auditoría de la app de ingreso (Agente: Claude)
 
 ### Contexto
