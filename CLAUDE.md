@@ -65,6 +65,10 @@
 | `server/routes/mercadolibre.js` | OAuth (`/oauth/*`), sync/cron/webhook de órdenes, centralizador (`/stock/*`), ventas, heatmap y `/status` real |
 | `server/routes/labels.js` | Sistema de etiquetas/QR |
 | `server/routes/stock.js` | Disponible público (variantes y reservas) y ajustes de stock con movimiento; cada ajuste se propaga a ML |
+| `server/routes/tracking.js` | API pública de "Rastrea tu envío" (`GET /api/tracking/:code`, sin datos personales) y recibido del cliente (`POST /api/tracking/receipt`, con la clave del correo o la sesión del dueño). Reglas en AGENTS.md 3.20 |
+| `server/services/shipmentTracking.js` | Consulta pública con refresco a la transportadora, correo de entregado una sola vez (con reintento), recibido, resumen de envío para Mi cuenta y conteos de custodia del panel |
+| `server/utils/shipmentJourney.js` | Reglas puras del seguimiento: etapas, custodia (quién lo tiene), acciones de recibido, fechas de transportadoras y lectura del número de guía o pedido |
+| `server/utils/trackingLink.js` | Clave HMAC del enlace "Confirmar que lo recibí" y URLs de `/rastrea-tu-envio` y `en.dobleyo.cafe/track` |
 | `server/services/email.js` | Servicio de email con Resend y templates HTML |
 | `server/services/mercadolibre.js` | Servicio ML: órdenes (search, detalle, envío), geocoding, persistencia en `sales_tracking`. Al sincronizar aplica las órdenes al stock |
 | `server/services/mlAuth.js` | OAuth con ML: tokens cifrados en `ml_oauth`, renovación automática y `mlApi()` (único cliente de la API de ML) |
@@ -95,6 +99,7 @@
 | `src/pages/trazabilidad.astro` | Scanner QR + búsqueda manual de lotes |
 | `src/pages/cacao.astro` | Línea de cacao (categoría `cacao`) + sección de maquila. Solo ES |
 | `src/pages/buscar.astro` | Resultados de búsqueda del catálogo (`noindex`). Versión EN en `src/pages/en/search.astro` |
+| `src/pages/rastrea-tu-envio.astro` | "Rastrea tu envío" por guía o número de pedido (EN: `src/pages/en/track.astro`). Cuerpo en `src/components/TrackShipment.astro` y lógica en `src/scripts/tracking/track.ts` |
 | `src/pages/en/index.astro` | Portada en inglés para angloparlantes que viven en Colombia (propia, no espeja la portada en español) |
 | `src/components/commerce/` | `CartView` y `CheckoutView`: carrito y checkout compartidos ES/EN. Textos en inglés en `src/i18n/ui.ts` |
 | `src/pages/contacto.astro` | Formulario de contacto |

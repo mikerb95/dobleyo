@@ -288,7 +288,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                 <button type="button" class="kpi-tile kpi-link" data-go="deliveries" data-filter="unconfirmed">
                     <div class="kpi-label">Entregados sin confirmar</div>
                     <div class="kpi-value" data-kpi="unconfirmed">-</div>
-                    <div class="kpi-sub">Últimos 30 días</div>
+                    <div class="kpi-sub">Últimos 60 días</div>
                 </button>
                 <button type="button" class="kpi-tile kpi-link" data-go="deliveries" data-filter="not_received">
                     <div class="kpi-label">Reportados como no recibidos</div>
@@ -701,7 +701,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         const DELIVERY_HINTS: Record<string, string> = {
             unconfirmed: "La transportadora los dio por entregados en los últimos 60 días y el cliente aún no responde. El correo de entrega le pide confirmar.",
             not_received: "El cliente dice que no le llegó. Revise con la transportadora, escríbale y registre en el detalle lo que se resuelva.",
-            confirmed: "Recibidos confirmados por el cliente o registrados por el equipo, los más recientes primero.",
+            confirmed: "Recibidos confirmados en los últimos 30 días, por el cliente o registrados por el equipo, los más recientes primero.",
         };
         const DELIVERY_EMPTY: Record<string, string> = {
             unconfirmed: "No hay entregas pendientes de confirmar.",

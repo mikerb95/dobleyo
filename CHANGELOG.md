@@ -2,6 +2,45 @@
 
 ---
 
+## 2026-12-22: Seguimiento de despachos, recibido del cliente y "Rastrea tu envío" (Agente: Claude)
+
+### Contexto
+El usuario pidió el módulo completo de seguimiento de despachos: saber quién tiene cada pedido y si ya llegó, que el cliente confirme el recibido desde sus compras, un correo cuando la transportadora lo da por entregado y una página pública para rastrear en tiempo real. Decidió el nombre "Rastrea tu envío" en `/rastrea-tu-envio` (EN "Track your order" en `/en/track`), la búsqueda por guía o número de pedido, la confirmación sin iniciar sesión desde el correo y que el panel viva dentro de `/admin/envios`.
+
+### Archivos creados
+- `server/migrations/add_shipment_receipt.js`: columnas `delivered_at`, `delivery_email_sent_at`, `receipt_status`, `receipt_at`, `receipt_source` y `receipt_note` en `shipments`, con índices. Las entregas anteriores quedan con fecha y marcadas como avisadas (solo al crear la columna) para no mandarles un segundo correo.
+- `server/utils/shipmentJourney.js`: etapas, custodia, acciones de recibido, fechas de transportadoras y lectura del número de guía o pedido.
+- `server/utils/trackingLink.js`: clave HMAC del enlace del correo y URLs de la página.
+- `server/services/shipmentTracking.js`: consulta pública, correo de entregado una sola vez, recibido, resumen para Mi cuenta y conteos del panel.
+- `server/routes/tracking.js`: `GET /api/tracking/:code` y `POST /api/tracking/receipt`, con límite por IP.
+- `src/pages/rastrea-tu-envio.astro`, `src/pages/en/track.astro`, `src/components/TrackShipment.astro` y `src/scripts/tracking/track.ts`.
+- Pruebas: `server/utils/__tests__/shipmentJourney.test.js`, `server/utils/__tests__/trackingLink.test.js`, `server/services/__tests__/shipmentTracking.test.js` y `server/routes/__tests__/tracking.test.js` (60 pruebas).
+
+### Archivos modificados
+- `server/routes/shipping.js`: toda entrega (webhooks, sondeo, cambio manual) pasa por `notifyShipmentDelivered`. Los correos de despacho y el refresco de los webhooks corren con `runInBackground` (antes eran promesas sueltas). Rutas nuevas `GET /custody-summary`, `GET /deliveries` y `PATCH /:id/receipt`; el listado trae la custodia y el detalle la cadena de custodia. El mantenimiento reintenta los correos de entregado que fallaron.
+- `server/routes/orders.js`: `GET /api/orders/mine` trae el resumen de envío de cada pedido.
+- `server/services/email.js`: correo "Su pedido fue entregado" con el botón "Confirmar que lo recibí". Los correos de despacho y de novedad enlazan a la página de rastreo en vez del sitio de la transportadora.
+- `server/services/alerts.js`: aviso ntfy cuando un cliente reporta que no le llegó.
+- `server/index.js` y `api/index.js`: montan `/api/tracking`.
+- `src/pages/cuenta.astro` y `src/pages/en/account.astro`: cada pedido muestra quién lo tiene, la guía, el último movimiento, el enlace al seguimiento y los botones "Sí, lo recibí" / "No lo he recibido" (con comentario opcional). Los estilos de los pedidos pasaron a un bloque global bajo `.orders-list`: con alcance no alcanzaban las tarjetas que pinta el script, que salían sin estilo.
+- Mi cuenta en celular (fallos previos, ES y EN): la página abría un segundo `<main class="container">` dentro del del layout (márgenes dobles: en un celular de 390 px el contenido quedaba en 246 px, y dos regiones principales para los lectores de pantalla); ahora es un `div`. Bajo 1024 px la grilla usaba `1fr` y la barra de pestañas, sin salto de línea, la ensanchaba a unos 1160 px, así que la página se veía recortada a la derecha; ahora usa `minmax(0, 1fr)`. En inglés, el aviso "Delete your account?" aparecía abierto al cargar porque a `.account-modal` le faltaba la regla `[hidden]` que sí tiene la versión en español.
+- `src/pages/admin/envios.astro`: franja de custodia (en bodega, con la transportadora, entregados sin confirmar, no recibidos, confirmados), columna "En poder de", cadena de custodia y registro del recibido en el detalle, y pestaña "Entregas". Las fechas de la base se muestran en hora de Colombia. Cada recuadro de la franja cuenta con la misma ventana que el filtro al que lleva (sin confirmar 60 días, confirmados 30 días).
+- Rutas y enlaces: `src/i18n/index.ts`, `src/i18n/routes.ts`, `src/pages/sitemap.xml.ts`, footer ES/EN, la pregunta "¿Cómo rastreo mi pedido?" de `envios-devoluciones.astro` (y su JSON-LD) y `en/shipping.astro`.
+- `db/schema.sql`, `.env.example` (`RECEIPT_LINK_SECRET` opcional), `AGENTS.md` (sección 3.20, DEBT-026 y DEBT-027) y `CLAUDE.md`.
+
+### Decisiones
+- La consulta por guía nunca devuelve la referencia del pedido ni datos personales; responder si llegó exige la clave del correo o la sesión del dueño, porque las referencias antiguas tienen pocos bits aleatorios.
+- La página pública usa tú en todo su texto, como su nombre; Mi cuenta y los correos siguen en usted.
+- Sin cierre automático: un entregado sin respuesta queda visible en "Sin confirmar" 60 días. "No me ha llegado" se ofrece hasta 30 días después de la entrega.
+- El webhook de Envia sigue con el token en la URL; no se adoptó todavía el webhook firmado (tipo 3) que documenta Envia.
+
+### Impacto
+- La migración corre en el build (`vercel-build`). La variable `RECEIPT_LINK_SECRET` es opcional.
+- `npm test`: toda la suite en verde (58 archivos, 691 pruebas). `astro build` completo.
+- Revisado en navegador (Playwright, 1280 px y 390 px) con respuestas simuladas, sin tocar la base: la página de rastreo ES/EN (en camino, en reparto con novedad, entregado, no encontrado, reporte de no recibido y confirmación), los pedidos de Mi cuenta ES/EN y el panel de envíos (franja, Entregas, detalle y registro del recibido).
+
+---
+
 ## 2026-12-22: Panel de administración: riesgos, menú por tareas, celular, sesión y Resumen con ventas pagadas (Agente: Claude)
 
 ### Contexto

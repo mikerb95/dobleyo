@@ -11,7 +11,7 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
   canonical={getCanonicalUrl("/account", "en")}
   noindex={true}
 >
-  <main class="container account">
+  <div class="account">
     <div id="accountLoading" class="account-loading">
       <div class="account-spinner" aria-hidden="true"></div>
       <p class="muted">Loading your account…</p>
@@ -232,7 +232,7 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
         <div class="form-msg" id="deleteMsg"></div>
       </div>
     </div>
-  </main>
+  </div>
 </Layout>
 
 <style>
@@ -376,10 +376,13 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
   .empty-state .btn { margin-top: 1rem; }
 
   .account-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: grid; place-items: center; z-index: 1000; padding: 1rem; }
+  .account-modal[hidden] { display: none; }
   .account-modal-box { background: var(--card, #fff); border-radius: 14px; padding: 1.75rem; max-width: 420px; width: 100%; }
 
   @media (max-width: 1024px) {
-    .account-shell { grid-template-columns: 1fr; }
+    /* minmax(0, 1fr): sin el 0, la barra de pestañas (sin salto de línea)
+       ensancha la columna y la página entera se sale de la pantalla. */
+    .account-shell { grid-template-columns: minmax(0, 1fr); }
     .account-sidebar { position: static; }
     .account-id { padding-bottom: 0.75rem; }
     .account-nav { flex-direction: row; overflow-x: auto; gap: 0.4rem; margin: 0.85rem 0; padding-bottom: 0.3rem; }
@@ -412,7 +415,7 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
 
   .orders-list .order-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem; }
   .orders-list .order-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
-  .orders-list .order-ref { font-weight: 700; color: var(--espresso); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .orders-list .order-ref { font-weight: 700; color: var(--espresso); overflow-wrap: anywhere; }
   .orders-list .order-date { font-size: 0.82rem; color: var(--muted-fg); }
 
   .orders-list .badge-status { font-size: 0.78rem; font-weight: 600; padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap; }
@@ -427,7 +430,7 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
   .orders-list .ship-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0; }
   .orders-list .ship-facts dt { font-size: 0.75rem; color: var(--muted-fg); }
   .orders-list .ship-facts dd { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--espresso); overflow-wrap: anywhere; }
-  .orders-list .ship-num { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .orders-list .ship-num { letter-spacing: 0.01em; }
   .orders-list .ship-last { margin: 0.75rem 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--fg); }
   .orders-list .ship-last time { color: var(--muted-fg); white-space: nowrap; }
   .orders-list .ship-issue { margin: 0.75rem 0 0; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.45; background: var(--danger-bg); color: var(--espresso); }

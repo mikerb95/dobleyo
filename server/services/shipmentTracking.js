@@ -467,7 +467,11 @@ export async function shipmentSummariesForOrders(orders, { now = Date.now() } = 
 
 // ─── Panel ───────────────────────────────────────────────────────────────────
 
-/** Conteos de la franja de custodia de /admin/envios. */
+/**
+ * Conteos de la franja de custodia de /admin/envios. Cada recuadro lleva a un
+ * filtro de la pestaña "Entregas" y usa su misma ventana (DELIVERY_FILTERS),
+ * para que el número coincida con las filas.
+ */
 export async function custodySummary() {
     const result = await query(
         `SELECT
@@ -481,7 +485,7 @@ export async function custodySummary() {
             ) AS with_carrier,
             (SELECT COUNT(*) FROM shipments s JOIN customer_orders o ON o.id = s.order_id
               WHERE s.status = 'delivered' AND s.receipt_status IS NULL
-                AND s.delivered_at >= datetime('now', '-30 days')
+                AND s.delivered_at >= datetime('now', '-60 days')
                 AND o.status NOT IN ('cancelled','refunded')
             ) AS delivered_unconfirmed,
             (SELECT COUNT(*) FROM shipments s JOIN customer_orders o ON o.id = s.order_id
@@ -514,8 +518,9 @@ const DELIVERY_FILTERS = {
         where: `s.receipt_status = 'not_received' AND o.status NOT IN ('cancelled','refunded')`,
         order: 's.receipt_at DESC',
     },
+    // Confirmados en los últimos 30 días, como el recuadro de la franja.
     confirmed: {
-        where: `s.receipt_status = 'confirmed'`,
+        where: `s.receipt_status = 'confirmed' AND s.receipt_at >= datetime('now', '-30 days')`,
         order: 's.receipt_at DESC',
     },
 };

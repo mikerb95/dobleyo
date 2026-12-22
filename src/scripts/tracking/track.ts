@@ -124,7 +124,7 @@ const COPY = {
     moves: "Movimientos",
     movesEmpty: "La transportadora aún no reporta movimientos.",
     live: "Se actualiza solo mientras tengas esta página abierta.",
-    lastNews: (d: string) => `Última consulta a la transportadora: ${d}.`,
+    lastNews: (d: string) => `Última consulta a la transportadora: ${d}`,
     help: "¿Algo no cuadra?",
     helpLink: "Escríbenos por WhatsApp",
     loading: "Buscando tu envío…",
@@ -226,7 +226,7 @@ const COPY = {
     moves: "Tracking history",
     movesEmpty: "The courier hasn't reported any scans yet.",
     live: "This page updates on its own while you keep it open.",
-    lastNews: (d: string) => `Last checked with the courier: ${d}.`,
+    lastNews: (d: string) => `Last checked with the courier: ${d}`,
     help: "Something doesn't look right?",
     helpLink: "Message us on WhatsApp",
     loading: "Looking up your order…",
@@ -241,6 +241,9 @@ const COPY = {
     locale: "en-US",
   },
 };
+
+// "a. m." ya trae su punto: no se le agrega otro al cerrar la frase.
+const endDot = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] ?? c));
@@ -388,8 +391,8 @@ function init() {
     const tone = v.stage === "delivered" ? "is-delivered" : ["returned", "cancelled", "voided"].includes(v.stage) ? "is-stopped" : "";
     const issue = v.issue ? `<p class="trk-issue" role="note">${icon("alert-triangle")}<span>${esc(t.issue(v))}</span></p>` : "";
     const live = !v.final
-      ? `<p class="trk-live"><span class="trk-live__dot" aria-hidden="true"></span>${esc(t.live)}${v.updatedAt ? ` ${esc(t.lastNews(fmtStamp(v.updatedAt)))}` : ""}</p>`
-      : (v.updatedAt ? `<p class="trk-live is-final">${esc(t.lastNews(fmtStamp(v.updatedAt)))}</p>` : "");
+      ? `<p class="trk-live"><span class="trk-live__dot" aria-hidden="true"></span>${esc(t.live)}${v.updatedAt ? ` ${esc(endDot(t.lastNews(fmtStamp(v.updatedAt))))}` : ""}</p>`
+      : (v.updatedAt ? `<p class="trk-live is-final">${esc(endDot(t.lastNews(fmtStamp(v.updatedAt))))}</p>` : "");
     const help = whatsapp
       ? `<p class="trk-help-line">${esc(t.help)} <a href="${esc(whatsapp)}" target="_blank" rel="noopener noreferrer">${esc(t.helpLink)}</a></p>`
       : "";

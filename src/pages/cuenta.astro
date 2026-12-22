@@ -8,7 +8,7 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
   description="Gestione su perfil, pedidos, direcciones, favoritos y preferencias en DobleYo Café."
   noindex={true}
 >
-  <main class="container account">
+  <div class="account">
     <!-- Cargador inicial mientras se verifica la sesión -->
     <div id="accountLoading" class="account-loading">
       <div class="account-spinner" aria-hidden="true"></div>
@@ -285,7 +285,7 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
         <div class="form-msg" id="deleteMsg"></div>
       </div>
     </div>
-  </main>
+  </div>
 </Layout>
 
 <style>
@@ -540,7 +540,9 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
 
   /* Responsive */
   @media (max-width: 1024px) {
-    .account-shell { grid-template-columns: 1fr; }
+    /* minmax(0, 1fr): sin el 0, la barra de pestañas (sin salto de línea)
+       ensancha la columna y la página entera se sale de la pantalla. */
+    .account-shell { grid-template-columns: minmax(0, 1fr); }
     .account-sidebar { position: static; }
     .account-nav { flex-direction: row; overflow-x: auto; gap: 0.4rem; margin: 0.85rem 0; padding-bottom: 0.3rem; }
     .account-nav-btn { white-space: nowrap; flex: 0 0 auto; border-left: none; border-bottom: 2px solid transparent; }
@@ -572,7 +574,7 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
   .orders-list .order-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.35rem; }
   .orders-list .order-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.1rem; }
   .orders-list .order-ref-label { font-size: 0.78rem; color: var(--muted-fg); }
-  .orders-list .order-ref { font-weight: 700; font-size: 1.05rem; line-height: 1.25; color: var(--espresso); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .orders-list .order-ref { font-weight: 700; font-size: 1.05rem; line-height: 1.25; color: var(--espresso); overflow-wrap: anywhere; }
   .orders-list .order-date { font-size: 0.8rem; color: var(--muted-fg); margin-top: 2px; }
 
   .orders-list .badge-status { font-size: 0.78rem; font-weight: 600; padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap; }
@@ -607,7 +609,7 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
   .orders-list .ship-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0; }
   .orders-list .ship-facts dt { font-size: 0.75rem; color: var(--muted-fg); }
   .orders-list .ship-facts dd { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--espresso); overflow-wrap: anywhere; }
-  .orders-list .ship-num { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .orders-list .ship-num { letter-spacing: 0.01em; }
   .orders-list .ship-last { margin: 0.75rem 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--fg); }
   .orders-list .ship-last time { color: var(--muted-fg); white-space: nowrap; }
   .orders-list .ship-issue { margin: 0.75rem 0 0; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.45; background: var(--danger-bg); color: var(--espresso); }
@@ -816,9 +818,8 @@ function initCuenta() {
       return;
     }
     await loadOrders();
-    const card = Array.from(document.querySelectorAll("#ordersList .order-card")).find((c) => c.dataset.ref === reference);
-    const msg = card && card.querySelector("[data-receipt-msg]");
-    if (msg) msg.focus();
+    const card = Array.from(document.querySelectorAll<HTMLElement>("#ordersList .order-card")).find((c) => c.dataset.ref === reference);
+    card?.querySelector<HTMLElement>("[data-receipt-msg]")?.focus();
   }
 
   function bindReceipts(el) {
