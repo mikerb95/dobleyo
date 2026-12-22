@@ -144,5 +144,9 @@ const {
     <!-- Handlers globales del Layout (externalizados por CSP estricta sin 'unsafe-inline') -->
     <script is:inline src="/assets/js/layout.js"></script>
     <script is:inline src="/assets/js/reveal.js"></script>
+    <!-- Precarga de la página siguiente al pasar el mouse o tocar un enlace -->
+    <script>
+      import "../scripts/prefetch.ts";
+    </script>
   </body>
 </html>

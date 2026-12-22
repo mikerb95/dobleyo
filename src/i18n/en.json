@@ -62,9 +62,7 @@
             "eyebrow": "Shop",
             "title": "Whole-bean coffee from small Colombian farms",
             "lead": "Roasted in small batches and delivered to your door.",
-            "hint": "Tap a bag to see only that origin.",
-            "bag_filter": "Show only coffee from",
-            "bags_label": "Coffee by origin"
+            "bags_label": "Our coffees"
         }
     },
     "cart": {

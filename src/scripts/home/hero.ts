@@ -310,13 +310,17 @@ export const hero: Piece = (addCleanup) => {
 
   // Se escriben en cada cuadro: setters rápidos y solo si el valor cambió
   // (gsap.set crea un tween nuevo cada vez).
+  // Se crean en el primer cuadro: crearlos lee el estilo computado y eso no
+  // tiene por qué pasar durante el montaje.
   const placer = (el: Element | null) => {
     if (!el) return () => undefined;
-    const sx = gsap.quickSetter(el, 'x', 'px');
-    const sy = gsap.quickSetter(el, 'y', 'px');
+    let sx: ((v: number) => void) | null = null;
+    let sy: ((v: number) => void) | null = null;
     let lx = NaN;
     let ly = NaN;
     return (x: number, y: number) => {
+      sx ??= gsap.quickSetter(el, 'x', 'px') as (v: number) => void;
+      sy ??= gsap.quickSetter(el, 'y', 'px') as (v: number) => void;
       const rx = Math.round(x * 10) / 10;
       const ry = Math.round(y * 10) / 10;
       if (rx !== lx) sx((lx = rx));
@@ -353,7 +357,11 @@ export const hero: Piece = (addCleanup) => {
   // ── Capítulos ────────────────────────────────────────────────────────────
   let lastSecond = -1;
   let lastChapter = -1;
-  const fillSetters = fills.map((f) => (f ? gsap.quickSetter(f, 'scaleX') : null));
+  const fillSetters = fills.map((f) => {
+    if (!f) return null;
+    let set: ((v: number) => void) | null = null;
+    return (v: number) => (set ??= gsap.quickSetter(f, 'scaleX') as (v: number) => void)(v);
+  });
   function updateRail(t: number) {
     const { index, progress } = chapterAt(t);
     if (index !== lastChapter) {

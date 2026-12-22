@@ -1,18 +1,24 @@
 ---
 /**
- * Mostrador de la tienda: los cafés como bolsas en fila, cada una con su
- * etiqueta (origen, proceso, tueste y precio, datos reales de la BD). El color
- * de la bolsa codifica el tueste. Tocar una bolsa filtra el catálogo por ese
- * origen (marca la casilla real de la barra lateral, así el filtro sale en las
- * píldoras y se limpia con "Limpiar filtros").
+ * Mostrador de la tienda: los cafés de la casa en una repisa de roble, a la luz
+ * de una ventana. Las bolsas siguen el empaque real de DobleYo (perla con la
+ * trama de rombos en cobre, cierre negro, válvula, etiqueta de origen, bandas
+ * cruzadas y base espresso) dibujadas en tres cuartos, con el fuelle a la vista.
  *
- * El motion (entrada, inclinación al apuntar, descifrado de la etiqueta) vive
- * en src/scripts/shop/counter.ts. Sin JS o con movimiento reducido se ve el
- * mostrador completo y quieto; el filtro funciona igual porque es de la página.
+ * Cada bolsa es un enlace a su ficha. Lo que se lee (nombre, precio, peso) va
+ * en la cenefa de la repisa, en HTML: la etiqueta pintada en la bolsa es
+ * decorativa y repite los datos reales de la BD.
+ *
+ * El motion (entrada, la bolsa que se levanta, el brillo del empaque, la luz
+ * que sigue al puntero) vive en src/scripts/shop/counter.ts; la rama que se
+ * mece y el polvo en la luz son CSS y solo corren con la clase .is-live, que
+ * ese script pone mientras el mostrador está en pantalla. Sin JS o con
+ * movimiento reducido se ve la escena completa y quieta.
  */
 import { formatCop } from "../../lib/money.ts";
 import type { Lang } from "../../i18n/index.ts";
 import { t } from "../../i18n/index.ts";
+import Icon from "../Icon.astro";
 
 export interface CounterCoffee {
   id: string;
@@ -21,6 +27,8 @@ export interface CounterCoffee {
   process: string | null;
   roast: string | null;
   price: number;
+  weight?: number | null;
+  weight_unit?: string | null;
 }
 
 interface Props {
@@ -29,20 +37,52 @@ interface Props {
 }
 
 const { coffees, lang } = Astro.props;
+const en = lang === "en";
 const k = (key: string) => t(`shop.hero.${key}`, lang);
 
-// El tueste decide el color de la bolsa (ES y EN llegan con etiquetas distintas)
-function roastKey(roast: string | null): "light" | "medium" | "dark" {
-  const r = (roast ?? "").toLowerCase();
-  if (r.startsWith("clar") || r.startsWith("light")) return "light";
-  if (r.startsWith("oscur") || r.startsWith("dark")) return "dark";
-  return "medium";
+const L = en
+  ? { variety: "VARIETY", process: "PROCESS", roast: (r: string) => `${r} roast`, net: "NET WT" }
+  : { variety: "VARIEDAD", process: "PROCESO", roast: (r: string) => `Tueste ${r}`, net: "CONT. NETO" };
+
+// La variedad sale del nombre cuando empieza por el pueblo de origen
+// ("Isnos Geisha" de "Isnos, Huila"); si no, la etiqueta muestra solo el proceso.
+function variety(name: string, origin: string): string | null {
+  const town = origin.split(",")[0].trim();
+  if (town && name.toLowerCase().startsWith(`${town.toLowerCase()} `)) return name.slice(town.length).trim();
+  return null;
 }
 
-const price = (n: number) => formatCop(n, lang);
+// El título de la etiqueta se achica para que el origen más largo quepa en una línea
+function titleSize(text: string): number {
+  return Math.max(6.4, Math.min(9, 94 / (text.length * 0.74)));
+}
 
-// Como mucho cuatro bolsas: más no caben en fila en un celular
-const bags = coffees.filter((c) => c.origin).slice(0, 4);
+// Como mucho tres bolsas: con más, en un celular la cenefa deja de leerse
+const bags = coffees
+  .filter((c: CounterCoffee) => c.origin)
+  .slice(0, 3)
+  .map((c: CounterCoffee) => {
+    const origin = c.origin as string;
+    const title = origin.toUpperCase().replace(/\s*,\s*/g, " · ");
+    const weight = c.weight ? `${c.weight} ${c.weight_unit || "g"}` : null;
+    return {
+      ...c,
+      href: `${en ? "/product" : "/producto"}/${c.id}`,
+      title,
+      titleSize: titleSize(title),
+      variety: variety(c.name, origin),
+      weight,
+      priceLabel: formatCop(c.price, lang),
+    };
+  });
+
+// Granos sueltos sobre la repisa: posición (% del ancho), giro y tamaño
+const beans = [
+  { x: 4, r: -24, s: 1 },
+  { x: 7.5, r: 38, s: 0.9 },
+  { x: 91, r: 12, s: 1 },
+  { x: 94.5, r: -50, s: 0.85 },
+];
 ---
 
 <section class="shop-hero" data-shop-hero aria-labelledby="shopHeroTitle">
@@ -53,108 +93,250 @@ const bags = coffees.filter((c) => c.origin).slice(0, 4);
   </div>
 
   {bags.length > 0 && (
-    <div class="shop-hero__counter">
-      <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <div class="shelf" data-shelf data-count={bags.length}>
+      <!-- Pared con la luz de la ventana: la sombra de la rama y el polvo solo se ven dentro del haz -->
+      <div class="shelf__wall tex-host" aria-hidden="true">
+        <span class="tex tex--grain"></span>
+        <span class="tex tex--mottle"></span>
+        <div class="shelf__sun" data-sun>
+          <div class="shelf__leaves motif"></div>
+          <span class="mote" style="--x:18%;--y:30%;--d:13s;--s:3px"></span>
+          <span class="mote" style="--x:34%;--y:58%;--d:17s;--s:2px"></span>
+          <span class="mote" style="--x:52%;--y:22%;--d:15s;--s:2.5px"></span>
+          <span class="mote" style="--x:66%;--y:44%;--d:19s;--s:2px"></span>
+          <span class="mote" style="--x:28%;--y:76%;--d:14s;--s:2.5px"></span>
+          <span class="mote" style="--x:74%;--y:70%;--d:16s;--s:3px"></span>
+          <span class="mote" style="--x:44%;--y:40%;--d:21s;--s:1.5px"></span>
+          <span class="mote" style="--x:60%;--y:86%;--d:18s;--s:2px"></span>
+        </div>
+      </div>
+
+      <div class="shelf__board" aria-hidden="true">
+        <span class="shelf__glow"></span>
+        <!-- Ramita con cerezas sobre la repisa (tablet y escritorio): el rojo y el verde del logo -->
+        <svg class="shelf__sprig" viewBox="0 0 120 48" focusable="false">
+          <defs>
+            <radialGradient id="cherryRipe" cx=".34" cy=".3" r=".75">
+              <stop offset="0" class="st-cherry-light" />
+              <stop offset=".45" class="st-cherry" />
+              <stop offset="1" class="st-cherry-dark" />
+            </radialGradient>
+            <radialGradient id="cherryTurning" cx=".34" cy=".3" r=".75">
+              <stop offset="0" class="st-turning-light" />
+              <stop offset=".5" class="st-turning" />
+              <stop offset="1" class="st-cherry-dark" />
+            </radialGradient>
+            <linearGradient id="leafFill" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" class="st-leaf-light" />
+              <stop offset="1" class="st-leaf" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="60" cy="44" rx="54" ry="3.4" class="sprig__shadow" />
+          <path d="M6 41C30 37.5 62 35 112 29" class="sprig__stem" />
+          <path d="M34 38.6C23 30.5 9 33 .5 43.4 11 46.6 25.5 46 34 38.6Z" fill="url(#leafFill)" />
+          <path d="M34 38.6C22 40.2 11 42 1.4 43.4" class="sprig__rib" />
+          <path d="M74 34.2C80 19.5 96 10 118 11.4 110 24.6 93 35 74 34.2Z" fill="url(#leafFill)" />
+          <path d="M74 34.2C88 27.5 102 19.5 117 11.8" class="sprig__rib" />
+          <circle cx="51" cy="38.4" r="6.4" fill="url(#cherryRipe)" />
+          <circle cx="62.5" cy="37.6" r="6" fill="url(#cherryRipe)" />
+          <circle cx="56.5" cy="30.6" r="5.6" fill="url(#cherryTurning)" />
+          <circle cx="67.4" cy="30.8" r="4.8" fill="url(#cherryRipe)" />
+          <circle cx="45.6" cy="40.2" r="1.2" class="sprig__calyx" />
+          <circle cx="67.8" cy="39" r="1.1" class="sprig__calyx" />
+          <circle cx="60.8" cy="28.4" r="1" class="sprig__calyx" />
+        </svg>
+        {beans.map((b) => (
+          <svg class="shelf__bean" viewBox="-7 -5 14 10" style={`--bx:${b.x}%;--br:${b.r}deg;--bs:${b.s}`} focusable="false">
+            <ellipse rx="6" ry="4.2" class="bean__body" />
+            <path d="M-4.6 .2C-2.4-1.6 2.2 1.8 4.6-.2" class="bean__crease" />
+            <ellipse cx="-1.6" cy="-2" rx="2.6" ry=".9" class="bean__shine" />
+          </svg>
+        ))}
+      </div>
+
+      <!-- Definiciones compartidas por todas las bolsas -->
+      <svg class="shelf__defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
-          <linearGradient id="bagSheen" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stop-color="white" stop-opacity=".0" />
-            <stop offset=".18" stop-color="white" stop-opacity=".16" />
-            <stop offset=".32" stop-color="white" stop-opacity="0" />
-            <stop offset=".85" stop-color="black" stop-opacity="0" />
-            <stop offset="1" stop-color="black" stop-opacity=".18" />
+          <clipPath id="bagFront">
+            <path d="M17 28H167C169 120 170 230 168 318Q92 322 16 318C14 230 15 120 17 28Z" />
+          </clipPath>
+          <clipPath id="bagSide">
+            <path d="M167 28 192 23.5C194 112 195 220 193 310L168 318C170 230 169 120 167 28Z" />
+          </clipPath>
+          <pattern id="bagPat" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="translate(2 8)">
+            <path d="M9 1.3 16.7 9 9 16.7 1.3 9Z" class="pat__o" />
+            <path d="M9 5.6 12.4 9 9 12.4 5.6 9Z" class="pat__i" />
+          </pattern>
+          <pattern id="bagPatSide" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="matrix(.4 -.18 0 1 167 8)">
+            <path d="M9 1.3 16.7 9 9 16.7 1.3 9Z" class="pat__o" />
+            <path d="M9 5.6 12.4 9 9 12.4 5.6 9Z" class="pat__i" />
+          </pattern>
+          <linearGradient id="bagShadeX" gradientUnits="userSpaceOnUse" x1="14" x2="170" y1="0" y2="0">
+            <stop offset="0" class="st-esp" stop-opacity=".26" />
+            <stop offset=".07" class="st-esp" stop-opacity=".05" />
+            <stop offset=".2" class="st-light" stop-opacity=".55" />
+            <stop offset=".34" class="st-light" stop-opacity="0" />
+            <stop offset=".8" class="st-esp" stop-opacity=".02" />
+            <stop offset="1" class="st-esp" stop-opacity=".16" />
           </linearGradient>
+          <linearGradient id="bagShadeY" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" class="st-esp" stop-opacity=".16" />
+            <stop offset=".09" class="st-esp" stop-opacity="0" />
+            <stop offset=".86" class="st-esp" stop-opacity="0" />
+            <stop offset="1" class="st-esp" stop-opacity=".22" />
+          </linearGradient>
+          <linearGradient id="bagSideShade" gradientUnits="userSpaceOnUse" x1="167" x2="194" y1="0" y2="0">
+            <stop offset="0" class="st-esp" stop-opacity=".26" />
+            <stop offset=".48" class="st-esp" stop-opacity=".36" />
+            <stop offset=".54" class="st-esp" stop-opacity=".24" />
+            <stop offset="1" class="st-esp" stop-opacity=".4" />
+          </linearGradient>
+          <linearGradient id="bagCopper" gradientUnits="userSpaceOnUse" x1="0" x2="220" y1="0" y2="60">
+            <stop offset="0" class="st-copper-deep" />
+            <stop offset=".3" class="st-copper" />
+            <stop offset=".46" class="st-copper-light" />
+            <stop offset=".62" class="st-copper" />
+            <stop offset="1" class="st-copper-deep" />
+          </linearGradient>
+          <linearGradient id="bagTie" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" class="st-tie-light" />
+            <stop offset=".35" class="st-tie" />
+            <stop offset="1" class="st-tie-dark" />
+          </linearGradient>
+          <linearGradient id="bagSheen" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" class="st-light" stop-opacity="0" />
+            <stop offset=".5" class="st-light" stop-opacity=".62" />
+            <stop offset="1" class="st-light" stop-opacity="0" />
+          </linearGradient>
+          <radialGradient id="bagValve" cx=".38" cy=".34" r=".7">
+            <stop offset="0" class="st-tie-light" />
+            <stop offset=".55" class="st-tie" />
+            <stop offset="1" class="st-tie-dark" />
+          </radialGradient>
+          <filter id="bagWallShadow" x="-30%" y="-20%" width="160%" height="140%">
+            <feGaussianBlur stdDeviation="7" />
+          </filter>
+
+          <!-- Cuerpo de la bolsa debajo de la etiqueta -->
+          <symbol id="bagUnder" viewBox="0 0 220 320" overflow="visible">
+            <path class="bag__cast" filter="url(#bagWallShadow)" d="M44 44H192C194 130 195 236 193 320H43C41 236 42 130 44 44Z" />
+            <path class="bag__side" d="M167 28 192 23.5C194 112 195 220 193 310L168 318C170 230 169 120 167 28Z" />
+            <path fill="url(#bagPatSide)" d="M167 28 192 23.5C194 112 195 220 193 310L168 318C170 230 169 120 167 28Z" />
+            <path class="bag__front" d="M17 28H167C169 120 170 230 168 318Q92 322 16 318C14 230 15 120 17 28Z" />
+            <rect fill="url(#bagPat)" clip-path="url(#bagFront)" x="0" y="0" width="220" height="320" />
+            <image href="/assets/img/tienda/logo-bolsa.webp" x="57" y="54" width="70" height="56" />
+            <circle cx="92" cy="125" r="10.5" fill="url(#bagValve)" />
+            <circle cx="92" cy="125" r="6.6" class="bag__valve-ring" />
+            <circle cx="92" cy="125" r="1.3" class="bag__valve-hole" />
+          </symbol>
+
+          <!-- Bandas, base, sombreado y cierre: van encima de la etiqueta -->
+          <symbol id="bagOver" viewBox="0 0 220 320" overflow="visible">
+            <g clip-path="url(#bagFront)">
+              <path class="bag__base" d="M0 260C60 270 130 262 220 238V330H0Z" />
+              <path class="bag__band bag__band--pearl" d="M200 222C134 242 82 282 56 340" />
+              <path class="bag__band bag__band--copper" d="M-10 226C60 232 124 268 152 340" />
+              <rect fill="url(#bagShadeX)" x="0" y="0" width="220" height="330" />
+              <rect fill="url(#bagShadeY)" x="0" y="20" width="220" height="302" />
+            </g>
+            <g clip-path="url(#bagSide)">
+              <path class="bag__base" d="M160 240 200 229V330H160Z" />
+              <path class="bag__band bag__band--copper" d="M160 236 200 225" />
+              <rect fill="url(#bagSideShade)" x="160" y="0" width="44" height="330" />
+              <path class="bag__crease" d="M180 26C181.4 112 182 216 181 314" />
+              <path class="bag__crease" d="M167 29 180 47 192 24" />
+            </g>
+            <path class="bag__edge" d="M167.4 30C169.4 120 170.4 230 168.4 316" />
+            <path class="bag__crimp" d="M17 31.2H167" />
+            <path class="bag__top" d="M17 28.4H167L192 23.9" />
+            <path fill="url(#bagTie)" d="M13.6 37.6H170.4Q173 40.8 170.4 44H13.6Q11 40.8 13.6 37.6Z" />
+            <path class="bag__tie-ribs" d="M13.6 40.8H170.4" />
+          </symbol>
         </defs>
       </svg>
-      <ul class="bags" aria-label={k("bags_label")}>
-        {bags.map((c) => (
-          <li class="bags__item">
-            <button
-              type="button"
-              class="bag"
-              data-roast={roastKey(c.roast)}
-              data-origin-filter={c.origin}
-              aria-pressed="false"
-              aria-label={`${k("bag_filter")} ${c.origin}`}
-            >
-              <svg class="bag__body" viewBox="0 0 120 190" aria-hidden="true" focusable="false">
-                <path class="bag__shape" d="M14 22 L106 22 L112 182 Q112 188 106 188 L14 188 Q8 188 8 182 Z" />
-                <path class="bag__fold" d="M14 8 L106 8 L106 26 L14 26 Z" />
-                <path class="bag__crimp" d="M18 12 V22 M24 12 V22 M30 12 V22 M36 12 V22 M42 12 V22 M48 12 V22 M54 12 V22 M60 12 V22 M66 12 V22 M72 12 V22 M78 12 V22 M84 12 V22 M90 12 V22 M96 12 V22 M102 12 V22" />
-                <circle class="bag__valve" cx="60" cy="42" r="5" />
-                <path class="bag__gusset" d="M10 172 Q60 164 110 172" />
-                <path class="bag__sheen" d="M14 22 L106 22 L112 182 Q112 188 106 188 L14 188 Q8 188 8 182 Z" />
+
+      <ul class="shelf__bags" aria-label={k("bags_label")}>
+        {bags.map((c: (typeof bags)[number]) => (
+          <li class="shelf__item">
+            <a class="bag" href={c.href}>
+              <span class="bag__floor" aria-hidden="true"></span>
+              <svg class="bag__art" viewBox="0 0 220 320" aria-hidden="true" focusable="false">
+                <use href="#bagUnder" />
+                <g class="bag__label">
+                  <rect x="40" y="144" width="104" height="82" rx="1.6" class="label__card" />
+                  <rect x="43.2" y="147.2" width="97.6" height="75.6" rx="1" class="label__frame" />
+                  <path d="M43.2 151.2l4-4M140.8 151.2l-4-4" class="label__frame" />
+                  <text x="92" y="164.5" class="label__title" style={`font-size:${c.titleSize}px`}>{c.title}</text>
+                  <path d="M56 170.5H128" class="label__rule" />
+                  {c.variety ? (
+                    <>
+                      <text x="69" y="182" class="label__cap">{L.variety}</text>
+                      <text x="69" y="192" class="label__val">{c.variety}</text>
+                      <path d="M92 175.5V194.5" class="label__rule" />
+                      <text x="115" y="182" class="label__cap">{L.process}</text>
+                      <text x="115" y="192" class="label__val">{c.process}</text>
+                    </>
+                  ) : (
+                    <>
+                      <text x="92" y="182" class="label__cap">{L.process}</text>
+                      <text x="92" y="192" class="label__val">{c.process}</text>
+                    </>
+                  )}
+                  {c.roast && (
+                    <>
+                      <rect x="49" y="200" width="86" height="17" rx="1.4" fill="url(#bagCopper)" />
+                      <text x="92" y="211.4" class="label__bar">{L.roast(c.roast).toUpperCase()}</text>
+                    </>
+                  )}
+                </g>
+                <use href="#bagOver" />
+                {c.weight && (
+                  <g class="bag__weight">
+                    <text x="26" y="298" class="weight__cap">{L.net}</text>
+                    <text x="26" y="309.5" class="weight__val">{c.weight}</text>
+                  </g>
+                )}
+                <!-- Brillo que recorre el empaque (lo mueve counter.ts) -->
+                <g clip-path="url(#bagFront)">
+                  <rect class="bag__sheen" fill="url(#bagSheen)" x="-70" y="0" width="56" height="330" transform="skewX(-12)" />
+                </g>
               </svg>
-              <span class="bag__label" aria-hidden="true">
-                <span class="bag__brand">DobleYo</span>
-                <span class="bag__name">{c.name}</span>
-                <span class="bag__row" data-scramble>{c.process}</span>
-                <span class="bag__row" data-scramble>{c.roast}</span>
-                <span class="bag__price">{price(c.price)}</span>
+              <span class="bag__tag">
+                <span class="tag__name">
+                  <span class="tag__text">{c.name}</span>
+                  <Icon name="arrow-right" size={15} class="tag__arrow" />
+                </span>
+                <span class="tag__meta">
+                  <span class="tag__price">{c.priceLabel}</span>
+                  {c.weight && <span class="tag__weight">{c.weight}</span>}
+                </span>
               </span>
-            </button>
+            </a>
           </li>
         ))}
       </ul>
-      <p class="shop-hero__hint">{k("hint")}</p>
     </div>
   )}
 </section>
-
-<script>
-  // Filtro por origen: marca la casilla real de la barra lateral y deja que el
-  // script de la página haga el resto. Funciona sin motion.
-  function initCounter() {
-    const hero = document.querySelector<HTMLElement>("[data-shop-hero]");
-    if (!hero || hero.dataset.jsInit) return;
-    hero.dataset.jsInit = "1";
-    const bags = Array.from(hero.querySelectorAll<HTMLButtonElement>("[data-origin-filter]"));
-
-    const box = (origin: string) =>
-      Array.from(document.querySelectorAll<HTMLInputElement>('#originList input[type="checkbox"]')).find(
-        (i) => i.value === origin
-      );
-
-    const sync = () => {
-      for (const b of bags) b.setAttribute("aria-pressed", String(!!box(b.dataset.originFilter!)?.checked));
-    };
-
-    for (const b of bags) {
-      b.addEventListener("click", () => {
-        const input = box(b.dataset.originFilter!);
-        if (!input) return;
-        input.checked = !input.checked;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        sync();
-        const results = document.getElementById("shopResults");
-        if (results && input.checked) {
-          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          const top = results.getBoundingClientRect().top + window.scrollY - 140;
-          window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
-        }
-      });
-    }
-    // "Limpiar filtros" y las casillas de la barra lateral también cambian el estado
-    document.getElementById("shopSidebar")?.addEventListener("change", sync);
-    document.getElementById("clearFilters")?.addEventListener("click", () => queueMicrotask(sync));
-  }
-  initCounter();
-  document.addEventListener("astro:page-load", initCounter);
-</script>
 
 <style>
   .shop-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
+    gap: var(--space-6);
     align-items: center;
     max-width: 1400px;
     margin: 0 auto;
-    padding: var(--space-10) 1.25rem var(--space-6);
+    padding: var(--space-8) 1.25rem var(--space-6);
+  }
+  @media (min-width: 768px) {
+    .shop-hero { padding-top: var(--space-10); gap: var(--space-8); }
   }
   @media (min-width: 1024px) {
     .shop-hero {
       grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-      padding-top: var(--space-12);
+      gap: var(--space-10);
+      padding-top: var(--space-10);
     }
   }
 
@@ -163,7 +345,7 @@ const bags = coffees.filter((c) => c.origin).slice(0, 4);
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
-    color: var(--caramel);
+    color: var(--caramel-deep);
     margin: 0 0 var(--space-3);
   }
   .shop-hero__title {
@@ -180,112 +362,411 @@ const bags = coffees.filter((c) => c.origin).slice(0, 4);
     margin: 0;
   }
 
-  .shop-hero__counter {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-3);
+  /* ── Escena ───────────────────────────────────────────────────────────── */
+  .shelf {
+    /* Medidas de la repisa: la cenefa cuelga del canto y la bolsa se apoya
+       en la mitad de la cara de arriba. Todo se calcula desde abajo. */
+    --pad-b: 1.25rem;
+    --tag-h: 3.4rem;
+    --edge-h: 1.25rem;
+    --top-h: .75rem;
+    --bag-w: min(40vw, 9.75rem);
+    --edge-top: calc(var(--pad-b) + var(--tag-h) + .25rem);
+
+    position: relative;
+    isolation: isolate;
+    /* En celular la escena va a sangre, de borde a borde de la pantalla */
+    margin-inline: calc(50% - 50vw);
+    padding: 2rem .75rem var(--pad-b);
   }
-  .bags {
+  @media (min-width: 480px) {
+    .shelf { --bag-w: 10.5rem; padding-top: 2.5rem; }
+  }
+  @media (min-width: 768px) {
+    .shelf { --bag-w: 12rem; --tag-h: 3.6rem; margin-inline: 0; padding-top: 3rem; }
+  }
+  @media (min-width: 1024px) {
+    .shelf { --bag-w: clamp(9.75rem, 15.5vw, 14rem); }
+  }
+  .shelf[data-count="3"] { --bag-w: min(28vw, 9.5rem); }
+  @media (min-width: 768px) {
+    .shelf[data-count="3"] { --bag-w: 9.75rem; }
+  }
+  @media (min-width: 1024px) {
+    .shelf[data-count="3"] { --bag-w: clamp(8.5rem, 11vw, 10.5rem); }
+  }
+
+  /* Pared de estuco: más clara arriba a la izquierda, de donde viene la luz */
+  .shelf__wall {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    overflow: hidden;
+    background:
+      radial-gradient(130% 110% at 18% 0%, transparent 35%, rgba(var(--espresso-rgb), .14) 100%),
+      linear-gradient(to bottom,
+        color-mix(in oklab, var(--kraft) 24%, var(--cream)),
+        color-mix(in oklab, var(--kraft) 36%, var(--cream)));
+  }
+  @media (min-width: 768px) {
+    .shelf__wall {
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 0 0 1px rgba(var(--espresso-rgb), .05);
+    }
+  }
+
+  /* Haz de la ventana: dos hojas con su travesaño (los huecos de la máscara) */
+  .shelf__sun {
+    position: absolute;
+    top: -14%;
+    left: 4%;
+    width: 64%;
+    height: 96%;
+    transform: skewX(-20deg);
+    background: linear-gradient(165deg,
+      color-mix(in oklab, var(--card) 92%, transparent),
+      color-mix(in oklab, color-mix(in oklab, var(--mucilage) 35%, var(--card)) 60%, transparent));
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent 0, black 7%, black 45%, transparent 48%, transparent 52%, black 55%, black 92%, transparent 100%),
+      linear-gradient(180deg, transparent 0, black 12%, black 50%, transparent 53%, transparent 56.5%, black 59.5%, black 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(90deg, transparent 0, black 7%, black 45%, transparent 48%, transparent 52%, black 55%, black 92%, transparent 100%),
+      linear-gradient(180deg, transparent 0, black 12%, black 50%, transparent 53%, transparent 56.5%, black 59.5%, black 84%, transparent 100%);
+    mask-composite: intersect;
+  }
+
+  /* Sombra de la rama de cafeto (la misma del grabado del sitio, ya difuminada) */
+  .shelf__leaves {
+    position: absolute;
+    top: -6%;
+    right: -14%;
+    width: 78%;
+    height: 112%;
+    background: color-mix(in oklab, var(--kraft-deep) 55%, var(--espresso));
+    opacity: .3;
+    mix-blend-mode: multiply;
+    -webkit-mask: url("/assets/img/tienda/sombra-rama.webp") right top / contain no-repeat;
+    mask: url("/assets/img/tienda/sombra-rama.webp") right top / contain no-repeat;
+    transform-origin: 85% 0;
+    transform: skewX(20deg) rotate(-4deg);
+    animation: leaves-sway 7s ease-in-out infinite alternate paused;
+  }
+  @keyframes leaves-sway {
+    0% { transform: skewX(20deg) rotate(-4deg); }
+    45% { transform: skewX(20deg) rotate(-1.6deg) translateX(.4%); }
+    100% { transform: skewX(20deg) rotate(-5.2deg) translateX(-.3%); }
+  }
+
+  /* Polvo en suspensión: solo se ve dentro del haz */
+  .mote {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: var(--card);
+    box-shadow: 0 0 4px 1px color-mix(in oklab, var(--card) 70%, transparent);
+    opacity: .75;
+    animation: mote-drift var(--d) ease-in-out infinite alternate paused;
+  }
+  .mote:nth-child(odd) { animation-direction: alternate-reverse; }
+  @keyframes mote-drift {
+    0% { transform: translate(0, 0); opacity: .2; }
+    30% { opacity: .9; }
+    60% { transform: translate(14px, -22px); opacity: .5; }
+    100% { transform: translate(-10px, -38px); opacity: .85; }
+  }
+  .shelf.is-live .shelf__leaves,
+  .shelf.is-live .mote { animation-play-state: running; }
+
+  /* ── Repisa de roble ─────────────────────────────────────────────────── */
+  .shelf__board {
+    position: absolute;
+    z-index: -2;
+    left: 3.5%;
+    right: 3.5%;
+    bottom: calc(var(--edge-top) - var(--edge-h));
+    height: calc(var(--edge-h) + var(--top-h));
+  }
+  /* Cara de arriba: más oscura al fondo, contra la pared */
+  .shelf__board::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--top-h);
+    clip-path: polygon(1.4% 0, 98.6% 0, 100% 100%, 0 100%);
+    background:
+      repeating-linear-gradient(90deg, transparent 0 23%, rgba(var(--espresso-rgb), .05) 27%, transparent 31% 58%, rgba(var(--espresso-rgb), .05) 63%, transparent 68% 100%),
+      linear-gradient(to bottom,
+        color-mix(in oklab, var(--kraft-deep) 64%, var(--espresso)),
+        color-mix(in oklab, var(--kraft) 82%, var(--cream)));
+  }
+  /* Canto: veta fina y sombra sobre la pared */
+  .shelf__board::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--edge-h);
+    border-radius: 0 0 3px 3px;
+    background:
+      linear-gradient(to bottom, color-mix(in oklab, var(--card) 55%, transparent) 0 1px, transparent 1px),
+      repeating-linear-gradient(179.4deg, transparent 0 2px, rgba(var(--espresso-rgb), .09) 2px 3px, transparent 3px 5px, rgba(var(--cream-rgb), .06) 5px 6px, transparent 6px 9px),
+      repeating-linear-gradient(90deg, transparent 0 37%, rgba(var(--espresso-rgb), .06) 41%, transparent 46% 71%, rgba(var(--cream-rgb), .07) 76%, transparent 82% 100%),
+      linear-gradient(to bottom,
+        color-mix(in oklab, var(--kraft) 72%, var(--cream)) 0,
+        var(--kraft-deep) 18%,
+        color-mix(in oklab, var(--kraft-deep) 74%, var(--espresso)) 100%);
+    box-shadow:
+      0 1px 0 rgba(var(--espresso-rgb), .2),
+      0 18px 22px -12px rgba(var(--espresso-rgb), .45);
+  }
+  /* Donde el haz toca la repisa */
+  .shelf__glow {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 10%;
+    width: 46%;
+    height: var(--top-h);
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--card) 60%, transparent), transparent);
+    pointer-events: none;
+  }
+  .shelf__bean {
+    position: absolute;
+    z-index: 2;
+    left: var(--bx);
+    top: calc(var(--top-h) * .5 - 8px);
+    width: calc(17px * var(--bs));
+    height: calc(12px * var(--bs));
+    overflow: visible;
+    transform: rotate(var(--br));
+  }
+  .bean__body { fill: color-mix(in oklab, var(--caramel-deep) 62%, var(--espresso)); }
+  .bean__crease { fill: none; stroke: color-mix(in oklab, var(--espresso) 70%, black); stroke-width: 1.1; stroke-linecap: round; }
+  .bean__shine { fill: var(--card); opacity: .3; }
+  @media (max-width: 479px) {
+    .shelf__bean:nth-of-type(3), .shelf__bean:nth-of-type(5) { display: none; }
+  }
+
+  .shelf__sprig {
+    display: none;
+    position: absolute;
+    z-index: 2;
+    left: .5%;
+    bottom: calc(var(--edge-h) + var(--top-h) * .3);
+    width: min(13.5%, 7rem);
+    height: auto;
+    overflow: visible;
+  }
+  @media (min-width: 768px) {
+    .shelf__sprig { display: block; }
+    /* Con la ramita, los granos quedan solo a la derecha */
+    .shelf__bean:nth-of-type(2), .shelf__bean:nth-of-type(3) { display: none; }
+  }
+  .sprig__shadow { fill: rgba(var(--espresso-rgb), .22); }
+  .sprig__stem { fill: none; stroke: color-mix(in oklab, var(--kraft-deep) 70%, var(--espresso)); stroke-width: 2.2; stroke-linecap: round; }
+  .sprig__rib { fill: none; stroke: color-mix(in oklab, var(--leaf) 60%, var(--bean-green)); stroke-width: .7; stroke-linecap: round; opacity: .8; }
+  .sprig__calyx { fill: color-mix(in oklab, var(--cherry) 40%, var(--espresso)); }
+  .st-cherry { stop-color: var(--cherry); }
+  .st-cherry-light { stop-color: color-mix(in oklab, var(--cherry) 55%, var(--card)); }
+  .st-cherry-dark { stop-color: color-mix(in oklab, var(--cherry) 55%, var(--espresso)); }
+  .st-turning { stop-color: color-mix(in oklab, var(--cherry) 45%, var(--caramel)); }
+  .st-turning-light { stop-color: color-mix(in oklab, var(--mucilage) 70%, var(--card)); }
+  .st-leaf { stop-color: var(--leaf); }
+  .st-leaf-light { stop-color: color-mix(in oklab, var(--leaf) 65%, var(--bean-green)); }
+
+  /* ── Bolsas ──────────────────────────────────────────────────────────── */
+  .shelf__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .shelf__bags {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: clamp(.5rem, 2vw, 1.25rem);
-    width: 100%;
-    max-width: 560px;
-    perspective: 900px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: clamp(.75rem, 3vw, 2.25rem);
   }
-  .bags__item { display: grid; }
+  .shelf__item {
+    flex: 0 1 var(--bag-w);
+    min-width: 0;
+    perspective: 700px;
+  }
 
   .bag {
     position: relative;
+    display: grid;
+    grid-template-rows: auto var(--tag-h);
+    row-gap: .625rem;
+    color: var(--espresso);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bag:focus-visible { outline: none; }
+  .bag:focus-visible .bag__tag {
+    outline: 2px solid var(--caramel-deep);
+    outline-offset: 3px;
+  }
+
+  .bag__art {
     display: block;
     width: 100%;
-    aspect-ratio: 120 / 190;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-    transform-style: preserve-3d;
-    /* Las variantes de color por tueste; el SVG las toma con currentColor */
-    color: var(--caramel-deep);
-    --bag-shade: rgba(var(--espresso-rgb), .25);
-    --bag-label: var(--card);
+    height: auto;
+    aspect-ratio: 220 / 320;
+    overflow: visible;
+    /* La bolsa se dibuja con el fuelle a la derecha: el centro visual queda a la izquierda */
+    transform-origin: 50% 100%;
   }
-  .bag[data-roast="light"] { color: color-mix(in srgb, var(--caramel) 45%, var(--cream)); }
-  .bag[data-roast="dark"] { color: var(--espresso); }
-  .bag:focus-visible { outline: 2px solid var(--caramel); outline-offset: 6px; border-radius: 6px; }
+  /* Sombra de contacto sobre la repisa: se achica cuando la bolsa se levanta */
+  .bag__floor {
+    position: absolute;
+    left: 4%;
+    right: -6%;
+    top: calc(100% - var(--tag-h) - .625rem - 7px);
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(var(--espresso-rgb), .42), transparent);
+    pointer-events: none;
+  }
 
-  .bag__body { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .bag__shape { fill: currentColor; }
-  .bag__fold { fill: currentColor; filter: brightness(.82); }
-  .bag__crimp { stroke: var(--bag-shade); stroke-width: 1.2; }
-  .bag__valve { fill: var(--bag-shade); }
-  .bag__sheen { fill: url(#bagSheen); }
-  .bag__gusset { stroke: var(--bag-shade); stroke-width: 1; fill: none; }
-  .bag::after {
-    /* sombra en el piso: se encoge cuando la bolsa se levanta */
+  /* Partes del dibujo (todo con tokens de marca) */
+  .bag__cast { fill: rgba(var(--espresso-rgb), .28); }
+  .bag__front { fill: var(--card); }
+  .bag__side { fill: color-mix(in oklab, var(--card) 88%, var(--kraft)); }
+  .pat__o { fill: none; stroke: var(--caramel); stroke-width: .6; stroke-linejoin: round; opacity: .42; }
+  .pat__i { fill: none; stroke: var(--caramel); stroke-width: .5; stroke-linejoin: round; opacity: .28; }
+  .bag__valve-ring { fill: none; stroke: rgba(var(--cream-rgb), .16); stroke-width: .8; }
+  .bag__valve-hole { fill: color-mix(in oklab, var(--espresso) 50%, black); }
+  .bag__base { fill: var(--espresso); }
+  .bag__band { fill: none; stroke-linecap: butt; }
+  .bag__band--copper { stroke: url(#bagCopper); stroke-width: 14; }
+  .bag__band--pearl { stroke: var(--card); stroke-width: 12; }
+  .bag__crease { fill: none; stroke: rgba(var(--espresso-rgb), .16); stroke-width: .8; }
+  .bag__edge { fill: none; stroke: var(--card); stroke-width: 1; opacity: .7; }
+  .bag__crimp { fill: none; stroke: rgba(var(--espresso-rgb), .14); stroke-width: 5.6; stroke-dasharray: .5 1.3; }
+  .bag__top { fill: none; stroke: rgba(var(--espresso-rgb), .22); stroke-width: .8; }
+  .bag__tie-ribs { fill: none; stroke: rgba(var(--cream-rgb), .22); stroke-width: 7; stroke-dasharray: .6 1.6; }
+  .bag__sheen { opacity: 0; }
+
+  .st-esp { stop-color: var(--espresso); }
+  .st-light { stop-color: var(--card); }
+  .st-copper { stop-color: var(--caramel); }
+  .st-copper-deep { stop-color: var(--caramel-deep); }
+  .st-copper-light { stop-color: color-mix(in oklab, var(--mucilage) 75%, var(--card)); }
+  .st-tie { stop-color: color-mix(in oklab, var(--espresso) 70%, black); }
+  .st-tie-light { stop-color: color-mix(in oklab, var(--espresso) 75%, var(--cream)); }
+  .st-tie-dark { stop-color: color-mix(in oklab, var(--espresso) 40%, black); }
+
+  /* geometricPrecision: sin ella Chrome redondea el avance de cada letra a
+     tamaños diminutos y el espaciado de "VARIEDAD" sale desparejo */
+  .bag__art text { font-family: var(--font-body); text-anchor: middle; text-rendering: geometricPrecision; }
+  .label__card { fill: var(--card); }
+  .label__frame { fill: none; stroke: var(--caramel); stroke-width: .5; opacity: .75; }
+  .label__rule { fill: none; stroke: var(--caramel); stroke-width: .45; opacity: .7; }
+  .label__title { font-weight: 600; letter-spacing: .1em; fill: var(--espresso); }
+  .label__cap { font-size: 5.2px; font-weight: 700; letter-spacing: .08em; fill: var(--caramel-deep); }
+  .label__val { font-size: 7.6px; font-weight: 600; fill: var(--espresso); }
+  .label__bar { font-size: 6.1px; font-weight: 700; letter-spacing: .14em; fill: var(--card); }
+  .bag__weight text { text-anchor: start; fill: var(--card); }
+  .weight__cap { font-size: 4.6px; font-weight: 600; letter-spacing: .14em; opacity: .8; }
+  .weight__val { font-size: 10px; font-weight: 700; }
+
+  /* Cenefa: tarjeta prendida al canto con un gancho de latón */
+  .bag__tag {
+    position: relative;
+    display: grid;
+    align-content: center;
+    gap: .1rem;
+    padding: .45rem .7rem .5rem;
+    background: var(--card);
+    border-radius: 3px;
+    box-shadow:
+      0 0 0 1px rgba(var(--espresso-rgb), .08),
+      0 6px 14px -8px rgba(var(--espresso-rgb), .5);
+    transition: background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+    /* La cenefa decide qué cabe según su propio ancho (2 o 3 bolsas, ES o EN) */
+    container-type: inline-size;
+  }
+  .bag__tag::before {
     content: "";
     position: absolute;
-    left: 10%;
-    right: 10%;
-    bottom: -10px;
-    height: 10px;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(var(--espresso-rgb), .22), transparent);
-    transition: transform .4s var(--ease), opacity .4s var(--ease);
+    top: -.3rem;
+    left: 50%;
+    width: 1.6rem;
+    height: .5rem;
+    margin-left: -.8rem;
+    border-radius: 2px;
+    background: linear-gradient(to bottom,
+      color-mix(in oklab, var(--mucilage) 70%, var(--card)),
+      var(--kraft-deep));
+    box-shadow: 0 1px 2px rgba(var(--espresso-rgb), .3);
   }
-  .bag[aria-pressed="true"]::after { transform: scaleX(.75); opacity: .6; }
-
-  .bag__label {
-    position: absolute;
-    left: 12%;
-    right: 12%;
-    top: 30%;
+  .tag__name {
     display: flex;
-    flex-direction: column;
-    gap: .15em;
-    padding: .55em .5em;
-    background: var(--bag-label);
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.2;
     color: var(--espresso);
-    border-radius: 3px;
-    text-align: left;
-    font-size: clamp(.58rem, 1.6vw, .78rem);
-    line-height: 1.25;
-    overflow: hidden;
+    min-width: 0;
   }
-  .bag__brand {
-    font-size: .78em;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-    color: var(--caramel);
-    font-weight: 700;
-  }
-  .bag__name {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 1.18em;
-    line-height: 1.1;
-    margin-bottom: .2em;
-  }
-  .bag__row {
-    color: var(--ink-muted);
-    white-space: nowrap;
+  .tag__text {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .bag__price {
-    margin-top: .5em;
-    font-weight: 700;
+  :global(.tag__arrow) {
+    flex: none;
     color: var(--caramel-deep);
+    transition: transform var(--dur) var(--ease);
   }
-  .bag[aria-pressed="true"] .bag__label { box-shadow: inset 0 0 0 2px var(--caramel); }
-
-  .shop-hero__hint {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-sm);
+  .tag__meta {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    align-items: baseline;
+    gap: 0 .45rem;
+    font-size: var(--text-xs);
+    line-height: 1.35;
     color: var(--ink-muted);
+  }
+  .tag__price { font-size: .8125rem; font-weight: 700; color: var(--caramel-ink); white-space: nowrap; }
+  .tag__weight { white-space: nowrap; }
+  /* El punto es decorativo: con texto alternativo vacío no se lee en voz alta */
+  .tag__weight::before { content: "·"; content: "·" / ""; margin-right: .45rem; }
+  /* Angosta: el peso se va (también está impreso en la bolsa) */
+  @container (max-width: 9.5rem) {
+    .tag__weight { display: none; }
+  }
+  /* Tres bolsas en celular */
+  @container (max-width: 7.25rem) {
+    .tag__name { font-size: .75rem; }
+    .tag__price { font-size: .75rem; }
+    .tag__name :global(.tag__arrow) { display: none; }
+  }
+  @media (min-width: 480px) {
+    .tag__name { font-size: var(--text-sm); }
+  }
+  @media (min-width: 768px) {
+    .tag__name { font-size: .9375rem; }
+    .tag__price { font-size: var(--text-sm); }
+  }
+  @media (hover: hover) {
+    .bag:hover .bag__tag {
+      background: color-mix(in oklab, var(--caramel) 7%, var(--card));
+      box-shadow:
+        0 0 0 1px rgba(var(--caramel-rgb), .35),
+        0 8px 16px -8px rgba(var(--espresso-rgb), .5);
+    }
+    .bag:hover :global(.tag__arrow) { transform: translateX(3px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shelf__leaves, .mote { animation: none; }
   }
 </style>

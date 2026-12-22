@@ -2,6 +2,102 @@
 
 ---
 
+## 2026-12-22: Rendimiento del sitio público, View Transitions sin congelamientos (Agente: Claude)
+
+### Contexto
+El usuario pidió revisar la optimización del sitio: que todas las páginas carguen rápido, que las View Transitions sean fluidas y que no haya congelamientos. Se midió con Chrome con GPU real, CPU 4x más lenta y 4G lenta (celular) y sin límite (escritorio), comparando una compilación del repositorio con y sin estos cambios.
+
+### Causas encontradas
+- **`layout.js` forzaba estilo y layout de toda la página en cada cambio de página** (`offsetHeight` del header y de la barra, escribir `--nav-top` en `<html>` y volver a leer), en `astro:after-swap`, al cargar y en `astro:page-load`. Con el ClientRouter eso corre antes de que arranque la transición: era la mayor parte del congelamiento (hasta 900 ms en celular).
+- **Toda la motion de la página se montaba antes de la transición**, también la de secciones que están muy por debajo de la primera pantalla. La portada tardaba unos 660 ms en montar (hero con WebGL, mapa, fincas, grillas).
+- **El hero compilaba el WebGL y pedía el video entero al montar**, y escribía con `gsap.set` en cada cuadro (un tween nuevo cada vez).
+- **El SDK de Google (GSI) se cargaba en todas las páginas** aunque nadie abriera el modal de acceso: de 115 a 210 ms de hilo principal por página en celular.
+- **Los granos del header** corrían un `requestAnimationFrame` permanente y existían también en celular, donde no hay mouse.
+- **Carrito y checkout**: el pie arrancaba en pantalla y saltaba al aparecer el contenido que pinta el script (CLS 0,27 y 0,20).
+- **`ScrollTrigger.refresh()` al llegar las fuentes** corría también en cada cambio de página, cuando ya estaban (unos 117 ms dentro de la transición).
+
+### Cambios
+- **`public/assets/js/layout.js`**: las alturas de la barra de anuncio y del header salen de un `ResizeObserver`; al cambiar de página no se lee layout. `--nav-top` solo se escribe en línea mientras la barra está a medio irse y solo si cambió (en reposo vale el CSS). El `MutationObserver` que vigila el bloqueo del scroll vuelve a observar el `<body>` nuevo tras cada swap (antes seguía mirando el viejo).
+- **`src/scripts/motion/core.ts`**: `registerPiece(pieza, root)` monta la pieza al acercarse su sección; `later(el, fn)` difiere una parte de una pieza; `whenIdle(fn)` corre trabajo caro cuando la transición terminó y el navegador está libre. Lo que ya se ve se monta en el acto (su estado inicial entra en la primera pintura, sin parpadeo); lo de abajo se arma con el scroll o, si no, una sección por rato libre desde 1,2 s después de la transición. Todo se cancela al salir de la página, también con navegaciones seguidas. El recálculo por fuentes solo corre si faltaba alguna.
+- **Piezas**: portada (franja de origen, viaje, manifiesto, fincas, por qué y grillas) y páginas de compra (catálogo, guías, partners, afiliados; en `sections.ts`, `gifts.ts` y `accessories.ts` las partes de abajo) se montan tarde. El vaivén de la etiqueta de regalos y el cursor de afiliados solo corren mientras se ven.
+- **`src/scripts/home/hero.ts`**: WebGL y descarga del video con `whenIdle` (mientras tanto se ve el póster); setters rápidos de GSAP creados en el primer cuadro y escritos solo si el valor cambió; al salir se corta la descarga del video.
+- **`src/components/Header.astro`**: los 68 granos solo existen con mouse, desde 1025 px y sin movimiento reducido; un cuadro por movimiento del mouse y solo se escribe lo que cambió.
+- **`src/components/AuthModal.astro`**: el SDK de Google se pide al abrir el modal (`loadGsi()`, una sola vez y con tipos); el botón espera a que cargue.
+- **`CartView.astro` y `CheckoutView.astro`**: alto mínimo de una pantalla para que el pie no salte.
+- **AGENTS.md**: nueva sección 3.21 (rendimiento y View Transitions) y nota en 3.9 sobre registrar piezas con su sección.
+
+### Verificación (antes y después, misma máquina)
+- **Navegación en celular** (16 cambios de página): congelamiento mediano (del swap al inicio de la animación) de 294 a 186 ms; el peor, ir a la portada, de 1395 a 455 ms. Clic hasta animación, mediana de 939 a 787 ms. El cuadro más largo durante la animación bajó de hasta 217 ms a 33-67 ms en casi todas.
+- **Navegación en escritorio**: sin cambio apreciable (mediana 70 a 77 ms, dentro del ruido; todas bajo 260 ms).
+- **Carga en frío en celular, TBT**: portada 830 a 518 ms, suscripción 1310 a 228, contacto 280 a 17, accesorios 285 a 140, regalos 368 a 240, guías 367 a 276, blog 317 a 242, carrito 351 a 67, checkout 233 a 104. LCP sin cambio fuera del ruido. CLS de carrito 0,28 a 0,0008 y de checkout 0,20 a 0.
+- **Reposo en celular**: la portada pasó de 720 a 524 ms de trabajo por segundo. Hover del header en escritorio: ningún cuadro sobre 34 ms.
+- **Funcional**: en escritorio y celular, la portada y nueve páginas de compra por navegación SPA con scroll hasta el final: ninguna tarjeta o sección queda oculta, sin errores de consola. Hero con WebGL y video andando, granos solo en escritorio, GSI sin pedirse al cargar y listo al abrir el modal, barra de anuncio que se cierra y header que se compacta, se oculta y vuelve. Con movimiento reducido, el mismo estado que antes.
+- `npx astro build` sin errores. `astro check`: ningún error nuevo en los archivos tocados (`AuthModal.astro` baja de 83 a 78; el proyecto ya traía unos 1080).
+
+### Probado y descartado
+- **Precargar Inter y Fraunces** eliminaba el CLS de 0,098 de `/regalos` en escritorio (el título del hero cambia de renglón al llegar Fraunces), pero en celular con 4G lenta retrasaba la primera pintura entre 300 y 430 ms en todas las páginas. No se aplicó.
+
+### Pendiente
+- Ir a la portada en celular todavía congela entre 450 y 650 ms (CPU 4x): es el cálculo natural de estilo y layout de una página de unos 1400 nodos con grabados SVG en línea. Quitar los SVG grandes en una prueba lo bajó a 355-590 ms.
+- Sin prefetch: no hay `prefetch` configurado ni enlaces con `data-astro-prefetch`, así que cada cambio de página espera la red completa. Precargar páginas SSR suma invocaciones en Vercel: decisión del usuario.
+- CLS de 0,098 en `/regalos` (escritorio, primera visita) por el cambio de fuente.
+- En reposo, `/tienda` en celular gasta unos 380 ms por segundo en el hero de la tienda (`ShopHero.astro` y `counter.ts`, en rediseño por otra tarea; ya pausa fuera de pantalla).
+
+---
+
+## 2026-12-22: Mostrador de la tienda rehecho: repisa de roble, luz de ventana y bolsas con el empaque real (Agente: Claude)
+
+### Contexto
+El usuario rechazó el banner de `/tienda` (dos siluetas planas de bolsa con una etiqueta de texto) por verse barato, y pidió un diseño serio, coherente con las bolsas reales de DobleYo sin copiarlas, original y que funcione en celular, tablet y escritorio. En el widget eligió que tocar una bolsa abra la ficha del café: antes filtraba el catálogo por origen, y con dos cafés eso dejaba un solo producto en la lista.
+
+### Cambios
+- **`src/components/shop/ShopHero.astro`** (reescrito): escena de bodegón con una repisa de roble frente a una pared de estuco, con la luz de una ventana en diagonal (dos hojas y su travesaño), la sombra de una rama de cafeto que se mece dentro del haz y polvo en suspensión. Las bolsas siguen el lenguaje del empaque real (perla con la trama de rombos en cobre, cierre negro, válvula, logo, etiqueta de origen con variedad, proceso y tueste, bandas cruzadas en cobre y perla sobre la base espresso y el contenido neto) en tres cuartos, con el fuelle a la vista. La etiqueta pintada repite los datos de la BD; lo que se lee (nombre, precio, peso) va en una cenefa en HTML prendida al canto de la repisa. Ramita con cerezas y granos sobre la repisa. Cada bolsa es un enlace a su ficha (`/producto/:id`, `/product/:id` en inglés).
+- **Responsive**: en celular la escena va a sangre (de borde a borde) y la cenefa oculta el peso cuando no cabe (consulta de contenedor, sirve para ES y EN y para tres bolsas); desde 768 px es un panel con esquinas redondeadas; desde 1024 px va en la columna derecha. Como mucho tres bolsas.
+- **`src/scripts/shop/counter.ts`** (reescrito): entrada (la luz aparece, las bolsas se asientan, las cenefas caen del canto), bolsa que se levanta y brillo que recorre el empaque al apuntar, luz que se corre un poco con el puntero y un brillo cada 4,5 s mientras la escena está en pantalla (en táctil es la señal de que las bolsas se tocan). La rama y el polvo son CSS y solo corren con `.is-live`. Sin JS o con movimiento reducido la escena queda completa y quieta.
+- **Recursos nuevos**: `public/assets/img/tienda/logo-bolsa.webp` (logo para la bolsa, 17 KB) y `public/assets/img/tienda/sombra-rama.webp` (máscara de la rama ya difuminada, 10 KB), generada por `scripts/build-shelf-shadow.mjs` desde la geometría de `src/lib/engraving.ts`.
+- **Textos**: se quitan `shop.hero.hint` y `shop.hero.bag_filter`; `shop.hero.bags_label` pasa a "Cafés de la casa" / "Our coffees".
+- **AGENTS.md**: regla del mostrador de la tienda en la sección de motion de páginas de compra.
+
+### Verificación
+- Capturas en 390, 768, 820, 1024, 1280, 1440 y 1920 px (ES) y 390, 1024 y 1440 px (EN), con y sin movimiento reducido: la cenefa no se desborda en ningún ancho (en inglés el precio lleva "COP").
+- Nombres accesibles de los enlaces: "Isnos Geisha $72.000 250 g" (el dibujo va con `aria-hidden` y el punto separador no se lee). Foco visible en la cenefa.
+- Brillo, entrada y `.is-live` comprobados cuadro a cuadro con Playwright; sin errores de consola.
+- `npx tsc --strict` sobre `counter.ts` sin errores propios; `astro check` sin errores nuevos en el componente ni en las páginas.
+- Peso: el HTML del banner suma 18,7 KB (3,4 KB con gzip) más las dos imágenes (27 KB). `npx astro build` sin errores.
+
+### Pendiente
+- Sin cambios pendientes de esta tarea.
+
+---
+
+## 2026-12-22: Rama de cafeto en la portada y con el tamaño de la propuesta en todo el sitio (Agente: Claude)
+
+### Contexto
+El usuario preguntó por qué no veía en la portada la silueta de ramas y hojas de la propuesta de fondos, que fue justamente lo que lo llevó a elegirla. Causa: al integrar las fases 1 y 2, la rama quedó solo en `PageHero` (páginas interiores) y en el estado vacío de kits de regalos; la portada no usa `PageHero` y ninguna de sus secciones la recibió, sin que se le avisara. Además, en `PageHero` quedó más chica y tenue que en el prototipo (escritorio: 480 px, opacidad .16 y desvanecida desde la mitad, contra 736 px y .20 enteros). El usuario eligió en el widget: rama en el manifiesto y en el newsletter de la portada, tamaño e intensidad de la propuesta en todo el sitio y también en la portada en inglés.
+
+### Cambios
+- **`src/components/textures/SectionBranch.astro`** (nuevo): la rama a sangre para una sección clara, con las medidas del prototipo (`.engr-intro` y `.engr-split` de `/prototipo-fondos`): 46rem y 36rem con opacidad .2 y .17 desde 1440 px, el 51 % y el 40 % del ancho de la ventana entre 1024 y 1439 px (con 46rem fijos, en 1024 px ocupaba tres cuartos de la pantalla y se metía de lleno bajo el texto centrado) y las medidas del prototipo en tablet y celular. La capa ocupa todo el ancho aunque la sección viva en el contenedor y solo se desvanece en el borde de abajo (`fade="both"`: también arriba). `side="right"` es la rama larga y `side="left"` la corta; `wide` la muestra desde 1400 px.
+- **Portada ES**: rama larga a la derecha del manifiesto (`Manifesto.astro`) y rama corta a la izquierda del newsletter. Entre 820 y 1399 px la rama pasa detrás de la etiqueta "Quien lo disfruta" (11 px) y le bajaba el contraste a 3,5:1: las etiquetas del puente llevan ahora un fondo de papel con el borde difuminado, como un rótulo sobre un grabado, en vez de mover o achicar la rama (un halo o un contorno alrededor de las letras no alcanzó: 4,06 y 4,48).
+- **Portada EN**: rama larga en la columna que deja libre la lista de preguntas frecuentes (820 px de 1200), desvanecida arriba y abajo.
+- **`PageHero`**: usa `SectionBranch`, así que contacto, fincas, nosotros, mayoristas, envíos y `/en/contact` quedan con la rama de la propuesta. La segunda rama (izquierda) aparece desde 1400 px en vez de 1024: entre 1024 y 1399 px dos ramas grandes se cruzaban con el título y el subtítulo.
+- **Regalos**: el estado vacío de kits pasa a las mismas medidas (rama de cinco nudos, como en el prototipo) y deja de desvanecerse: el panel de lino la recorta en su borde, como un cambio de superficie.
+- **AGENTS.md 3.18**: regla de `SectionBranch` y lista actualizada de dónde está la rama; corregido el peso por rama (50 KB de HTML la larga y 31 KB la corta, 13 y 9 KB con gzip; decía 30 KB por página con dos ramas).
+
+### Verificación
+- **Contraste con la rama, medido de verdad**: 8 páginas (portada ES y EN, contacto, nosotros, fincas, mayoristas, envíos, `/en/contact`) en 1440, 1280, 1024, 820 y 390 px, más regalos. Fondo real (percentil 5) con y sin la rama, 2641 textos comparados: ninguno pierde AA por la rama y la mayor caída fue de 0,22 (un párrafo que seguía en 12,6:1). Las etiquetas del manifiesto quedan en 5,24:1 en los seis anchos (antes del ajuste, 3,49 en 1024 px). El mensaje del estado vacío de regalos queda en 7,3:1.
+- **Fallo de método encontrado**: el estilo que oculta el texto para medir el fondo (`color: transparent`) también borraba la rama y el sello, que pintan con `currentColor`. Por eso la verificación del 2026-12-21, que decía cubrir "texturas y motivos", no midió en realidad la rama ni el sello. Ahora se congela el color de `.engr` antes de ocultar el texto; la regla quedó en AGENTS.md 3.18.
+- **Capturas**: a 1440 px el manifiesto, el newsletter, las preguntas frecuentes EN y los encabezados de contacto y nosotros se ven como la propuesta. Entre 1024 y 1439 px y en tablet y celular la rama cruza los finales de algunas líneas, con opacidad .2 y .12, sin bajar el contraste de AA.
+- **Peso**: la rama larga suma 50 KB de HTML (13 KB con gzip) y la corta 31 KB (9 KB). La portada ES suma unos 81 KB (22 KB con gzip) y la EN unos 50 KB (13 KB).
+- `npx astro build` sin errores.
+
+### Verificado sin cambios
+- Los textos que ya fallaban AA en color plano (eyebrows caramelo de 3,89:1 y etiquetas grises) no los causa la rama y no se tocaron aquí.
+
+### Pendiente
+- Sin cambios pendientes de esta tarea. `/prototipo-fondos?v=f2` sigue disponible para comparar con la propuesta.
+
+---
+
 ## 2026-12-22: Seguimiento de despachos, recibido del cliente y "Rastrea tu envío" (Agente: Claude)
 
 ### Contexto

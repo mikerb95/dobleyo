@@ -18,6 +18,11 @@ export default defineConfig({
   // y este proyecto despliega tan poco que la excepción de "los últimos 20 de
   // producción" le ancla la historia entera de forma permanente.
   adapter: vercel({ imageService: true }),
+  // El prefetch de Astro (que el ClientRouter enciende solo) pedía la página al
+  // pasar el mouse y el router la volvía a pedir al hacer clic: dos pedidos por
+  // navegación sin ganar tiempo. La precarga del sitio está en
+  // src/scripts/prefetch.ts y se la entrega al router sin pedirla dos veces.
+  prefetch: false,
   vite: {
     // La CSP pública de vercel.json no permite scripts en línea. Con el límite en
     // 0, Vite emite los <script> de los componentes como archivos en /_astro/ en
