@@ -21,9 +21,11 @@ const COLUMNS = [
 export async function addShipmentReceipt() {
   const existing = await query(`SELECT name FROM pragma_table_info('shipments')`);
   const names = new Set(existing.rows.map((r) => r.name));
+  const added = new Set();
   for (const [name, type] of COLUMNS) {
     if (names.has(name)) continue;
     await query(`ALTER TABLE shipments ADD COLUMN ${name} ${type}`);
+    added.add(name);
     console.log(`[Migration] columna shipments.${name} añadida.`);
   }
 
@@ -33,6 +35,16 @@ export async function addShipmentReceipt() {
     `UPDATE shipments SET delivered_at = COALESCE(tracking_updated_at, updated_at, created_at)
      WHERE status = 'delivered' AND delivered_at IS NULL`
   );
+
+  // Esas entregas ya recibieron el correo de entregado anterior: se marcan como
+  // avisadas para que el reintento del mantenimiento no les mande otro. Solo al
+  // crear la columna; después, una marca vacía significa que el envío falló.
+  if (added.has('delivery_email_sent_at')) {
+    await query(
+      `UPDATE shipments SET delivery_email_sent_at = delivered_at
+       WHERE status = 'delivered' AND delivery_email_sent_at IS NULL`
+    );
+  }
 
   // Pestaña "Entregas" del panel y franja de custodia.
   await query(`CREATE INDEX IF NOT EXISTS idx_shipments_receipt ON shipments(status, receipt_status, delivered_at)`);

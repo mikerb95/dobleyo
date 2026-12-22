@@ -64,10 +64,10 @@ const copy = {
     <h1>{copy.title}</h1>
     <p class="trk-lede">{copy.lede}</p>
 
-    <form class="trk-label tex-host" method="get" role="search" data-trk-form>
+    <form class="trk-tag tex-host" method="get" role="search" data-trk-form>
       <span class="tex tex--grain" aria-hidden="true"></span>
       <span class="tex tex--stitch-top" aria-hidden="true"></span>
-      <label class="trk-label__title" for="trk-code">{copy.fieldLabel}</label>
+      <label class="trk-tag__title" for="trk-code">{copy.fieldLabel}</label>
       <div class="trk-field">
         <input
           id="trk-code"
@@ -163,13 +163,13 @@ const copy = {
   }
 
   /* Etiqueta kraft cosida: superficie opaca con grano y puntada arriba. */
-  .trk-label {
+  .trk-tag {
     background: var(--kraft-band);
     border-radius: var(--radius-md);
     padding: calc(var(--space-6) + 0.9rem) var(--space-5) var(--space-5);
     box-shadow: var(--shadow-md);
   }
-  .trk-label__title {
+  .trk-tag__title {
     display: block;
     font-size: var(--text-sm);
     font-weight: 600;
@@ -202,8 +202,8 @@ const copy = {
     letter-spacing: 0;
   }
   /* Sobre kraft el caramelo no llega a 3:1: el foco va en espresso. */
-  .trk-label input:focus-visible,
-  .trk-label .btn:focus-visible {
+  .trk-tag input:focus-visible,
+  .trk-tag .btn:focus-visible {
     outline: 2px solid var(--espresso);
     outline-offset: 2px;
   }
@@ -479,7 +479,7 @@ const copy = {
   }
   @media (min-width: 768px) {
     .trk-hero { padding: var(--space-16) 0 var(--space-10); }
-    .trk-label { padding: calc(var(--space-8) + 0.9rem) var(--space-8) var(--space-8); }
+    .trk-tag { padding: calc(var(--space-8) + 0.9rem) var(--space-8) var(--space-8); }
     .trk-help__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
     .trk-help__item { grid-template-columns: 1fr; }
   }

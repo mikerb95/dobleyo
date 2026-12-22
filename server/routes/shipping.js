@@ -18,7 +18,7 @@ import {
     recordReceipt,
     ReceiptError,
 } from '../services/shipmentTracking.js';
-import { custodyOf, journeyStage, sortEventsDesc } from '../utils/shipmentJourney.js';
+import { custodyOf, journeyStage, sortEventsDesc, toIsoDate } from '../utils/shipmentJourney.js';
 import { trackingPageUrl } from '../utils/trackingLink.js';
 import { runInBackground } from '../utils/background.js';
 import {
@@ -900,7 +900,11 @@ shippingRouter.get('/:id/detail', authenticateToken, requireRole('admin'), async
             lastEvent: sorted[0] || null,
         });
         const firstEvent = sorted[sorted.length - 1] || null;
-        const carrierSince = firstEvent ? (firstEvent.event_date || firstEvent.created_at) : null;
+        // En ISO: event_date llega en el formato de cada transportadora (hora de
+        // Colombia) y created_at es UTC de SQLite.
+        const carrierSince = firstEvent
+            ? (toIsoDate(firstEvent.event_date) || toIsoDate(firstEvent.created_at, { assumeUtc: true }))
+            : null;
 
         return res.json({ success: true, data: { shipment, events: sorted, trackingUrl, custody, stage, carrierSince } });
     } catch (err) {

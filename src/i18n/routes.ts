@@ -31,6 +31,7 @@ const ROUTE_PAIRS: Array<[string, string]> = [
   ['/privacidad', '/privacy'],
   ['/terminos', '/terms'],
   ['/envios-devoluciones', '/shipping'],
+  ['/rastrea-tu-envio', '/track'],
   ['/accesibilidad', '/accessibility'],
   ['/cacao', '/cacao'],
   ['/suscripcion', '/subscription'],

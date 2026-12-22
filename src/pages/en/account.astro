@@ -337,18 +337,6 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
   .switch-row:last-of-type { border-bottom: none; }
   .switch-row input { width: 18px; height: 18px; accent-color: var(--accent); }
 
-  .orders-list { display: grid; gap: 1rem; }
-  .order-card { background: var(--card, #fff); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem; }
-  .order-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
-  .order-ref { font-weight: 700; }
-  .order-date { font-size: 0.82rem; color: var(--muted-fg); }
-  .order-items { display: grid; gap: 0.5rem; margin: 0.75rem 0; }
-  .order-item { display: flex; align-items: center; gap: 0.65rem; font-size: 0.88rem; }
-  .order-item img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; background: var(--bg); }
-  .order-item .qty { color: var(--muted-fg); }
-  .order-foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 0.65rem; }
-  .order-total { font-weight: 700; }
-
   .badge-status { font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.6rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em; }
   .st-paid, .st-delivered { background: #dcfce7; color: #166534; }
   .st-pending_payment, .st-processing { background: #fef9c3; color: #854d0e; }
@@ -406,6 +394,69 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
   }
 </style>
 
+<style is:global>
+  /* Orders. The script paints the cards with innerHTML and a scoped style
+     can't reach them (no data-astro-cid), so these rules are global under
+     .orders-list. */
+  .orders-list { display: grid; gap: 1rem; }
+  .orders-list [hidden] { display: none !important; }
+  .orders-list .muted { color: var(--muted-fg); }
+  .orders-list .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--muted-fg); }
+  .orders-list .empty-state .btn { margin-top: 1rem; }
+  .orders-list .btn.small { padding: 0.45rem 0.95rem; font-size: 0.85rem; }
+  .orders-list .link-btn {
+    background: none; border: none; cursor: pointer; padding: 0;
+    font: inherit; font-weight: 600; color: var(--caramel-deep);
+    text-decoration: underline; text-underline-offset: 2px;
+  }
+
+  .orders-list .order-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.25rem; }
+  .orders-list .order-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .orders-list .order-ref { font-weight: 700; color: var(--espresso); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .orders-list .order-date { font-size: 0.82rem; color: var(--muted-fg); }
+
+  .orders-list .badge-status { font-size: 0.78rem; font-weight: 600; padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap; }
+  .orders-list .st-paid, .orders-list .st-delivered { background: var(--leaf-bg); color: var(--leaf); }
+  .orders-list .st-pending_payment, .orders-list .st-processing, .orders-list .st-review { background: var(--warning-bg); color: var(--caramel-ink); }
+  .orders-list .st-shipped { background: var(--linen); color: var(--espresso); }
+  .orders-list .st-cancelled, .orders-list .st-failed { background: var(--danger-bg); color: var(--danger); }
+  .orders-list .st-default { background: var(--bg); color: var(--muted-fg); }
+
+  /* Shipment: who has it, tracking number and last scan. */
+  .orders-list .order-ship { margin: 0.25rem 0 0.9rem; padding: 0.95rem 1.05rem; border-radius: 10px; background: var(--bg); }
+  .orders-list .ship-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0; }
+  .orders-list .ship-facts dt { font-size: 0.75rem; color: var(--muted-fg); }
+  .orders-list .ship-facts dd { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--espresso); overflow-wrap: anywhere; }
+  .orders-list .ship-num { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .orders-list .ship-last { margin: 0.75rem 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--fg); }
+  .orders-list .ship-last time { color: var(--muted-fg); white-space: nowrap; }
+  .orders-list .ship-issue { margin: 0.75rem 0 0; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.45; background: var(--danger-bg); color: var(--espresso); }
+  .orders-list .ship-issue a, .orders-list .ship-link { color: var(--caramel-deep); font-weight: 600; }
+  .orders-list .ship-link { display: inline-block; margin-top: 0.75rem; font-size: 0.85rem; text-underline-offset: 2px; }
+
+  .orders-list .ship-receipt { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px dashed var(--border); font-size: 0.88rem; line-height: 1.5; }
+  .orders-list .ship-receipt p { margin: 0; }
+  .orders-list .ship-receipt [tabindex="-1"]:focus { outline: none; }
+  .orders-list .ship-receipt.is-confirmed { color: var(--leaf); font-weight: 600; }
+  .orders-list .ship-ask strong { display: block; font-size: 0.95rem; color: var(--espresso); }
+  .orders-list .ship-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+  .orders-list .ship-report { display: grid; gap: 0.4rem; margin-top: 0.75rem; }
+  .orders-list .ship-report label { font-size: 0.82rem; font-weight: 600; color: var(--espresso); }
+  .orders-list .ship-report textarea {
+    font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.7rem; resize: vertical;
+  }
+  .orders-list .ship-error { margin-top: 0.5rem !important; font-size: 0.82rem; color: var(--danger); }
+  .orders-list .ship-error:empty { display: none; }
+
+  .orders-list .order-items { display: grid; gap: 0.5rem; margin: 0.75rem 0; }
+  .orders-list .order-item { display: flex; align-items: center; gap: 0.65rem; font-size: 0.88rem; }
+  .orders-list .order-item img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; background: var(--bg); }
+  .orders-list .order-item .qty { color: var(--muted-fg); }
+  .orders-list .order-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 0.65rem; }
+  .orders-list .order-total { font-weight: 700; font-variant-numeric: tabular-nums; }
+</style>
+
 <script>
   const API = "/api";
 
@@ -435,6 +486,166 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
     pending_payment: "Payment pending", paid: "Paid", processing: "Preparing",
     shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled", failed: "Failed",
   };
+
+  // Shipment of each order (GET /orders/mine brings o.shipment).
+  const WHATSAPP_URL = "https://wa.me/573204981580";
+  const FLOW = ["paid", "processing", "shipped", "delivered"];
+  const STAGE_FLOW: Record<string, number> = { preparing: 1, label_created: 1, in_transit: 2, out_for_delivery: 2, at_office: 2, delivered: 3 };
+
+  // What we show: the furthest point between the order and its shipment.
+  function shownStatus(o: any): string {
+    if (!FLOW.includes(o.status)) return o.status;
+    const fromShipment = o.shipment ? (STAGE_FLOW[o.shipment.stage] ?? -1) : -1;
+    return FLOW[Math.max(FLOW.indexOf(o.status), fromShipment)];
+  }
+
+  function fmtStamp(iso: string | null) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("en-US", { timeZone: "America/Bogota", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+
+  const trackHref = (o: any) => "/track?number=" + encodeURIComponent(o.reference);
+
+  function orderShipment(o: any): string {
+    const s = o.shipment;
+    if (!s) {
+      if (o.status !== "paid" && o.status !== "processing") return "";
+      return `<section class="order-ship" aria-label="Shipment for order ${esc(o.reference)}">
+        <dl class="ship-facts"><div><dt>Who has it</dt><dd>DobleYo, getting it ready</dd></div></dl>
+        <a class="ship-link" href="${trackHref(o)}">See tracking</a>
+      </section>`;
+    }
+    const confirmed = s.receipt && s.receipt.status === "confirmed";
+    const holder = ({
+      dobleyo: "DobleYo, at our warehouse",
+      carrier: s.carrier || "The courier",
+      customer: confirmed ? "You" : "You, according to the courier",
+      review: "Under review with the courier",
+      returned: "On its way back to DobleYo",
+    } as Record<string, string>)[s.custody];
+    const facts: Array<[string, string]> = [];
+    if (holder) facts.push(["Who has it", esc(holder)]);
+    if (s.carrier && s.custody !== "carrier") facts.push(["Courier", esc(s.carrier)]);
+    if (s.guideNumber) facts.push(["Tracking number", `<span class="ship-num">${esc(s.guideNumber)}</span>`]);
+    const last = s.lastEvent && s.lastEvent.title
+      ? `<p class="ship-last">Last update: ${esc(s.lastEvent.title)}${s.lastEvent.date ? ` · <time datetime="${esc(s.lastEvent.date)}">${esc(fmtStamp(s.lastEvent.date))}</time>` : ""}</p>`
+      : "";
+    const issue = s.issue
+      ? `<p class="ship-issue">The courier reported a delivery issue${s.issue.text ? ": " + esc(s.issue.text) : ""}. ${s.issue.actionable
+          ? `Message us on <a href="${WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">WhatsApp</a> so we can sort it out.`
+          : "We're already on it."}</p>`
+      : "";
+    return `<section class="order-ship" aria-label="Shipment for order ${esc(o.reference)}">
+      <dl class="ship-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      ${last}${issue}
+      <a class="ship-link" href="${trackHref(o)}">See tracking</a>
+      ${orderReceipt(o)}
+    </section>`;
+  }
+
+  function orderReceipt(o: any): string {
+    const s = o.shipment;
+    const r = s.receipt || {};
+    const ref = esc(o.reference);
+    if (r.status === "confirmed") {
+      return `<div class="ship-receipt is-confirmed"><p tabindex="-1" data-receipt-msg>✓ You confirmed you got it${r.at ? " on " + esc(fmtDate(r.at)) : ""}. Thanks for letting us know.</p></div>`;
+    }
+    if (r.status === "not_received") {
+      return `<div class="ship-receipt is-reported">
+        <p tabindex="-1" data-receipt-msg>You told us it hasn't arrived. We're checking with the courier and will get back to you soon.</p>
+        <div class="ship-actions">
+          <a class="btn small" href="${WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>
+          ${s.canConfirm ? `<button type="button" class="btn outline small" data-receipt="yes" data-ref="${ref}">I got it</button>` : ""}
+        </div>
+        <p class="ship-error" role="alert" data-receipt-error></p>
+      </div>`;
+    }
+    if (s.canReport) {
+      return `<div class="ship-receipt is-ask">
+        <p class="ship-ask"><strong>Did you get your order?</strong> The courier reports it as delivered. Let us know if it reached you.</p>
+        <div class="ship-actions" data-receipt-actions>
+          ${s.canConfirm ? `<button type="button" class="btn small" data-receipt="yes" data-ref="${ref}">Yes, I got it</button>` : ""}
+          <button type="button" class="btn outline small" data-receipt="no">It hasn't arrived</button>
+        </div>
+        <form class="ship-report" data-receipt-form data-ref="${ref}" hidden>
+          <label for="note-${ref}">What happened? (optional)</label>
+          <textarea id="note-${ref}" rows="2" maxlength="500" placeholder="For example: nobody was at the front desk"></textarea>
+          <div class="ship-actions">
+            <button type="submit" class="btn small">Send report</button>
+            <button type="button" class="btn outline small" data-receipt-cancel>Cancel</button>
+          </div>
+        </form>
+        <p class="ship-error" role="alert" data-receipt-error></p>
+      </div>`;
+    }
+    if (s.canConfirm) {
+      return `<div class="ship-receipt is-transit">
+        <p>Already got it? <button type="button" class="link-btn" data-receipt="yes" data-ref="${ref}">Confirm you received it</button></p>
+        <p class="ship-error" role="alert" data-receipt-error></p>
+      </div>`;
+    }
+    return "";
+  }
+
+  const RECEIPT_ERRORS: Record<string, string> = {
+    unauthorized: "Your session expired. Reload the page and try again.",
+    not_allowed: "This order can't be updated right now. Reload the page to see its latest status.",
+    not_shipped: "This order hasn't left our warehouse yet.",
+    not_found: "We couldn't find this order. Reload the page and try again.",
+    rate_limited: "Too many attempts. Wait a few minutes and try again.",
+  };
+
+  async function sendReceipt(reference: string, received: boolean, note: string | null, trigger: HTMLButtonElement) {
+    const box = trigger.closest(".ship-receipt");
+    const errorEl = box?.querySelector<HTMLElement>("[data-receipt-error]");
+    const label = trigger.textContent;
+    trigger.disabled = true;
+    trigger.textContent = "Saving…";
+    if (errorEl) errorEl.textContent = "";
+    const { ok, data } = await api("/tracking/receipt", {
+      method: "POST",
+      body: JSON.stringify({ reference, received, note: note || undefined }),
+    });
+    if (!ok || !data || !data.success) {
+      trigger.disabled = false;
+      trigger.textContent = label;
+      if (errorEl) errorEl.textContent = RECEIPT_ERRORS[data?.code] || "We couldn't save your answer. Please try again.";
+      return;
+    }
+    await loadOrders();
+    const card = Array.from(document.querySelectorAll<HTMLElement>("#ordersList .order-card")).find((c) => c.dataset.ref === reference);
+    card?.querySelector<HTMLElement>("[data-receipt-msg]")?.focus();
+  }
+
+  function bindReceipts(el: HTMLElement) {
+    el.querySelectorAll<HTMLButtonElement>("[data-receipt]").forEach((btn) => btn.addEventListener("click", () => {
+      const box = btn.closest(".ship-receipt")!;
+      if (btn.dataset.receipt === "no") {
+        // "It hasn't arrived": optional note first.
+        box.querySelector<HTMLElement>("[data-receipt-actions]")!.hidden = true;
+        const form = box.querySelector<HTMLFormElement>("[data-receipt-form]")!;
+        form.hidden = false;
+        form.querySelector("textarea")!.focus();
+        return;
+      }
+      sendReceipt(btn.dataset.ref || "", true, null, btn);
+    }));
+    el.querySelectorAll<HTMLFormElement>("[data-receipt-form]").forEach((form) => {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const note = form.querySelector("textarea")!.value.trim();
+        sendReceipt(form.dataset.ref || "", false, note, form.querySelector<HTMLButtonElement>('button[type="submit"]')!);
+      });
+      form.querySelector<HTMLButtonElement>("[data-receipt-cancel]")!.addEventListener("click", () => {
+        form.hidden = true;
+        const actions = form.closest(".ship-receipt")!.querySelector<HTMLElement>("[data-receipt-actions]")!;
+        actions.hidden = false;
+        actions.querySelector<HTMLButtonElement>("button")?.focus();
+      });
+    });
+  }
 
   async function api(path: string, opts: RequestInit = {}) {
     const res = await fetch(API + path, { credentials: "include", headers: { "Content-Type": "application/json" }, ...opts });
@@ -566,7 +777,10 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
       return;
     }
     el.innerHTML = orders.map((o: any) => {
-      const stClass = "st-" + (o.status || "default");
+      const shown = shownStatus(o);
+      const review = o.shipment?.receipt?.status === "not_received";
+      const stClass = review ? "st-review" : "st-" + (shown || "default");
+      const stLabel = review ? "Under review" : (STATUS_LABEL[shown] || shown);
       const items = (o.items || []).map((it: any) => `
         <div class="order-item">
           <img src="${esc(it.product_image || "/assets/img/placeholder.png")}" alt="" loading="lazy" />
@@ -574,18 +788,20 @@ import { getCanonicalUrl } from "../../i18n/index.ts";
           <span class="qty">× ${it.quantity}</span>
         </div>`).join("");
       return `
-        <div class="order-card">
+        <article class="order-card" data-ref="${esc(o.reference)}">
           <div class="order-top">
             <div><div class="order-ref">Order ${esc(o.reference)}</div><div class="order-date">${fmtDate(o.created_at)}</div></div>
-            <span class="badge-status ${stClass}">${esc(STATUS_LABEL[o.status] || o.status)}</span>
+            <span class="badge-status ${stClass}">${esc(stLabel)}</span>
           </div>
+          ${orderShipment(o)}
           <div class="order-items">${items}</div>
           <div class="order-foot">
             <span class="muted">${esc(o.shipping_city || "")}</span>
             <span class="order-total">${fmtMoney(o.total_cop, o.currency || "COP")}</span>
           </div>
-        </div>`;
+        </article>`;
     }).join("");
+    bindReceipts(el);
   }
 
   // ── Favourites ──────────────────────────────────────────────

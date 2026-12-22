@@ -42,6 +42,7 @@ export const GET: APIRoute = async ({ site }) => {
         { es: '/afiliados', en: '/affiliates', priority: '0.5', changefreq: 'monthly' },
         { es: '/contacto', en: '/contact', priority: '0.6', changefreq: 'yearly' },
         { es: '/envios-devoluciones', en: '/shipping', priority: '0.5', changefreq: 'yearly' },
+        { es: '/rastrea-tu-envio', en: '/track', priority: '0.5', changefreq: 'yearly' },
         { es: '/privacidad', en: '/privacy', priority: '0.4', changefreq: 'yearly' },
         { es: '/terminos', en: '/terms', priority: '0.4', changefreq: 'yearly' },
         { es: '/accesibilidad', en: '/accessibility', priority: '0.4', changefreq: 'yearly' },

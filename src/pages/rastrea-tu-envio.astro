@@ -1,0 +1,19 @@
+---
+// "Rastrea tu envío": consulta pública por número de guía o de pedido. La
+// página es estática; el seguimiento lo trae src/scripts/tracking/track.ts.
+import Layout from "../layouts/Layout.astro";
+import TrackShipment from "../components/TrackShipment.astro";
+import { getHreflangPair } from "../i18n/index.ts";
+
+const hreflang = getHreflangPair("/rastrea-tu-envio");
+---
+
+<Layout
+  title="Rastrea tu envío · Seguimiento de pedidos · DobleYo Café"
+  description="Escribe el número de guía o de pedido y mira en tiempo real dónde va tu café, quién lo tiene y si ya llegó. Envíos de DobleYo Café a toda Colombia."
+  canonical="https://dobleyo.cafe/rastrea-tu-envio"
+  hreflangEs={hreflang?.es}
+  hreflangEn={hreflang?.en}
+>
+  <TrackShipment lang="es" />
+</Layout>

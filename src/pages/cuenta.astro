@@ -471,54 +471,6 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
   .switch-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0; font-size: 0.92rem; cursor: pointer; }
   .switch-row input { width: 18px; height: 18px; accent-color: var(--accent); }
 
-  /* Orders */
-  .orders-list { display: grid; gap: 1.25rem; }
-  .order-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.35rem; }
-  .order-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.1rem; }
-  .order-ref-label { font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-fg); }
-  .order-ref { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1.05rem; line-height: 1.2; }
-  .order-date { font-size: 0.8rem; color: var(--muted-fg); margin-top: 1px; }
-
-  /* El viaje del pedido — línea de tiempo horizontal. */
-  .order-track {
-    list-style: none; margin: 0 0 1.1rem; padding: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr);
-  }
-  .trk-step { position: relative; text-align: center; padding-top: 1.55rem; min-width: 0; }
-  .trk-dot {
-    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-    width: 13px; height: 13px; border-radius: 50%;
-    background: var(--card); border: 2px solid var(--border); z-index: 1;
-  }
-  /* Conector entre pasos. */
-  .trk-step::before {
-    content: ""; position: absolute; top: 6px; right: 50%; width: 100%; height: 2px;
-    background: var(--border);
-  }
-  .trk-step:first-child::before { display: none; }
-  .trk-step.is-done .trk-dot { background: var(--accent); border-color: var(--accent); }
-  .trk-step.is-done::before { background: var(--accent); }
-  .trk-step.is-current .trk-dot { box-shadow: 0 0 0 4px rgba(198, 123, 78, 0.18); }
-  .trk-label { font-size: 0.72rem; color: var(--muted-fg); line-height: 1.25; display: block; padding: 0 2px; }
-  .trk-step.is-done .trk-label { color: var(--fg); }
-  .trk-step.is-current .trk-label { color: var(--accent); font-weight: 600; }
-
-  .order-pending-note, .order-halt {
-    font-size: 0.82rem; padding: 0.6rem 0.8rem; border-radius: 8px; margin-bottom: 1.1rem;
-  }
-  .order-pending-note { background: #fef9c3; color: #854d0e; }
-  .order-halt { background: #fee2e2; color: #991b1b; }
-
-  .order-items { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
-  .order-item { display: flex; align-items: center; gap: 0.65rem; font-size: 0.88rem; }
-  .order-item img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; background: var(--bg); flex: 0 0 auto; }
-  .order-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .order-item .qty { color: var(--muted-fg); margin-left: auto; flex: 0 0 auto; }
-  .order-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 0.9rem; }
-  .order-total { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1.15rem; color: var(--coffee); }
-  .order-actions { display: flex; align-items: center; gap: 1rem; }
-  .order-trace { text-decoration: none; }
-
   .badge-status { font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.6rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em; }
   .st-paid, .st-delivered { background: #dcfce7; color: #166534; }
   .st-pending_payment, .st-processing { background: #fef9c3; color: #854d0e; }
@@ -577,8 +529,7 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
   .account-nav-btn:focus-visible,
   .stat-card:focus-visible,
   .quick-link:focus-visible,
-  .link-btn:focus-visible,
-  .order-trace:focus-visible {
+  .link-btn:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -599,9 +550,99 @@ import { SHOW_TRACEABILITY } from "../lib/flags.ts";
   @media (max-width: 768px) {
     .stat-grid { grid-template-columns: repeat(2, 1fr); }
     .quick-links { grid-template-columns: 1fr; }
-    .trk-label { font-size: 0.62rem; }
-    .order-foot { flex-direction: column; align-items: flex-start; }
-    .order-actions { width: 100%; justify-content: space-between; }
+  }
+</style>
+
+<style is:global>
+  /* Pedidos de Mi cuenta. Las tarjetas las pinta el script con innerHTML y un
+     estilo con alcance no las alcanza (no llevan data-astro-cid): van globales
+     bajo .orders-list. */
+  .orders-list { display: grid; gap: 1.25rem; }
+  .orders-list [hidden] { display: none !important; }
+  .orders-list .muted { color: var(--muted-fg); }
+  .orders-list .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--muted-fg); }
+  .orders-list .empty-state .btn { margin-top: 1rem; }
+  .orders-list .btn.small { padding: 0.45rem 0.95rem; font-size: 0.85rem; }
+  .orders-list .link-btn {
+    background: none; border: none; cursor: pointer; padding: 0;
+    font: inherit; font-weight: 600; color: var(--caramel-deep);
+    text-decoration: underline; text-underline-offset: 2px;
+  }
+
+  .orders-list .order-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.35rem; }
+  .orders-list .order-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.1rem; }
+  .orders-list .order-ref-label { font-size: 0.78rem; color: var(--muted-fg); }
+  .orders-list .order-ref { font-weight: 700; font-size: 1.05rem; line-height: 1.25; color: var(--espresso); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .orders-list .order-date { font-size: 0.8rem; color: var(--muted-fg); margin-top: 2px; }
+
+  .orders-list .badge-status { font-size: 0.78rem; font-weight: 600; padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap; }
+  .orders-list .st-paid, .orders-list .st-delivered { background: var(--leaf-bg); color: var(--leaf); }
+  .orders-list .st-pending_payment, .orders-list .st-processing, .orders-list .st-review { background: var(--warning-bg); color: var(--caramel-ink); }
+  .orders-list .st-shipped { background: var(--linen); color: var(--espresso); }
+  .orders-list .st-cancelled, .orders-list .st-failed { background: var(--danger-bg); color: var(--danger); }
+  .orders-list .st-default { background: var(--bg); color: var(--muted-fg); }
+
+  /* El viaje del pedido: línea de tiempo horizontal. */
+  .orders-list .order-track { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .orders-list .trk-step { position: relative; text-align: center; padding-top: 1.55rem; min-width: 0; }
+  .orders-list .trk-dot {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1;
+    width: 13px; height: 13px; border-radius: 50%;
+    background: var(--card); border: 2px solid var(--border);
+  }
+  .orders-list .trk-step::before { content: ""; position: absolute; top: 6px; right: 50%; width: 100%; height: 2px; background: var(--border); }
+  .orders-list .trk-step:first-child::before { display: none; }
+  .orders-list .trk-step.is-done .trk-dot { background: var(--accent); border-color: var(--accent); }
+  .orders-list .trk-step.is-done::before { background: var(--accent); }
+  .orders-list .trk-step.is-current .trk-dot { box-shadow: 0 0 0 4px rgba(var(--caramel-rgb), 0.18); }
+  .orders-list .trk-label { font-size: 0.62rem; color: var(--muted-fg); line-height: 1.25; display: block; padding: 0 2px; }
+  .orders-list .trk-step.is-done .trk-label { color: var(--fg); }
+  .orders-list .trk-step.is-current .trk-label { color: var(--caramel-deep); font-weight: 600; }
+  .orders-list .order-pending-note, .orders-list .order-halt { font-size: 0.82rem; padding: 0.6rem 0.8rem; border-radius: 8px; margin-bottom: 1.1rem; }
+  .orders-list .order-pending-note { background: var(--warning-bg); color: var(--caramel-ink); }
+  .orders-list .order-halt { background: var(--danger-bg); color: var(--danger); }
+
+  /* Envío: quién lo tiene, guía y último movimiento. */
+  .orders-list .order-ship { margin: 0 0 1.1rem; padding: 0.95rem 1.05rem; border-radius: 10px; background: var(--bg); }
+  .orders-list .ship-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem 1.25rem; margin: 0; }
+  .orders-list .ship-facts dt { font-size: 0.75rem; color: var(--muted-fg); }
+  .orders-list .ship-facts dd { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--espresso); overflow-wrap: anywhere; }
+  .orders-list .ship-num { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .orders-list .ship-last { margin: 0.75rem 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--fg); }
+  .orders-list .ship-last time { color: var(--muted-fg); white-space: nowrap; }
+  .orders-list .ship-issue { margin: 0.75rem 0 0; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.45; background: var(--danger-bg); color: var(--espresso); }
+  .orders-list .ship-issue a, .orders-list .ship-link { color: var(--caramel-deep); font-weight: 600; }
+  .orders-list .ship-link { display: inline-block; margin-top: 0.75rem; font-size: 0.85rem; text-underline-offset: 2px; }
+
+  /* Recibido */
+  .orders-list .ship-receipt { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px dashed var(--border); font-size: 0.88rem; line-height: 1.5; }
+  .orders-list .ship-receipt p { margin: 0; }
+  .orders-list .ship-receipt [tabindex="-1"]:focus { outline: none; }
+  .orders-list .ship-receipt.is-confirmed { color: var(--leaf); font-weight: 600; }
+  .orders-list .ship-ask strong { display: block; font-size: 0.95rem; color: var(--espresso); }
+  .orders-list .ship-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+  .orders-list .ship-report { display: grid; gap: 0.4rem; margin-top: 0.75rem; }
+  .orders-list .ship-report label { font-size: 0.82rem; font-weight: 600; color: var(--espresso); }
+  .orders-list .ship-report textarea {
+    font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.7rem; resize: vertical;
+  }
+  .orders-list .ship-error { margin-top: 0.5rem !important; font-size: 0.82rem; color: var(--danger); }
+  .orders-list .ship-error:empty { display: none; }
+
+  .orders-list .order-items { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
+  .orders-list .order-item { display: flex; align-items: center; gap: 0.65rem; font-size: 0.88rem; }
+  .orders-list .order-item img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; background: var(--bg); flex: 0 0 auto; }
+  .orders-list .order-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .orders-list .order-item .qty { color: var(--muted-fg); margin-left: auto; flex: 0 0 auto; }
+  .orders-list .order-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 0.9rem; }
+  .orders-list .order-total { font-weight: 700; font-size: 1.15rem; color: var(--coffee); font-variant-numeric: tabular-nums; }
+  .orders-list .order-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; }
+
+  @media (min-width: 768px) {
+    .orders-list .trk-label { font-size: 0.72rem; }
+    .orders-list .order-foot { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    .orders-list .order-actions { width: auto; justify-content: flex-end; }
   }
 </style>
 
@@ -649,6 +690,165 @@ function initCuenta() {
   // El viaje del pedido: confirmación → tostado/empacado → en camino → entregado.
   const ORDER_FLOW = ["paid", "processing", "shipped", "delivered"];
   const FLOW_LABEL = { paid: "Pago confirmado", processing: "Preparando", shipped: "En camino", delivered: "Entregado" };
+
+  // Etapa del envío (GET /orders/mine trae o.shipment) en la línea del pedido.
+  const STAGE_FLOW = { preparing: 1, label_created: 1, in_transit: 2, out_for_delivery: 2, at_office: 2, delivered: 3 };
+  const WHATSAPP_URL = "https://wa.me/573204981580";
+
+  // Lo que se muestra: el punto más avanzado entre el pedido y su envío.
+  function shownStatus(o) {
+    if (!ORDER_FLOW.includes(o.status)) return o.status;
+    const fromShipment = o.shipment ? (STAGE_FLOW[o.shipment.stage] ?? -1) : -1;
+    return ORDER_FLOW[Math.max(ORDER_FLOW.indexOf(o.status), fromShipment)];
+  }
+
+  function fmtStamp(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  }
+
+  const trackHref = (o) => "/rastrea-tu-envio?numero=" + encodeURIComponent(o.reference);
+
+  // Quién tiene el pedido, guía y último movimiento.
+  function orderShipment(o) {
+    const s = o.shipment;
+    if (!s) {
+      if (o.status !== "paid" && o.status !== "processing") return "";
+      return `<section class="order-ship" aria-label="Envío del pedido ${esc(o.reference)}">
+        <dl class="ship-facts"><div><dt>Lo tiene</dt><dd>DobleYo, en preparación</dd></div></dl>
+        <a class="ship-link" href="${trackHref(o)}">Ver el seguimiento</a>
+      </section>`;
+    }
+    const confirmed = s.receipt && s.receipt.status === "confirmed";
+    const holder = {
+      dobleyo: "DobleYo, en bodega",
+      carrier: s.carrier || "La transportadora",
+      customer: confirmed ? "Usted" : "Usted, según la transportadora",
+      review: "En revisión con la transportadora",
+      returned: "De regreso a DobleYo",
+    }[s.custody];
+    const facts = [];
+    if (holder) facts.push(["Lo tiene", esc(holder)]);
+    if (s.carrier && s.custody !== "carrier") facts.push(["Transportadora", esc(s.carrier)]);
+    if (s.guideNumber) facts.push(["Guía", `<span class="ship-num">${esc(s.guideNumber)}</span>`]);
+    const last = s.lastEvent && s.lastEvent.title
+      ? `<p class="ship-last">Último movimiento: ${esc(s.lastEvent.title)}${s.lastEvent.date ? ` · <time datetime="${esc(s.lastEvent.date)}">${esc(fmtStamp(s.lastEvent.date))}</time>` : ""}</p>`
+      : "";
+    const issue = s.issue
+      ? `<p class="ship-issue">La transportadora reportó una novedad${s.issue.text ? ": " + esc(s.issue.text) : ""}. ${s.issue.actionable
+          ? `Escríbanos por <a href="${WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">WhatsApp</a> para resolverla.`
+          : "Ya la estamos gestionando."}</p>`
+      : "";
+    return `<section class="order-ship" aria-label="Envío del pedido ${esc(o.reference)}">
+      <dl class="ship-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      ${last}${issue}
+      <a class="ship-link" href="${trackHref(o)}">Ver el seguimiento</a>
+      ${orderReceipt(o)}
+    </section>`;
+  }
+
+  // Confirmación de recibido (POST /api/tracking/receipt con la sesión).
+  function orderReceipt(o) {
+    const s = o.shipment;
+    const r = s.receipt || {};
+    const ref = esc(o.reference);
+    if (r.status === "confirmed") {
+      return `<div class="ship-receipt is-confirmed"><p tabindex="-1" data-receipt-msg>✓ Usted confirmó que lo recibió${r.at ? " el " + esc(fmtDate(r.at)) : ""}. Gracias por avisarnos.</p></div>`;
+    }
+    if (r.status === "not_received") {
+      return `<div class="ship-receipt is-reported">
+        <p tabindex="-1" data-receipt-msg>Nos avisó que no le ha llegado. Estamos revisando con la transportadora y le escribiremos pronto.</p>
+        <div class="ship-actions">
+          <a class="btn small" href="${WHATSAPP_URL}" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
+          ${s.canConfirm ? `<button type="button" class="btn outline small" data-receipt="yes" data-ref="${ref}">Ya lo recibí</button>` : ""}
+        </div>
+        <p class="ship-error" role="alert" data-receipt-error></p>
+      </div>`;
+    }
+    if (s.canReport) {
+      return `<div class="ship-receipt is-ask">
+        <p class="ship-ask"><strong>¿Ya recibió su pedido?</strong> La transportadora lo reporta como entregado. Confírmenos si le llegó.</p>
+        <div class="ship-actions" data-receipt-actions>
+          ${s.canConfirm ? `<button type="button" class="btn small" data-receipt="yes" data-ref="${ref}">Sí, lo recibí</button>` : ""}
+          <button type="button" class="btn outline small" data-receipt="no">No lo he recibido</button>
+        </div>
+        <form class="ship-report" data-receipt-form data-ref="${ref}" hidden>
+          <label for="note-${ref}">¿Qué pasó? (opcional)</label>
+          <textarea id="note-${ref}" rows="2" maxlength="500" placeholder="Por ejemplo: nadie recibió en portería"></textarea>
+          <div class="ship-actions">
+            <button type="submit" class="btn small">Enviar reporte</button>
+            <button type="button" class="btn outline small" data-receipt-cancel>Cancelar</button>
+          </div>
+        </form>
+        <p class="ship-error" role="alert" data-receipt-error></p>
+      </div>`;
+    }
+    if (s.canConfirm) {
+      return `<div class="ship-receipt is-transit">
+        <p>¿Ya le llegó? <button type="button" class="link-btn" data-receipt="yes" data-ref="${ref}">Confirmar que lo recibí</button></p>
+        <p class="ship-error" role="alert" data-receipt-error></p>
+      </div>`;
+    }
+    return "";
+  }
+
+  async function sendReceipt(reference, received, note, trigger) {
+    const box = trigger.closest(".ship-receipt");
+    const errorEl = box && box.querySelector("[data-receipt-error]");
+    const label = trigger.textContent;
+    trigger.disabled = true;
+    trigger.textContent = "Guardando…";
+    if (errorEl) errorEl.textContent = "";
+    const { ok, status, data } = await api("/tracking/receipt", {
+      method: "POST",
+      body: JSON.stringify({ reference, received, note: note || undefined }),
+    });
+    if (!ok || !data || !data.success) {
+      trigger.disabled = false;
+      trigger.textContent = label;
+      if (errorEl) {
+        errorEl.textContent = status === 401
+          ? "Su sesión expiró. Recargue la página e inténtelo de nuevo."
+          : errMsg(data, "No pudimos guardar su respuesta. Inténtelo de nuevo.");
+      }
+      return;
+    }
+    await loadOrders();
+    const card = Array.from(document.querySelectorAll("#ordersList .order-card")).find((c) => c.dataset.ref === reference);
+    const msg = card && card.querySelector("[data-receipt-msg]");
+    if (msg) msg.focus();
+  }
+
+  function bindReceipts(el) {
+    el.querySelectorAll("[data-receipt]").forEach((btn) => btn.addEventListener("click", () => {
+      const box = btn.closest(".ship-receipt");
+      if (btn.dataset.receipt === "no") {
+        // "No lo he recibido": primero un comentario opcional.
+        box.querySelector("[data-receipt-actions]").hidden = true;
+        const form = box.querySelector("[data-receipt-form]");
+        form.hidden = false;
+        form.querySelector("textarea").focus();
+        return;
+      }
+      sendReceipt(btn.dataset.ref, true, null, btn);
+    }));
+    el.querySelectorAll("[data-receipt-form]").forEach((form) => {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const note = form.querySelector("textarea").value.trim();
+        sendReceipt(form.dataset.ref, false, note, form.querySelector('button[type="submit"]'));
+      });
+      form.querySelector("[data-receipt-cancel]").addEventListener("click", () => {
+        form.hidden = true;
+        const actions = form.closest(".ship-receipt").querySelector("[data-receipt-actions]");
+        actions.hidden = false;
+        const first = actions.querySelector("button");
+        if (first) first.focus();
+      });
+    });
+  }
 
   function orderTimeline(status) {
     if (status === "cancelled" || status === "failed") {
@@ -801,7 +1001,10 @@ function initCuenta() {
       return;
     }
     el.innerHTML = orders.map((o) => {
-      const stClass = "st-" + (o.status || "default");
+      const shown = shownStatus(o);
+      const review = o.shipment && o.shipment.receipt && o.shipment.receipt.status === "not_received";
+      const stClass = review ? "st-review" : "st-" + (shown || "default");
+      const stLabel = review ? "En revisión" : (STATUS_LABEL[shown] || shown);
       const items = (o.items || []).map((it) => `
         <div class="order-item">
           <img src="${esc(it.product_image || "/assets/img/placeholder.png")}" alt="" loading="lazy" />
@@ -809,16 +1012,17 @@ function initCuenta() {
           <span class="qty">× ${it.quantity}</span>
         </div>`).join("");
       return `
-        <article class="order-card">
+        <article class="order-card" data-ref="${esc(o.reference)}">
           <div class="order-top">
             <div>
               <span class="order-ref-label">Pedido</span>
               <div class="order-ref">${esc(o.reference)}</div>
               <div class="order-date">${fmtDate(o.created_at)}${o.shipping_city ? " · " + esc(o.shipping_city) : ""}</div>
             </div>
-            <span class="badge-status ${stClass}">${esc(STATUS_LABEL[o.status] || o.status)}</span>
+            <span class="badge-status ${stClass}">${esc(stLabel)}</span>
           </div>
-          ${orderTimeline(o.status)}
+          ${orderTimeline(shown)}
+          ${orderShipment(o)}
           <div class="order-items">${items}</div>
           <div class="order-foot">
             <span class="order-total">${fmtCOP(o.total_cop)}</span>
@@ -829,6 +1033,8 @@ function initCuenta() {
           </div>
         </article>`;
     }).join("");
+
+    bindReceipts(el);
 
     el.querySelectorAll(".order-reorder").forEach((b) => b.addEventListener("click", () => {
       const o = orders.find((x) => String(x.id) === b.dataset.oid);

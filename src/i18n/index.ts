@@ -96,6 +96,7 @@ const HREFLANG_MAP: Record<string, string> = {
     '/cacao': '/cacao',
     '/suscripcion': '/subscription',
     '/envios-devoluciones': '/shipping',
+    '/rastrea-tu-envio': '/track',
     '/afiliados': '/affiliates',
     '/privacidad': '/privacy',
     '/terminos': '/terms',

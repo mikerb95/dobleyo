@@ -1,0 +1,20 @@
+---
+// "Track your order": public lookup by tracking or order number. The page is
+// static; src/scripts/tracking/track.ts brings the tracking data.
+import Layout from "../../layouts/Layout.astro";
+import TrackShipment from "../../components/TrackShipment.astro";
+import { getCanonicalUrl, getHreflangPair } from "../../i18n/index.ts";
+
+const hreflang = getHreflangPair("/rastrea-tu-envio");
+---
+
+<Layout
+  lang="en"
+  title="Track your order · Live delivery status · DobleYo Café"
+  description="Enter your tracking or order number to see where your DobleYo Café order is right now, who has it and whether it has arrived. Deliveries across Colombia."
+  canonical={getCanonicalUrl("/track", "en")}
+  hreflangEs={hreflang?.es}
+  hreflangEn={hreflang?.en}
+>
+  <TrackShipment lang="en" />
+</Layout>

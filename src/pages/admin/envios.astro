@@ -215,6 +215,42 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         .pg-envios .timeline .tl-meta { font-size: 0.78rem; color: var(--muted); }
         .pg-envios .section-title { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.6rem; }
 
+        /* Franja de custodia: cada indicador abre la lista que lo explica. */
+        .pg-envios .custody-strip { margin-bottom: 1.25rem; }
+        .pg-envios .kpi-tile.kpi-link {
+            appearance: none; border: 0; border-radius: 0; width: 100%;
+            font: inherit; text-align: left; cursor: pointer;
+        }
+        .pg-envios .kpi-tile.kpi-link:hover { background: var(--hover); }
+        .pg-envios .kpi-tile.kpi-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+        .pg-envios .kpi-tile.is-alert .kpi-value { color: var(--danger); }
+
+        /* Cadena de custodia en el detalle. */
+        .pg-envios .custody-now { margin: 0 0 0.75rem; font-size: 0.9rem; color: var(--color-text); }
+        .pg-envios .custody-chain { list-style: none; margin: 0 0 1.25rem; padding: 0; }
+        .pg-envios .custody-chain li { display: grid; grid-template-columns: 12px 1fr; gap: 0.75rem; padding-bottom: 0.75rem; }
+        .pg-envios .custody-chain li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; background: var(--st-paid); }
+        .pg-envios .custody-chain li.is-todo::before { background: transparent; box-shadow: inset 0 0 0 2px var(--rule-2); }
+        .pg-envios .custody-chain li.is-alert::before { background: var(--st-cancelled); }
+        .pg-envios .custody-chain .cc-title { font-weight: 600; font-size: 0.88rem; color: var(--color-text); }
+        .pg-envios .custody-chain li.is-todo .cc-title { font-weight: 500; color: var(--muted); }
+        .pg-envios .custody-chain .cc-meta { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+
+        /* Registrar lo que dijo el cliente. */
+        .pg-envios .receipt-admin { margin: 0 0 1.5rem; padding: 0.9rem 1rem; border-radius: 8px; background: var(--hover); }
+        .pg-envios .receipt-admin p { margin: 0 0 0.6rem; font-size: 0.88rem; color: var(--color-text); }
+        .pg-envios .receipt-admin label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 0.3rem; }
+        .pg-envios .receipt-admin textarea {
+            width: 100%; box-sizing: border-box; resize: vertical;
+            font: inherit; font-size: 0.88rem; color: var(--color-text); background: var(--paper);
+            border: 1px solid var(--rule-2); border-radius: 6px; padding: 0.5rem 0.65rem;
+        }
+        .pg-envios .receipt-admin .toolbar-actions { margin-top: 0.6rem; }
+
+        .pg-envios .deliveries-hint { margin: 0 0 0.9rem; font-size: 0.85rem; color: var(--muted); }
+        .pg-envios .cell-sub { display: block; margin-top: 2px; font-size: 0.75rem; color: var(--muted); }
+        .pg-envios .toolbar .seg { flex-shrink: 0; }
+
         @media (max-width: 480px) {
             .pg-envios .detail-grid { grid-template-columns: 1fr; }
             .pg-envios .page-header, .pg-envios .page-body { padding-left: 1rem; padding-right: 1rem; }
@@ -237,9 +273,40 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 
     <div class="page-body">
 
+        <section class="custody-strip" aria-label="Quién tiene los pedidos">
+            <div class="kpi-grid" id="custodyStrip">
+                <button type="button" class="kpi-tile kpi-link" data-go="pending">
+                    <div class="kpi-label">En bodega</div>
+                    <div class="kpi-value" data-kpi="warehouse">-</div>
+                    <div class="kpi-sub" data-kpi-sub="warehouse">Sin guía o esperando recogida</div>
+                </button>
+                <button type="button" class="kpi-tile kpi-link" data-go="active">
+                    <div class="kpi-label">Con la transportadora</div>
+                    <div class="kpi-value" data-kpi="carrier">-</div>
+                    <div class="kpi-sub">En tránsito hacia el cliente</div>
+                </button>
+                <button type="button" class="kpi-tile kpi-link" data-go="deliveries" data-filter="unconfirmed">
+                    <div class="kpi-label">Entregados sin confirmar</div>
+                    <div class="kpi-value" data-kpi="unconfirmed">-</div>
+                    <div class="kpi-sub">Últimos 30 días</div>
+                </button>
+                <button type="button" class="kpi-tile kpi-link" data-go="deliveries" data-filter="not_received">
+                    <div class="kpi-label">Reportados como no recibidos</div>
+                    <div class="kpi-value" data-kpi="notReceived">-</div>
+                    <div class="kpi-sub">Necesitan gestión</div>
+                </button>
+                <button type="button" class="kpi-tile kpi-link" data-go="deliveries" data-filter="confirmed">
+                    <div class="kpi-label">Recibidos confirmados</div>
+                    <div class="kpi-value" data-kpi="confirmed">-</div>
+                    <div class="kpi-sub">Últimos 30 días</div>
+                </button>
+            </div>
+        </section>
+
         <div class="tabs">
             <button class="tab-btn active" data-tab="pending">Pendientes de despacho</button>
             <button class="tab-btn" data-tab="active">Envíos activos</button>
+            <button class="tab-btn" data-tab="deliveries">Entregas</button>
             <button class="tab-btn" data-tab="cod">Recaudos contraentrega</button>
             <button class="tab-btn" data-tab="stuck">Estancados</button>
         </div>
@@ -279,11 +346,36 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                     <thead>
                         <tr>
                             <th><input type="checkbox" id="selectAllInter" aria-label="Seleccionar todas las guías de Interrapidísimo" /></th>
-                            <th>Referencia</th><th>Transportadora</th><th>Guía</th><th>Estado</th><th>PDF</th><th></th>
+                            <th>Referencia</th><th>Transportadora</th><th>Guía</th><th>Estado</th><th>En poder de</th><th>PDF</th><th></th>
                         </tr>
                     </thead>
                     <tbody id="activeBody">
-                        <tr><td colspan="7" class="empty">Cargando envíos...</td></tr>
+                        <tr><td colspan="8" class="empty">Cargando envíos...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Entregas -->
+        <div class="tab-panel" id="panel-deliveries">
+            <div class="toolbar">
+                <div class="seg" role="group" aria-label="Filtrar entregas" id="deliveriesFilter">
+                    <button type="button" data-filter="unconfirmed" aria-pressed="true">Sin confirmar</button>
+                    <button type="button" data-filter="not_received" aria-pressed="false">No recibidos</button>
+                    <button type="button" data-filter="confirmed" aria-pressed="false">Confirmados</button>
+                </div>
+                <span id="deliveriesSummary" style="color:var(--muted);font-size:0.88rem;">Cargando...</span>
+            </div>
+            <p class="deliveries-hint" id="deliveriesHint"></p>
+            <div class="table-wrap">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Referencia</th><th>Cliente</th><th>Transportadora</th><th>Entregado</th><th>Respuesta del cliente</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="deliveriesBody">
+                        <tr><td colspan="6" class="empty">Cargando...</td></tr>
                     </tbody>
                 </table>
             </div>

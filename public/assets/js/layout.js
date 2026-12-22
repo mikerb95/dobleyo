@@ -44,7 +44,7 @@ const NAV_HIDE_AFTER = 160; // px por debajo del header en reposo antes de ocult
 const NAV_DELTA = 8; // px de scroll en un sentido para cambiar de estado
 const NAV_ANIM_MS = 360;
 
-const navState = { lastY: 0, navTop: null, ticking: false, animTimer: 0 };
+const navState = { lastY: 0, ticking: false, animTimer: 0 };
 
 function readTopbarClosed() {
   try {
@@ -54,10 +54,53 @@ function readTopbarClosed() {
   }
 }
 
+// Altos de la barra y del header, medidos por un ResizeObserver: llega
+// después del layout y no lo fuerza. Leer offsetHeight justo después de un
+// cambio de página obliga a recalcular estilo y layout de la página entera
+// dentro de la transición, y eso era buena parte del congelamiento.
+const chromeSize = { topbarEl: null, topbar: null, headerEl: null, header: null, ro: null };
+
+function observeChrome() {
+  if (typeof ResizeObserver === "undefined") return;
+  const tb = document.querySelector("#topbar");
+  const header = document.querySelector(".site-header");
+  if (!chromeSize.ro) {
+    chromeSize.ro = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const h = e.borderBoxSize?.[0]?.blockSize ?? e.target.getBoundingClientRect().height;
+        if (e.target === chromeSize.topbarEl) chromeSize.topbar = h;
+        if (e.target === chromeSize.headerEl) chromeSize.header = h;
+      }
+      requestNavUpdate();
+    });
+  }
+  // Barra y header persisten entre páginas; cambian solo al pasar de idioma.
+  if (tb !== chromeSize.topbarEl) {
+    if (chromeSize.topbarEl) chromeSize.ro.unobserve(chromeSize.topbarEl);
+    chromeSize.topbarEl = tb;
+    chromeSize.topbar = null;
+    if (tb) chromeSize.ro.observe(tb);
+  }
+  if (header !== chromeSize.headerEl) {
+    if (chromeSize.headerEl) chromeSize.ro.unobserve(chromeSize.headerEl);
+    chromeSize.headerEl = header;
+    chromeSize.header = null;
+    if (header) chromeSize.ro.observe(header);
+  }
+}
+
+// Alto visible de la barra (0 si está cerrada o no existe); null si todavía
+// no hay medida.
 function topbarHeight() {
   const tb = document.querySelector("#topbar");
   if (!tb || document.documentElement.classList.contains("topbar-closed")) return 0;
-  return tb.offsetHeight;
+  if (tb === chromeSize.topbarEl && chromeSize.topbar !== null) return chromeSize.topbar;
+  return null;
+}
+
+function headerHeight(header) {
+  if (header === chromeSize.headerEl && chromeSize.header !== null) return chromeSize.header;
+  return header.offsetHeight;
 }
 
 // Algo del header está en uso: no se oculta.
@@ -92,20 +135,28 @@ function setNavClass(name, on, animate) {
   root.classList.toggle(name, on);
 }
 
-function updateNav(force) {
+function updateNav() {
   navState.ticking = false;
   const root = document.documentElement;
   const header = document.querySelector(".site-header");
   if (!header) return;
 
   const y = Math.max(0, window.scrollY);
-  const tbH = topbarHeight();
+  // Arriba del todo el resultado no depende del alto de la barra: sin medida
+  // todavía (primer cuadro) basta con el estado en reposo. Más abajo y sin
+  // medida (raro: scroll restaurado antes del primer cuadro) se mide a la fuerza.
+  let tbH = topbarHeight();
+  if (tbH === null) tbH = y === 0 ? 0 : document.querySelector("#topbar").offsetHeight;
 
-  // La barra se va con el scroll; el header baja a top:0 detrás de ella.
+  // La barra se va con el scroll; el header baja a top:0 detrás de ella. Con
+  // la barra entera a la vista vale el valor del CSS (--header-top): no se
+  // escribe estilo en línea en <html>, porque cambiar una variable en la raíz
+  // invalida el estilo de toda la página.
   const navTop = Math.max(0, tbH - y);
-  if (force || navTop !== navState.navTop) {
-    navState.navTop = navTop;
-    root.style.setProperty("--nav-top", navTop + "px");
+  const inline = navTop === tbH ? "" : navTop + "px";
+  if (root.style.getPropertyValue("--nav-top") !== inline) {
+    if (inline) root.style.setProperty("--nav-top", inline);
+    else root.style.removeProperty("--nav-top");
   }
 
   setNavClass("nav-scrolled", y > tbH, false);
@@ -113,9 +164,9 @@ function updateNav(force) {
 
   // Ocultar al bajar, volver al subir. lastY solo avanza cuando el
   // movimiento supera NAV_DELTA, así varios px seguidos también cuentan.
-  const restBottom = tbH + header.offsetHeight;
   const diff = y - navState.lastY;
-  if (y <= restBottom + NAV_HIDE_AFTER || navBusy()) {
+  const nearTop = y <= tbH + NAV_HIDE_AFTER || y <= tbH + headerHeight(header) + NAV_HIDE_AFTER;
+  if (nearTop || navBusy()) {
     setNavClass("nav-hidden", false, true);
     navState.lastY = y;
   } else if (Math.abs(diff) >= NAV_DELTA) {
@@ -127,7 +178,7 @@ function updateNav(force) {
 function requestNavUpdate() {
   if (navState.ticking) return;
   navState.ticking = true;
-  requestAnimationFrame(() => updateNav(false));
+  requestAnimationFrame(updateNav);
 }
 
 // Mostrar ya (por ejemplo al abrir el buscador con "/" estando oculto).
@@ -155,7 +206,7 @@ function initHeaderChrome() {
       // mantiene visible mientras se anima.
       root.classList.add("topbar-closing", "topbar-closed");
       navAnimate();
-      updateNav(true);
+      updateNav();
       setTimeout(() => root.classList.remove("topbar-closing"), 300);
     });
   }
@@ -165,17 +216,26 @@ function initHeaderChrome() {
     header.dataset.navInit = "1";
     // Foco con teclado dentro del header estando oculto: mostrarlo.
     header.addEventListener("focusin", revealNav);
-    // Abrir buscador, menú o carrito cambia clases en <html>/<body>.
-    const obs = new MutationObserver(() => {
+  }
+  // Abrir buscador, menú o carrito cambia clases en <html>/<body>. Cada swap
+  // trae un <body> nuevo: se vuelve a observar (el anterior queda suelto).
+  if (!busyObserver.mo) {
+    busyObserver.mo = new MutationObserver(() => {
       if (navBusy()) revealNav();
     });
-    obs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    obs.observe(root, { attributes: true, attributeFilter: ["class"] });
+    busyObserver.mo.observe(root, { attributes: true, attributeFilter: ["class"] });
+  }
+  if (busyObserver.body !== document.body) {
+    busyObserver.body = document.body;
+    busyObserver.mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
   }
 
+  observeChrome();
   navState.lastY = Math.max(0, window.scrollY);
-  updateNav(true);
+  updateNav();
 }
+
+const busyObserver = { mo: null, body: null };
 
 window.addEventListener("scroll", requestNavUpdate, { passive: true });
 window.addEventListener("resize", requestNavUpdate, { passive: true });
@@ -186,10 +246,13 @@ document.addEventListener("astro:page-load", initHeaderChrome);
 // Al terminar el swap Astro copia los atributos del <html> nuevo (clases y
 // style incluidos): reponer estado de la barra y del header en el mismo frame
 // para que no reaparezca la barra ni salte el header.
+// Sin lecturas de layout: con las medidas del ResizeObserver no se fuerza
+// estilo ni layout de la página nueva antes de que empiece la transición.
 document.addEventListener("astro:after-swap", () => {
   if (readTopbarClosed()) document.documentElement.classList.add("topbar-closed");
+  observeChrome();
   navState.lastY = Math.max(0, window.scrollY);
-  updateNav(true);
+  updateNav();
 });
 
 // 3) Localización de enlaces internos en páginas EN servidas bajo /en
