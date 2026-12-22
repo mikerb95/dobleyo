@@ -11,8 +11,7 @@
  *
  * La sección que la recibe necesita position: relative e isolation: isolate,
  * y el componente va al final de su HTML: con z-index -1 queda detrás del
- * texto, que se pinta sin esperar el dibujo. Si su columna de texto no mide
- * 760 px, la sección declara la mitad en --sbranch-clear (vea abajo).
+ * texto, que se pinta sin esperar el dibujo.
  *
  *   side="right"  rama larga (semilla 7, cinco nudos) que entra arriba a la derecha
  *   side="left"   rama corta (semilla 23, tres nudos) que entra arriba a la izquierda
@@ -70,24 +69,15 @@ const { side = "right", fade = "bottom", wide = false } = Astro.props;
     .sbranch--left .sbranch__art { width: 40vw; left: -6vw; top: -2rem; opacity: .17; }
   }
 
-  /* Escritorio: el tamaño del prototipo. La rama queda donde estaba en el
-     prototipo (4rem o 5rem afuera) cuando hay aire; si la columna de texto
-     centrada no lo deja, se corre hacia afuera lo necesario, con tope para que
-     no se vaya entera. --sbranch-clear es la mitad de esa columna, contada
-     desde el centro de la ventana. 538px y 515px: lo que avanza el dibujo
-     dentro de su caja hacia el centro (72 % de 46rem y 88 % de 36rem) más 8px
-     de respiro. */
+  /* Escritorio: el tamaño y la posición del prototipo (46rem y 36rem, 4rem y
+     5rem afuera). Por debajo de 1440 px la rama guarda la misma proporción con
+     la ventana (51 % y 40 % del ancho): con 46rem fijos, en 1024 px ocupaba
+     tres cuartos de la pantalla y se metía de lleno bajo el texto centrado.
+     No la corra hacia afuera para despejar el texto: así se queda en puntas
+     de hojas sueltas, que fue justo lo que no se quería. */
   @media (min-width: 1024px) {
-    .sbranch--right .sbranch__art {
-      width: 46rem;
-      top: -7rem;
-      right: calc(-1 * clamp(4rem, 538px + var(--sbranch-clear, 380px) - 50vw, 14rem));
-    }
-    .sbranch--left .sbranch__art {
-      width: 36rem;
-      top: -4rem;
-      left: calc(-1 * clamp(5rem, 515px + var(--sbranch-clear, 380px) - 50vw, 13rem));
-    }
+    .sbranch--right .sbranch__art { width: min(46rem, 51vw); right: calc(-1 * min(4rem, 4.4vw)); top: -7rem; }
+    .sbranch--left .sbranch__art { width: min(36rem, 40vw); left: calc(-1 * min(5rem, 5.6vw)); top: -4rem; }
   }
 
   @media (min-width: 1400px) {

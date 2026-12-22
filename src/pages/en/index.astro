@@ -270,9 +270,7 @@ const words = [
   }
   .sub-strip__cta:hover { background: var(--caramel-deep); }
 
-  /* La lista (820 px) va a la izquierda: su borde derecho queda a 344 px del
-     centro en 1024 px de ancho. La rama se mide contra eso. */
-  .faq { --sbranch-clear: 344px; position: relative; isolation: isolate; padding-bottom: var(--space-16); }
+  .faq { position: relative; isolation: isolate; padding-bottom: var(--space-16); }
   .faq__list { max-width: 820px; margin-top: var(--space-5); }
   .faq__item { border-top: 1px solid var(--border); }
   .faq__item:last-child { border-bottom: 1px solid var(--border); }

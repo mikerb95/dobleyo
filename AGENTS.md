@@ -284,12 +284,17 @@ El panel se ve como un ERP, no como una plantilla de SaaS. Tokens y utilidades v
 - **Indicadores**: `.kpi-grid` + `.kpi-tile` forman una sola franja dividida por líneas. Máximo 4-5 por pantalla, y solo métricas que lleven a una decisión. El delta va como texto (`▲ +12,4%`) con color semántico, nunca en píldora.
 - **Estados**: punto + texto con `.status .status--paid|confirmed|pending|cancelled|ok|info|warn|error`. Nada de badges sólidos en colores arbitrarios.
 - **Piezas compartidas**: `.page-header` (breadcrumb, `.page-title`, `.page-meta` con periodo y zona horaria), `.panel`/`.panel-header`/`.panel-title`, `.seg` (control segmentado con `aria-pressed`), `.chip`, `.count`, `.erp-table` con `th.num`/`td.num` y `tfoot` para totales, `.btn`/`.btn-primary`/`.btn-sm`.
-- **Contenido generado con JS**: los estilos scoped de Astro no le llegan. Usar `<style is:global>` acotado a una clase raíz de la página (`.sales`, `.au`) y escapar todo dato antes de `innerHTML` (o construir nodos con `textContent`).
+- **Contenido generado con JS**: los estilos scoped de Astro no le llegan. Usar `<style is:global>` acotado a una clase raíz de la página (`.sales`, `.au`) y escapar todo dato con `esc()` de `src/lib/html.ts` antes de `innerHTML` (o construir nodos con `textContent`). Un `href` o `src` con un valor externo va como `esc(safeUrl(valor))`: `safeUrl()` solo deja pasar http(s). Los mensajes de error (`err.message`) también se escapan.
 - **Inputs dentro de componentes propios** necesitan una clase: `input[type="search"]:not([class])` tiene estilos globales de formulario.
 - **Contenido pintado con JS en páginas sin raíz propia**: `AdminLayout` pone en `.erp-content` la clase `pg-<slug>` (`/admin/usuarios` -> `pg-usuarios`). Esas páginas usan `<style is:global>` con todos los selectores prefijados por esa clase; un `<style>` scoped no le llega a nada creado con `innerHTML`.
 - **Barras de filtros**: `.filter-bar` con `<label class="ff"><span>Etiqueta</span><input></label>`, `.ff--grow` para la búsqueda y `.filter-bar-actions` para Limpiar/Filtrar. Los inputs llevan una clase propia (ver el punto de inputs).
 - **Sin colores hex ni em dashes en el admin**: celdas vacías con "-", rangos con guion simple, separadores con " · ". Excepciones de color: la vista previa de la etiqueta impresa y las muestras de grado de tueste.
 - **Fechas de `audit_logs`** están en UTC sin zona: usar `parseDbDate()` de `src/lib/auditLabels.js` y mostrar en `America/Bogota`. Ese módulo también da los verbos y nombres de entidad para auditoría y actividad.
+- **Menú por tareas**: grupos Ventas, Producción, Inventario y bodega, Finanzas, Clientes y contenido y Administración. Los seis registros por etapa van en el grupo plegable "Registros por etapa" (`<details>`, que se abre solo si la página actual está adentro). Una página nueva del panel entra al grupo de su tarea con el mismo nombre de su `<h1>`; ninguna página queda sin enlace en el menú.
+- **Solo admin**: `ADMIN_ROLES` de `middleware.ts` y `ALLOWED_ROLES` de `AdminLayout` son `['admin']` y deben coincidir. Los ítems de otros roles (`data-roles`) salen con `hidden` desde el servidor para que no parpadeen. El código del rol caficultor se conserva, pero ese rol no entra al panel.
+- **Celular**: debajo de 768 px los campos van a 16 px (con `!important` en `AdminLayout`, para que iOS no amplíe la página al enfocarlos) y `.btn`, `.btn-sm`, `.chip` y `.seg > button` a 44 px de alto. En el cajón del menú (debajo de 1024 px), los ítems y los botones de la barra miden 44 px. Una página no los achica.
+- **Sesión**: `auth-refresh.js` va en el `<head>` del panel con `data-session-fetch`, así corre antes que los scripts de cada página. Las páginas llaman `fetch('/api/...')` normal: un 401 renueva la sesión y la llamada se repite una vez. Las renovaciones van de a una, también entre pestañas (Web Locks). La página no se oculta mientras carga (nada de `body { visibility: hidden }`): el middleware ya verificó la sesión.
+- **Accesibilidad del layout**: enlace "Saltar al contenido" a `#contenido`, `aria-expanded` en el botón del menú y en el de usuario, Escape cierra el menú o el desplegable y devuelve el foco, `aria-current="page"` en el ítem activo e íconos decorativos con `aria-hidden`.
 
 ### 3.13 Checkout y confirmación de pago (Wompi): reglas no negociables
 
@@ -383,6 +388,15 @@ El fondo no es un color plano: es papel. Tokens en `:root` de `styles.css` y reg
 
 ---
 
+### 3.19 Resumen del panel (`/api/dashboard`): reglas no negociables
+
+- **Solo ventas pagadas**: la definición vive en `CHANNELS` de `server/routes/dashboard.js` y la usan `/summary` y `/kpis` (este último lo lee la app móvil). Tienda web: `paid`, `processing`, `shipped` y `delivered`; contraentrega nace en `processing` sin cobrar y cuenta solo entregada o marcada pagada a mano; solo pedidos en COP. MercadoLibre: `paid` y `partially_refunded`. Ventas externas: `completada`. Pendientes de pago, canceladas y reembolsadas no suman. Una métrica nueva de ingresos usa ese mismo `CHANNELS`, no un `SUM` suelto sobre una tabla.
+- **Canales**: `channel=all|web|ml|external`. `sales.by_channel` trae el reparto; `by_status` agrupa los estados de los tres canales en `paid`, `partially_refunded`, `cod_pending`, `pending`, `cancelled`, `refunded` y `other`.
+- **Producción**: existencias desde `storage_quants` (las mismas de "Qué sigue" y Ubicaciones), empaque desde `packaged_coffee`, cataciones `CUP-%` de `production_quality_checks` y la serie desde `coffee_harvests` y `roasted_coffee`. La tabla `lots` no alimenta el Resumen.
+- **Fechas como parámetros**: `datetime('now', ?)` y `strftime(?, ...)`. Las fechas de cada tabla se normalizan con `datetime(col)` porque MercadoLibre guarda ISO con zona horaria.
+- **Pruebas**: `server/routes/__tests__/dashboard.test.js` corre el SQL real contra SQLite en memoria. Un cambio en la definición actualiza esos datos de prueba.
+- **Ventas en MercadoLibre** (`/admin/ventas`) es solo de ese canal y su título lo dice.
+
 ## 4. SEO — Reglas Obligatorias
 
 Todo agente que cree o modifique páginas DEBE cumplir:
@@ -416,7 +430,7 @@ Todo agente que cree o modifique páginas DEBE cumplir:
 ## 6. Seguridad — Reglas Obligatorias
 
 1. **SQL**: Siempre parametrizado (`?`). Nunca interpolación de strings en queries.
-2. **XSS**: Escapar output dinámico en HTML. Astro lo hace por defecto; en scripts inline usar `escapeHtml()`.
+2. **XSS**: Escapar output dinámico en HTML. Astro lo hace por defecto; en los scripts del cliente usar `esc()` de `src/lib/html.ts` (y `safeUrl()` para un `href` o `src` de fuente externa). Los scripts de `public/` sin empaquetar usan su `escapeHtml()` local.
 3. **CSRF**: Tokens CSRF en formularios de estado mutante (POST, PUT, DELETE).
 4. **Auth tokens**: Solo en HttpOnly cookies. Nunca en localStorage ni en body de respuesta JSON.
 5. **Secrets**: Nunca hardcodear. Siempre `process.env.VARIABLE`.
@@ -591,6 +605,7 @@ Para exponer la plataforma en vivo existe un seed **idempotente** que puebla tod
 | DEBT-022 | 🟠 | `labels.js` y `storage.js` (`operators`) siguen abiertos al caficultor sin filtrar por lote: decidir si se filtran con `farmAuth` o pasan a solo admin | Pendiente |
 | DEBT-023 | 🟡 | Hallazgos bajos de la revisión OWASP (2026-10-19): el registro revela si el correo existe, baja del boletín por `?email=` sin token, reseñas públicas sin límite de largo, jsQR sin SRI, Markdown del blog sin sanitizar, backup de BD sin reautenticación, referencia de pedido con 16 bits aleatorios | Pendiente |
 | DEBT-024 | 🟠 | Pasaporte (`PA`) en checkout y `/admin/envios`: (1) confirmar qué transportadoras están activas en producción, porque si solo está Interrapidísimo un pedido con pasaporte se puede pagar pero no despachar desde el panel; (2) pedir al asesor de Interrapidísimo el código de pasaporte para `tipoDocumento` y quitar el bloqueo de `POST /api/shipping/create` en `server/routes/shipping.js`; (3) probar en sandbox que Envia.com acepte letras en `identificationNumber` | Pendiente |
+| DEBT-025 | 🟡 | `POST /api/auth/refresh`: dentro del minuto de gracia tras rotar el refresh token, una renovación concurrente responde 403 y borra las cookies, lo que cierra la sesión. Desde 2026-12-22 `auth-refresh.js` serializa las renovaciones entre pestañas con Web Locks, pero el servidor sigue igual: en la gracia debería responder sin borrar las cookies | Pendiente |
 
 ---
 
