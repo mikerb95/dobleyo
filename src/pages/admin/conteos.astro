@@ -251,6 +251,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
   </style>
 
   <script>
+    import { esc } from "../../lib/html.ts";
+
     const $ = (id) => document.getElementById(id);
     const API = "/api/storage";
 
@@ -294,7 +296,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         counts = await api(`/counts${status ? `?status=${status}` : ""}`);
       } catch (err) {
         $("countsBody").innerHTML =
-          `<tr><td colspan="7" class="empty-state">No se pudieron cargar los conteos: ${err.message}</td></tr>`;
+          `<tr><td colspan="7" class="empty-state">No se pudieron cargar los conteos: ${esc(err.message)}</td></tr>`;
         return;
       }
       renderTable();
@@ -318,16 +320,16 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         const pct = c.line_count ? Math.round((c.counted_lines / c.line_count) * 100) : 0;
         return `
           <tr data-count="${c.id}">
-            <td class="cn-num">${c.count_number}</td>
+            <td class="cn-num">${esc(c.count_number)}</td>
             <td><span class="badge ${STATUS_BADGE[c.status] || "badge-neutral"}">${STATUS_LABEL[c.status] || c.status}</span></td>
-            <td class="cn-scope">${c.scope_note || "Sin nota"}</td>
+            <td class="cn-scope">${esc(c.scope_note || "Sin nota")}</td>
             <td>
               <div class="cn-progress-cell">
                 <div class="cn-progress-bar"><span style="width:${pct}%"></span></div>
                 <span class="cn-progress-text">${c.counted_lines}/${c.line_count}</span>
               </div>
             </td>
-            <td>${c.created_by_email || "-"}</td>
+            <td>${esc(c.created_by_email || "-")}</td>
             <td>${new Date(c.created_at).toLocaleDateString("es-CO")}</td>
             <td style="text-align:right;">
               <button type="button" class="ub-mini-btn" data-open="${c.id}">Ver</button>
@@ -356,7 +358,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       try {
         detail = await api(`/counts/${currentCountId}`);
       } catch (err) {
-        $("drawerBody").innerHTML = `<div class="empty-state">${err.message}</div>`;
+        $("drawerBody").innerHTML = `<div class="empty-state">${esc(err.message)}</div>`;
         return;
       }
 
@@ -376,8 +378,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
             return `
               <div class="cn-line" data-line="${l.id}">
                 <div class="cn-line-info">
-                  <div class="cn-line-loc">${l.location_code}</div>
-                  <div class="cn-line-lot">${l.lot_id} · ${STATE_LABEL[l.stock_state] || l.stock_state}</div>
+                  <div class="cn-line-loc">${esc(l.location_code)}</div>
+                  <div class="cn-line-lot">${esc(l.lot_id)} · ${STATE_LABEL[l.stock_state] || l.stock_state}</div>
                   <div class="cn-line-system">Sistema: ${kg(l.system_qty_kg)}</div>
                 </div>
                 <span class="cn-line-delta ${deltaClass}">${hasDelta ? (delta >= 0 ? "+" : "") + fmt.format(delta) + " kg" : ""}</span>
@@ -517,8 +519,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       $("locPicker").innerHTML = withStock.length
         ? withStock.map((l) => `
             <label>
-              <input type="checkbox" value="${l.code}" />
-              ${l.code} · ${l.name}
+              <input type="checkbox" value="${esc(l.code)}" />
+              ${esc(l.code)} · ${esc(l.name)}
               <span class="cn-loc-kg">${kg(l.occupied_kg)}</span>
             </label>`).join("")
         : '<div class="empty-state" style="padding:10px 0;">No hay ubicaciones con existencias.</div>';

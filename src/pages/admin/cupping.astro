@@ -593,6 +593,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
   </style>
 
   <script>
+    import { esc } from "../../lib/html.ts";
+
     // ── Clasificación SCA (compartida) ────────────────────────────────────────
     const CLASSES = [
       { min: 85, label: 'Excelente',    color: 'var(--ok)' },
@@ -868,8 +870,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
           const date = c.check_date ? new Date(c.check_date).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
           return `
             <tr>
-              <td><span class="cup-history-control">${c.check_number || '-'}</span></td>
-              <td>${TYPE_LABEL[c.check_type] || c.check_type || '-'}</td>
+              <td><span class="cup-history-control">${esc(c.check_number || '-')}</span></td>
+              <td>${esc(TYPE_LABEL[c.check_type] || c.check_type || '-')}</td>
               <td>${date}</td>
               <td class="cup-history-score">${fmt(score)}</td>
               <td><span class="badge" style="background:color-mix(in oklab, ${cls.color} 15%, white); color:${cls.color};">${cls.label}</span></td>

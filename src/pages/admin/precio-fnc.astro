@@ -245,6 +245,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 </style>
 
 <script>
+  import { esc, safeUrl } from "../../lib/html.ts";
+
   type YieldRow = {
     factor: number;
     kgExcelsoEnCarga: number;
@@ -350,7 +352,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       .map(
         (b) => `
         <tr>
-          <td>${b.sucursal}</td>
+          <td>${esc(b.sucursal)}</td>
           <td class="num">${formatCOP(b.cargaCop)}</td>
           <td class="num">${formatCOP(b.kiloCop)}</td>
           <td class="num">${formatCOP(b.arrobaCop)}</td>
@@ -359,7 +361,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       .join("") || `<tr><td colspan="4"><div class="empty-state">Sin datos</div></td></tr>`;
 
     el("sourceNote").innerHTML = price.sourceUrl
-      ? `Fuente: boletín diario de la Federación Nacional de Cafeteros: <a href="${price.sourceUrl}" target="_blank" rel="noopener noreferrer">precio_cafe.pdf</a>`
+      ? `Fuente: boletín diario de la Federación Nacional de Cafeteros: <a href="${esc(safeUrl(price.sourceUrl))}" target="_blank" rel="noopener noreferrer">precio_cafe.pdf</a>`
       : "Fuente: boletín diario de la Federación Nacional de Cafeteros";
   }
 
@@ -394,12 +396,12 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         return `
         <tr>
           <td>
-            <span class="lot-id">${it.lotId}</span>
+            <span class="lot-id">${esc(it.lotId)}</span>
             <span class="row-note">${formatDate(it.purchaseDate)}</span>
           </td>
           <td>
-            ${it.farm ?? "-"}
-            ${it.variety ? `<span class="row-note">${it.variety}</span>` : ""}
+            ${esc(it.farm ?? "-")}
+            ${it.variety ? `<span class="row-note">${esc(it.variety)}</span>` : ""}
           </td>
           <td class="num">
             ${formatKg(it.weightKg)}
@@ -479,7 +481,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       renderComparison(compJson.data.items, compJson.data.summary);
     } catch (err: any) {
       el("compBody").innerHTML =
-        `<tr><td colspan="8"><div class="empty-state" style="color:var(--c-error)">${err.message}</div></td></tr>`;
+        `<tr><td colspan="8"><div class="empty-state" style="color:var(--c-error)">${esc(err.message)}</div></td></tr>`;
     } finally {
       btn.disabled = false;
     }

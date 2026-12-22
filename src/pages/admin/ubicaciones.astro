@@ -429,6 +429,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
   </style>
 
   <script>
+    import { esc } from "../../lib/html.ts";
+
     const $ = (id) => document.getElementById(id);
     const API = "/api/storage";
 
@@ -483,7 +485,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         ]);
       } catch (err) {
         $("zonesContainer").innerHTML =
-          `<div class="empty-state">No se pudieron cargar las ubicaciones: ${err.message}</div>`;
+          `<div class="empty-state">No se pudieron cargar las ubicaciones: ${esc(err.message)}</div>`;
         return;
       }
       renderKpis();
@@ -547,9 +549,9 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
           <section class="ub-zone">
             <header class="ub-zone-head">
               <div>
-                <div class="ub-zone-name">${zone.zone_name}</div>
+                <div class="ub-zone-name">${esc(zone.zone_name)}</div>
                 <div class="ub-zone-meta">
-                  ${zone.warehouse_name} · ${items.length} ${items.length === 1 ? "ubicación" : "ubicaciones"} · ${kg(zoneKg)}
+                  ${esc(zone.warehouse_name)} · ${items.length} ${items.length === 1 ? "ubicación" : "ubicaciones"} · ${kg(zoneKg)}
                   ${zone.temp_controlled ? " · Temperatura controlada" : ""}
                 </div>
               </div>
@@ -580,8 +582,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         <article class="${classes}" data-loc="${l.id}">
           <div class="ub-card-top">
             <div>
-              <div class="ub-card-code">${l.code}</div>
-              <div class="ub-card-name">${l.name}</div>
+              <div class="ub-card-code">${esc(l.code)}</div>
+              <div class="ub-card-name">${esc(l.name)}</div>
             </div>
             ${!l.is_active ? '<span class="ub-chip off">Inactiva</span>'
               : l.is_blocked ? '<span class="ub-chip warn">Bloqueada</span>' : ""}
@@ -611,7 +613,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       try {
         detail = await api(`/locations/${id}`);
       } catch (err) {
-        $("drawerBody").innerHTML = `<div class="empty-state">${err.message}</div>`;
+        $("drawerBody").innerHTML = `<div class="empty-state">${esc(err.message)}</div>`;
         return;
       }
 
@@ -619,7 +621,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         ? detail.quants.map((q, i) => `
             <div class="ub-quant-row">
               <dl class="ub-kv" style="flex:1;">
-                <dt>${q.lot_id}<br><small style="opacity:.7">${STATE_LABEL[q.stock_state] || q.stock_state}</small></dt>
+                <dt>${esc(q.lot_id)}<br><small style="opacity:.7">${STATE_LABEL[q.stock_state] || q.stock_state}</small></dt>
                 <dd>${kg(q.qty_kg)}</dd>
               </dl>
               <div class="ub-quant-actions">
@@ -639,9 +641,9 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                   <span class="${isIn ? "ub-mv-in" : "ub-mv-out"}">${isIn ? "+" : "−"}${kg(m.qty_kg)}</span>
                 </div>
                 <div class="ub-mv-sub">
-                  ${m.lot_id} · ${new Date(m.performed_at).toLocaleString("es-CO")}
-                  ${m.from_code && m.to_code ? `<br>${m.from_code} → ${m.to_code}` : ""}
-                  ${m.performed_by_email ? `<br>${m.performed_by_email}` : ""}
+                  ${esc(m.lot_id)} · ${new Date(m.performed_at).toLocaleString("es-CO")}
+                  ${m.from_code && m.to_code ? `<br>${esc(m.from_code)} → ${esc(m.to_code)}` : ""}
+                  ${m.performed_by_email ? `<br>${esc(m.performed_by_email)}` : ""}
                 </div>
               </div>`;
           }).join("")
@@ -649,11 +651,11 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 
       $("drawerBody").innerHTML = `
         <div class="ub-section-title">Configuración</div>
-        <dl class="ub-kv"><dt>Nombre</dt><dd>${detail.name}</dd></dl>
+        <dl class="ub-kv"><dt>Nombre</dt><dd>${esc(detail.name)}</dd></dl>
         <dl class="ub-kv"><dt>Capacidad</dt><dd>${detail.capacity_kg != null ? kg(detail.capacity_kg) : "Sin límite"}</dd></dl>
         <dl class="ub-kv"><dt>Admite</dt><dd>${String(detail.allowed_states).split(",").map((s) => STATE_LABEL[s] || s).join(", ")}</dd></dl>
         <dl class="ub-kv"><dt>Estado</dt><dd>${!detail.is_active ? "Inactiva" : detail.is_blocked ? "Bloqueada" : "Operativa"}</dd></dl>
-        ${detail.block_reason ? `<dl class="ub-kv"><dt>Motivo del bloqueo</dt><dd>${detail.block_reason}</dd></dl>` : ""}
+        ${detail.block_reason ? `<dl class="ub-kv"><dt>Motivo del bloqueo</dt><dd>${esc(detail.block_reason)}</dd></dl>` : ""}
 
         <div class="ub-section-title">Existencias actuales</div>
         ${quants}
@@ -718,7 +720,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
     // ── Formulario ───────────────────────────────────────────────────────────
     function renderZoneOptions() {
       $("fZone").innerHTML = zones
-        .map((z) => `<option value="${z.id}">${z.name} (${ZONE_LABEL[z.zone_type] || z.zone_type})</option>`)
+        .map((z) => `<option value="${z.id}">${esc(z.name)} (${ZONE_LABEL[z.zone_type] || z.zone_type})</option>`)
         .join("");
     }
 
@@ -824,7 +826,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         l.is_active && !l.is_blocked && l.code !== loc.code && l.allowed_states.includes(quant.stock_state)
       );
       $("trTo").innerHTML = options.length
-        ? options.map((l) => `<option value="${l.code}">${l.code} · ${l.name} (${l.zone_name})</option>`).join("")
+        ? options.map((l) => `<option value="${esc(l.code)}">${esc(l.code)} · ${esc(l.name)} (${esc(l.zone_name)})</option>`).join("")
         : '<option value="">No hay ubicaciones compatibles</option>';
 
       $("trQty").value = "";

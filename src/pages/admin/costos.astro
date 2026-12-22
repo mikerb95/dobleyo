@@ -113,6 +113,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 </AdminLayout>
 
 <script>
+  import { esc } from "../../lib/html.ts";
+
   const fmtCop = (n) =>
     n == null
       ? "-"
@@ -151,7 +153,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       renderKpis();
       renderTable();
     } catch (err) {
-      body.innerHTML = `<tr><td colspan="8" class="ck-empty">${err.message}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="8" class="ck-empty">${esc(err.message)}</td></tr>`;
     }
   }
 
@@ -194,9 +196,9 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
           ? `<span class="ck-badge ck-badge--ok">Completo</span>`
           : `<span class="ck-badge ck-badge--warn">${l.missing_stages.length} sin costo</span>`;
         return `
-          <tr class="ck-row" data-lot="${l.lot_id}">
-            <td><code class="ck-lot">${l.lot_id}</code></td>
-            <td>${l.farm || "-"}</td>
+          <tr class="ck-row" data-lot="${esc(l.lot_id)}">
+            <td><code class="ck-lot">${esc(l.lot_id)}</code></td>
+            <td>${esc(l.farm || "-")}</td>
             <td style="text-align:right"><b>${fmtCop(l.totals?.total_cop)}</b></td>
             <td style="text-align:right">${fmtCop(l.cost_per_kg?.green)}</td>
             <td style="text-align:right">${fmtCop(l.cost_per_kg?.roasted)}</td>
@@ -231,7 +233,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
       renderDrawer(data);
     } catch (err) {
       document.getElementById("drawerBody").innerHTML =
-        `<p class="ck-empty">${err.message}</p>`;
+        `<p class="ck-empty">${esc(err.message)}</p>`;
     }
   }
 
@@ -244,8 +246,8 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
               .map(
                 (i) => `
                 <li class="ck-item" data-cost="${i.id}">
-                  <span class="ck-item-label">${i.label}${
-                    i.supply_name ? ` · ${i.supply_name}` : ""
+                  <span class="ck-item-label">${esc(i.label)}${
+                    i.supply_name ? ` · ${esc(i.supply_name)}` : ""
                   }</span>
                   <span class="ck-item-amount">${fmtCop(i.amount_cop)}</span>
                   <button class="ck-edit" data-edit="${i.id}" data-amount="${
@@ -259,7 +261,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
           <section class="ck-stage">
             <header class="ck-stage-head">
               <span class="ck-stage-dot"></span>
-              <h3>${s.label}</h3>
+              <h3>${esc(s.label)}</h3>
               <b>${fmtCop(s.amount_cop)}</b>
             </header>
             <ul class="ck-items">${items}</ul>
@@ -363,9 +365,9 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                 (s) => `
               <tr class="${s.stock_units <= s.stock_min ? "ck-low" : ""}">
                 <td>
-                  <b>${s.name}</b>
-                  <div class="ck-supply-meta">${s.type}${
-                    s.size_label ? ` · ${s.size_label}` : ""
+                  <b>${esc(s.name)}</b>
+                  <div class="ck-supply-meta">${esc(s.type)}${
+                    s.size_label ? ` · ${esc(s.size_label)}` : ""
                   }</div>
                 </td>
                 <td style="text-align:right">${fmtCop(s.unit_cost_cop)}</td>
@@ -390,7 +392,7 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         });
     } catch (err) {
       document.getElementById("suppliesBody").innerHTML =
-        `<p class="ck-empty">${err.message}</p>`;
+        `<p class="ck-empty">${esc(err.message)}</p>`;
     }
   }
 

@@ -571,6 +571,8 @@ import CostField from "../../components/CostField.astro";
 
   <script>
     // ── Configuración ───────────────────────────────────────────────────────────
+    import { esc } from "../../lib/html.ts";
+
     const CONTAINER_SIZE = { 'BAG-1KG': 1, 'BAG-5KG': 5, 'BUCKET-25': 25, 'SACK-60': 60 };
     // Las ubicaciones vienen del maestro (/admin/ubicaciones), no de una lista
     // fija: la ocupación y la capacidad las calcula el servidor.
@@ -702,12 +704,12 @@ import CostField from "../../components/CostField.astro";
       }
       body.innerHTML = list.map((r) => `
         <div class="rs-wl-item ${current && current.id === r.id ? 'active' : ''}" data-id="${r.id}">
-          <span class="rs-wl-lot">${r.lot_id || 'Lote'}</span>
+          <span class="rs-wl-lot">${esc(r.lot_id || 'Lote')}</span>
           <span class="rs-wl-weight">${kg(r.weight_kg)}</span>
-          <span class="rs-wl-sub">${r.variety || 'Sin variedad'}${r.region ? ' · ' + r.region : ''}</span>
+          <span class="rs-wl-sub">${esc(r.variety || 'Sin variedad')}${r.region ? ' · ' + esc(r.region) : ''}</span>
           <span class="rs-wl-meta">
             <span class="rs-roast-dot ${roastDotClass(r.roast_level)}"></span>
-            <span class="rs-wl-sub">${roastLabel(r.roast_level)}</span>
+            <span class="rs-wl-sub">${esc(roastLabel(r.roast_level))}</span>
           </span>
         </div>`).join('');
       body.querySelectorAll('.rs-wl-item').forEach((el) => {
@@ -725,7 +727,7 @@ import CostField from "../../components/CostField.astro";
       $('putawayFlag').hidden = false;
 
       $('facetLot').textContent = current.lot_id || 'Lote';
-      $('facetRoast').innerHTML = `<span class="rs-roast-dot ${roastDotClass(current.roast_level)}"></span> Tueste ${roastLabel(current.roast_level)}`;
+      $('facetRoast').innerHTML = `<span class="rs-roast-dot ${roastDotClass(current.roast_level)}"></span> Tueste ${esc(roastLabel(current.roast_level))}`;
       $('facetVariety').textContent = current.variety || '-';
       $('facetRegion').textContent = current.region || current.farm || '-';
       $('facetWeight').textContent = kg(current.weight_kg);
@@ -804,7 +806,7 @@ import CostField from "../../components/CostField.astro";
         line.textContent = 'Ajuste el empaque: la capacidad no alcanza para el lote.';
       } else {
         const loc = LOC_BY_CODE[location];
-        line.innerHTML = `<b>${current.lot_id}</b> · ${kg(current.weight_kg)} → ${loc ? loc.zone + ' / ' + loc.label : location} · ${count} × ${CONTAINER_SIZE[container]} kg`;
+        line.innerHTML = `<b>${esc(current.lot_id)}</b> · ${kg(current.weight_kg)} → ${esc(loc ? loc.zone + ' / ' + loc.label : location)} · ${count} × ${CONTAINER_SIZE[container]} kg`;
       }
     }
 
@@ -828,8 +830,8 @@ import CostField from "../../components/CostField.astro";
           <div class="rs-bin ${filled ? 'filled' : ''} ${level}">
             <div class="rs-bin-top">
               <div>
-                <div class="rs-bin-zone">${l.zone}</div>
-                <div class="rs-bin-code">${l.code}</div>
+                <div class="rs-bin-zone">${esc(l.zone)}</div>
+                <div class="rs-bin-code">${esc(l.code)}</div>
               </div>
               <div class="rs-bin-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8V21H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
@@ -861,11 +863,11 @@ import CostField from "../../components/CostField.astro";
         const cont = r.container_type ? `${CONT_LABEL[r.container_type] || r.container_type}${r.container_count ? ' × ' + r.container_count : ''}` : '-';
         return `
           <tr>
-            <td><span class="rs-stock-loc">${r.location || '-'}</span>${loc ? `<div class="rs-wl-sub">${loc.zone}</div>` : ''}</td>
-            <td style="font-family: var(--font-mono, ui-monospace, monospace);font-weight:600;">${r.lot_id || '-'}</td>
-            <td>${r.variety || '-'}</td>
-            <td><span class="rs-roast-dot ${roastDotClass(r.roast_level)}"></span> ${roastLabel(r.roast_level)}</td>
-            <td>${cont}</td>
+            <td><span class="rs-stock-loc">${esc(r.location || '-')}</span>${loc ? `<div class="rs-wl-sub">${esc(loc.zone)}</div>` : ''}</td>
+            <td style="font-family: var(--font-mono, ui-monospace, monospace);font-weight:600;">${esc(r.lot_id || '-')}</td>
+            <td>${esc(r.variety || '-')}</td>
+            <td><span class="rs-roast-dot ${roastDotClass(r.roast_level)}"></span> ${esc(roastLabel(r.roast_level))}</td>
+            <td>${esc(cont)}</td>
             <td class="rs-stock-weight">${kg(r.weight_kg)}</td>
             <td><span class="badge badge-success">Listo para empaque</span></td>
             <td style="text-align:right;">
