@@ -894,7 +894,7 @@ import { trUi } from '../../i18n/ui.ts';
             if (res.ok) {
               const user = await res.json();
               prefillFromUser(user);
-              authBannerText.textContent = tr('Comprando como {email}. Hemos completado tus datos; puedes editarlos.', { email: user.email });
+              authBannerText.textContent = tr('Comprando como {email}. Completamos sus datos; puede editarlos.', { email: user.email });
               authBanner.classList.remove('co-auth-banner--guest');
               authBanner.style.display = 'flex';
             } else {
@@ -1696,7 +1696,9 @@ import { trUi } from '../../i18n/ui.ts';
     .co-page select,
     .co-mobile-bar button { font-family: var(--font-body); }
     .co-form { display: flex; flex-direction: column; gap: 1rem; }
-    .co-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    /* Pares de campos lado a lado solo si cada uno tiene 15rem: si no caben, van
+       uno debajo del otro según el ancho real de la columna, sin breakpoints. */
+    .co-field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
     .co-field { display: flex; flex-direction: column; gap: .375rem; }
     .co-label {
       font-size: .8rem;
@@ -1944,15 +1946,15 @@ import { trUi } from '../../i18n/ui.ts';
     .co-btn-primary:disabled { opacity: .55; cursor: not-allowed; }
     .co-btn-primary--loading { opacity: .7; }
 
+    /* Texto corrido: con flex, cada trozo de texto y el enlace eran columnas */
     .co-legal {
-      display: flex;
-      align-items: flex-start;
-      gap: .4rem;
+      display: block;
       font-size: .75rem;
       color: var(--muted-fg);
       margin-top: .875rem;
       line-height: 1.5;
     }
+    .co-legal > svg { display: inline-block; vertical-align: -1px; margin-right: .35rem; }
     .co-legal a { color: var(--accent); text-decoration: none; }
     .co-legal a:hover { text-decoration: underline; }
 
@@ -2015,8 +2017,12 @@ import { trUi } from '../../i18n/ui.ts';
       font-weight: 500;
       min-width: 0;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
     }
     .co-sum-item__price {
       font-size: .875rem;
@@ -2110,10 +2116,13 @@ import { trUi } from '../../i18n/ui.ts';
     .co-mobile-bar { display: none; }
 
     /* Responsive */
-    @media (max-width: 768px) {
+    /* Hasta 1023 px una columna centrada: con el resumen al lado, en tablet el
+       formulario quedaba de 300 px y el campo del celular casi desaparecía. */
+    @media (max-width: 1023px) {
       .co-page { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
-      .co-layout { grid-template-columns: 1fr; }
-      .co-field-row { grid-template-columns: 1fr; }
+      .co-layout { grid-template-columns: 1fr; max-width: 680px; margin-inline: auto; }
+      .co-progress { max-width: 680px; margin-inline: auto; }
+      .co-summary-col { position: static; }
 
       .co-mobile-bar {
         position: fixed;
