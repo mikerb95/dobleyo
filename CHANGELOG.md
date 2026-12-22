@@ -80,6 +80,10 @@ El checkout era un solo formulario largo que llevaba directo a pagar. El usuario
   - En móvil, el botón de la barra fija hace la acción del paso visible: "Continuar" en los dos primeros y el pago en el último.
   - En el paso 1 el resumen lateral oculta la lista de productos, que ya está en la columna principal.
 - **Tipografía**: títulos, botones y campos del checkout con Inter (`--font-body`), sin serifa.
+- **Tablet y anchos intermedios**: hasta 1023 px el checkout va en una columna centrada (máx. 680 px) con la barra fija de total; desde 1024 px, formulario y resumen lado a lado. Antes, de 769 a 1023 px el formulario quedaba de 300 px y el campo del celular de 32 px.
+- **Pares de campos** (documento, correo y celular, departamento y ciudad): van lado a lado solo si cada uno tiene 15rem (`repeat(auto-fit, minmax(min(100%, 15rem), 1fr))`); si no, uno debajo del otro, sin breakpoints.
+- **Detalles que venían de antes**: el aviso de sesión pasa a usted ("Completamos sus datos; puede editarlos"), la línea legal bajo el botón de pago se lee como texto corrido (con flex se partía en columnas) y el nombre del producto en el resumen ocupa hasta dos líneas en vez de cortarse.
+- **Tipos de documento en inglés** más cortos para que quepan en el selector y en la revisión: "Colombian ID (CC)", "Foreign resident ID (CE)", "Minor ID, under 18 (TI)". La revisión del paso 3 muestra el nombre del documento y no la sigla.
 - **`src/i18n/ui.ts`**: textos en inglés de los pasos nuevos. Se quitan "Datos & Pago", "Confirmación" e "Información de envío", que ya no se usan.
 - **Sin cambios en el servidor**: cotización, token firmado del envío, `expectedTotal` y pasarelas siguen igual.
 
@@ -88,6 +92,8 @@ El checkout era un solo formulario largo que llevaba directo a pagar. El usuario
 - Validación de cada paso, Atrás y Adelante del navegador con los datos intactos y recarga en `#pago`, también entrando desde el carrito sin recargar.
 - Indicador de pasos, botones Volver y Editar, y correo inválido al volver a editar.
 - Capturas a 390 px de los tres pasos, sin desbordes.
+- Medición en Playwright (Chromium) de 360 a 1440 px en español e inglés: sin desbordes ni campos aplastados; ancho mínimo del celular 131 px (360) y 180 px (1180).
+- Sesión simulada interceptando `/api/auth/me` (sin cuentas reales y con `/api/orders` bloqueado): precarga de nombre, correo, celular, departamento, ciudad y dirección.
 - `vitest`: 578 pruebas pasan.
 
 ---

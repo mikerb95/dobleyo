@@ -74,12 +74,24 @@ function useSesion() {
   return estado;
 }
 
+// Estado de la IA y de las fotos de hoy. `recargar` lo vuelve a pedir (al
+// volver a elegir método, para que el número de fotos esté al día); si falla,
+// se conserva lo último que se supo.
 function useEstadoIa() {
   const [ia, setIa] = useState(null);
-  useEffect(() => {
-    llamar("/estado").then(setIa).catch(() => setIa({ ia: "sin_configurar" }));
+  const recargar = useCallback(() => {
+    llamar("/estado").then(setIa).catch(() => setIa((antes) => antes ?? { ia: "sin_configurar" }));
   }, []);
-  return ia;
+  useEffect(recargar, [recargar]);
+  return [ia, recargar];
+}
+
+/** Texto de las fotos con IA que quedan hoy (toda la empresa). */
+function textoFotos(fotos) {
+  if (fotos.restantes <= 0) {
+    return `Ya se usaron las ${fotos.limite} fotos con IA de hoy. Puede escribir o dictar los datos, subir un PDF o llenar a mano.`;
+  }
+  return `Fotos con IA hoy: ${fotos.restantes === 1 ? "queda" : "quedan"} ${fotos.restantes} de ${fotos.limite}.`;
 }
 
 function leerBorrador() {
@@ -220,8 +232,10 @@ function Parecidos({ lista, onSumar, onDescartar }) {
 
 export default function IngresoApp() {
   const sesion = useSesion();
-  const ia = useEstadoIa();
+  const [ia, recargarIa] = useEstadoIa();
   const iaLista = ia?.ia === "disponible";
+  const fotos = ia?.fotos ?? null;
+  const sinFotos = fotos != null && fotos.restantes <= 0;
 
   const inicial = useRef(typeof window !== "undefined" ? leerBorrador() : null);
   const [pantalla, setPantalla] = useState(inicial.current ? "revision" : "inicio");
@@ -250,6 +264,11 @@ export default function IngresoApp() {
       else if (pantalla === "listo" || pantalla === "inicio") sessionStorage.removeItem(BORRADOR);
     } catch { /* modo privado */ }
   }, [pantalla, tipo, form, dudosos, lectura]);
+
+  // Cada vez que se vuelve a elegir método, el número de fotos de hoy al día.
+  useEffect(() => {
+    if (pantalla === "metodo") recargarIa();
+  }, [pantalla, recargarIa]);
 
   // Al cambiar de pantalla: arriba, sin el error anterior, y el foco en el
   // título para que el lector de pantalla anuncie dónde quedó la persona.
@@ -345,6 +364,10 @@ export default function IngresoApp() {
     const esPdf = archivo.type === "application/pdf";
     if (!esPdf && !archivo.type.startsWith("image/")) {
       setError("Ese archivo no se puede leer. Use una foto o un PDF.");
+      return;
+    }
+    if (!esPdf && sinFotos) {
+      setError(textoFotos(fotos));
       return;
     }
     let cuerpo = archivo;
@@ -505,14 +528,27 @@ export default function IngresoApp() {
           <h1 className={s.question} tabIndex={-1}>¿Cómo quiere llenar la ficha?</h1>
           {error && <Aviso tono="error">{error}</Aviso>}
           <div className={s.options}>
-            <Opcion icon="camera" label="Tomar una foto" hint={tipo === "cafe" ? "De la ficha técnica o de la bolsa" : "De la caja o del producto"} disabled={!iaLista} onClick={() => inputFoto.current?.click()} />
-            <Opcion icon="file" label="Subir la ficha" hint="PDF o imagen que ya tiene en el celular" disabled={!iaLista} onClick={() => inputArchivo.current?.click()} />
+            <Opcion
+              icon="camera"
+              label="Tomar una foto"
+              hint={sinFotos ? `Ya se usaron las ${fotos.limite} fotos de hoy` : tipo === "cafe" ? "De la ficha técnica o de la bolsa" : "De la caja o del producto"}
+              disabled={!iaLista || sinFotos}
+              onClick={() => inputFoto.current?.click()}
+            />
+            <Opcion
+              icon="file"
+              label="Subir la ficha"
+              hint={sinFotos ? "Solo PDF: las fotos de hoy ya se usaron" : "PDF o imagen que ya tiene en el celular"}
+              disabled={!iaLista}
+              onClick={() => inputArchivo.current?.click()}
+            />
             <Opcion icon="mic" label="Escribir o dictar" hint="Cuente lo que sabe del producto" disabled={!iaLista} onClick={() => ir("texto")} />
             <Opcion icon="pencil" label="Llenar a mano" hint="Sin IA" onClick={() => { setLectura(null); ir("revision"); }} />
           </div>
           <input ref={inputFoto} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { leerArchivo(e.target.files?.[0]); e.target.value = ""; }} />
-          <input ref={inputArchivo} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={(e) => { leerArchivo(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={inputArchivo} type="file" accept={sinFotos ? "application/pdf" : "image/jpeg,image/png,image/webp,application/pdf"} hidden onChange={(e) => { leerArchivo(e.target.files?.[0]); e.target.value = ""; }} />
           {!iaLista && ia && <p className={s.footNote}>La lectura con IA no está disponible ahora; puede llenar a mano.</p>}
+          {iaLista && fotos && <p className={s.footNote}>{textoFotos(fotos)}</p>}
         </main>
       </div>
     );

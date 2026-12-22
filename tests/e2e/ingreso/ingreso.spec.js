@@ -34,6 +34,7 @@ test('café: escribe, la IA llena, avisa del parecido y crea el producto', async
 
   await page.getByRole('button', { name: /^Café/ }).click();
   await expect(page.getByRole('heading', { name: '¿Cómo quiere llenar la ficha?' })).toBeVisible();
+  await expect(page.getByText('Fotos con IA hoy: quedan 30 de 30.')).toBeVisible();
   await captura(page, '2-metodo');
 
   await page.getByRole('button', { name: /Escribir o dictar/ }).click();
@@ -112,6 +113,25 @@ test('café que se vende por presentaciones: no suma unidades sueltas y lleva al
 
   const total = await fila("SELECT SUM(stock_quantity) s FROM product_variants WHERE product_id = 'e2e-sidra-reserva'");
   expect(Number(total.s)).toBe(6);
+});
+
+test('sin fotos de hoy: la cámara se apaga y el archivo acepta solo PDF', async ({ page }) => {
+  // El servidor ya se prueba en Vitest; aquí se simula el estado "tope alcanzado".
+  await page.route('**/api/ingreso/estado', async (route) => {
+    const respuesta = await route.fetch();
+    const cuerpo = await respuesta.json();
+    cuerpo.data.fotos = { usadas: 30, limite: 30, restantes: 0 };
+    await route.fulfill({ response: respuesta, json: cuerpo });
+  });
+
+  await page.goto('/admin/ingreso');
+  await page.getByRole('button', { name: /^Café/ }).click();
+  await expect(page.getByText(/Ya se usaron las 30 fotos con IA de hoy/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Tomar una foto/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Subir la ficha/ })).toBeEnabled();
+  await expect(page.locator('input[type="file"]:not([capture])')).toHaveAttribute('accept', 'application/pdf');
+  await expect(page.getByRole('button', { name: /Escribir o dictar/ })).toBeEnabled();
+  await captura(page, '8-sin-fotos');
 });
 
 test('sin IA a mano: el formulario pide los datos mínimos', async ({ page }) => {

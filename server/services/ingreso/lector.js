@@ -12,6 +12,9 @@
 //   o rechazada también se cobró y cuenta para el tope.
 // - Comparte con el asistente del panel el registro de consumo y los topes
 //   diarios de gasto (empresa y persona).
+// - Además, tope de lecturas con FOTO por día para toda la empresa
+//   (INGRESO_FOTOS_POR_DIA, 30 por defecto). Se cuentan en el mismo registro
+//   de consumo: las llamadas de fotos llevan el id `ingreso:imagen:<huella>`.
 
 import { createHash } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
@@ -20,6 +23,7 @@ import { logger } from '../../logger.js';
 import { query } from '../../db.js';
 import { MODELO, costoUsd, sumarUso, USO_CERO } from '../asistente/costo.js';
 import * as consumo from '../asistente/consumo.js';
+import { hoy } from '../asistente/herramientas/comun.js';
 import * as topes from '../asistente/topes.js';
 import { ESQUEMAS } from './esquemas.js';
 import { SISTEMA, instruccion } from './prompt.js';
@@ -39,6 +43,32 @@ export const MAX_BYTES = 4 * 1024 * 1024; // Vercel corta el cuerpo en 4,5 MB
 const MAX_PAGINAS_ESCANEADAS = 4;
 const MAX_CARACTERES_TEXTO = 24_000;
 const MIN_CARACTERES_PDF = 120; // menos letras y números que esto: PDF escaneado (solo imágenes)
+
+const FOTOS_POR_DIA = 30;
+const PREFIJO_FOTO = 'ingreso:imagen:';
+
+/** Lecturas con foto permitidas por día en toda la empresa: INGRESO_FOTOS_POR_DIA o 30. */
+export function limiteDeFotos(env = process.env) {
+  const valor = String(env.INGRESO_FOTOS_POR_DIA ?? '').trim();
+  const n = Number(valor);
+  return valor !== '' && Number.isInteger(n) && n >= 0 ? n : FOTOS_POR_DIA;
+}
+
+/**
+ * Fotos leídas con IA hoy (día de Colombia) en toda la empresa: { usadas, limite, restantes }.
+ * Cuenta cada llamada al modelo con una foto, también las que salieron mal (se
+ * cobraron). Una foto que sale de la caché no llama al modelo y no cuenta.
+ * Lanza si no puede leer.
+ */
+export async function estadoDeFotos() {
+  const limite = limiteDeFotos();
+  const { rows } = await query(
+    'SELECT COUNT(*) AS n FROM asistente_consumo WHERE dia = ? AND conversacion_id LIKE ?',
+    [hoy(), `${PREFIJO_FOTO}%`],
+  );
+  const usadas = Number(rows[0]?.n) || 0;
+  return { usadas, limite, restantes: Math.max(0, limite - usadas) };
+}
 
 /** 'real' con clave, 'falso' en pruebas (nunca en producción), o null. */
 export function modoDelLector(env = process.env) {
@@ -202,6 +232,19 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
   const modo = modoDelLector();
   if (!modo) throw new ErrorIngreso(503, 'La lectura con IA no está configurada todavía. Puede llenar el formulario a mano.');
 
+  if (material.fuente === 'imagen') {
+    let fotos;
+    try {
+      fotos = await estadoDeFotos();
+    } catch (err) {
+      logger.error({ err }, '[ingreso] No se pudo contar las fotos de hoy');
+      throw new ErrorIngreso(503, 'No se pudo verificar el límite de fotos de hoy. Intente más tarde, escriba los datos o llene a mano.');
+    }
+    if (fotos.restantes <= 0) {
+      throw new ErrorIngreso(429, `Ya se usaron las ${fotos.limite} fotos con IA de hoy. Puede escribir o dictar los datos, subir un PDF o llenar a mano. Mañana vuelven a estar disponibles.`);
+    }
+  }
+
   let restante;
   try {
     restante = await topes.restante(usuarioId);
@@ -226,7 +269,7 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
   const modelo = msg.model ?? MODELO;
   const costo = costoUsd(uso, modelo);
   await consumo
-    .registrar({ usuarioId, conversacionId: `ingreso:${material.huella.slice(0, 16)}`, modelo, usage: msg.usage })
+    .registrar({ usuarioId, conversacionId: `ingreso:${material.fuente}:${material.huella.slice(0, 16)}`, modelo, usage: msg.usage })
     .catch((err) => logger.error({ err }, '[ingreso] No se pudo registrar el consumo'));
 
   const incompleta = 'La respuesta de la IA llegó incompleta. Intente de nuevo.';

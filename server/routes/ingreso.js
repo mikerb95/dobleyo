@@ -1,6 +1,6 @@
 // API de la app de ingreso de productos (/admin/ingreso). Solo admin.
 //
-//   GET  /api/ingreso/estado        si la lectura con IA está disponible hoy
+//   GET  /api/ingreso/estado        si la lectura con IA está disponible hoy y cuántas fotos quedan
 //   POST /api/ingreso/leer?tipo=    foto (image/jpeg|png|webp) o PDF en el cuerpo crudo,
 //                                   o JSON { texto } | { campos } → borrador del formulario
 //   POST /api/ingreso/parecidos     { borrador } → productos que ya existen y se parecen
@@ -16,7 +16,7 @@ import { authenticateToken, requireRole } from '../auth.js';
 import { logger } from '../logger.js';
 import { MODELO } from '../services/asistente/costo.js';
 import * as topes from '../services/asistente/topes.js';
-import { ErrorIngreso, IMAGENES, MAX_BYTES, TIPOS, leerFicha, modoDelLector } from '../services/ingreso/lector.js';
+import { ErrorIngreso, IMAGENES, MAX_BYTES, TIPOS, estadoDeFotos, leerFicha, modoDelLector } from '../services/ingreso/lector.js';
 import { validarProducto } from '../services/ingreso/normalizar.js';
 import { buscarParecidos, crearProducto, sumarStock } from '../services/ingreso/productos.js';
 
@@ -51,10 +51,16 @@ function responderError(res, err, contexto) {
 ingresoRouter.get('/estado', async (req, res) => {
   const modo = modoDelLector();
   let hoy = null;
+  let fotos = null;
   try {
     hoy = await topes.estadoDeHoy(usuarioId(req));
   } catch (err) {
     logger.warn({ err: err.message }, '[ingreso] No se pudo leer el tope');
+  }
+  try {
+    fotos = await estadoDeFotos();
+  } catch (err) {
+    logger.warn({ err: err.message }, '[ingreso] No se pudo contar las fotos de hoy');
   }
   res.json({
     success: true,
@@ -63,6 +69,8 @@ ingresoRouter.get('/estado', async (req, res) => {
       simulada: modo === 'falso',
       modelo: MODELO,
       restanteUsd: hoy?.restanteUsd ?? null,
+      // Fotos con IA de hoy para toda la empresa: { usadas, limite, restantes }.
+      fotos,
     },
   });
 });

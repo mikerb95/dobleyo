@@ -205,6 +205,44 @@ describe('API de ingreso', () => {
     expect(otra.body.data.borrador).toEqual(r.body.data.borrador);
   });
 
+  it('tope de fotos por día: al llegar al límite no lee más fotos, pero sí PDF, texto y caché', async () => {
+    const { estadoDeFotos, limiteDeFotos } = await import('../../services/ingreso/lector.js');
+    expect(limiteDeFotos({})).toBe(30);
+    expect(limiteDeFotos({ INGRESO_FOTOS_POR_DIA: '12' })).toBe(12);
+    expect(limiteDeFotos({ INGRESO_FOTOS_POR_DIA: '0' })).toBe(0);
+    for (const malo of ['', ' ', 'muchas', '-3', '2.5']) expect(limiteDeFotos({ INGRESO_FOTOS_POR_DIA: malo })).toBe(30);
+
+    const antes = process.env.INGRESO_FOTOS_POR_DIA;
+    try {
+      const { usadas } = await estadoDeFotos();
+      expect(usadas).toBeGreaterThan(0); // las fotos leídas en las pruebas anteriores
+      process.env.INGRESO_FOTOS_POR_DIA = String(usadas + 1); // queda una
+      expect((await request(app).get('/api/ingreso/estado')).body.data.fotos).toEqual({ usadas, limite: usadas + 1, restantes: 1 });
+
+      const ultima = await request(app).post('/api/ingreso/leer?tipo=cafe').set('Content-Type', 'image/jpeg').send(foto(60));
+      expect(ultima.status).toBe(200);
+      const fila = (await query('SELECT conversacion_id FROM asistente_consumo ORDER BY id DESC LIMIT 1')).rows[0];
+      expect(fila.conversacion_id).toMatch(/^ingreso:imagen:[0-9a-f]{16}$/);
+
+      const otra = await request(app).post('/api/ingreso/leer?tipo=cafe').set('Content-Type', 'image/jpeg').send(foto(61));
+      expect(otra.status).toBe(429);
+      expect(otra.body.error).toMatch(/fotos con IA de hoy/);
+
+      // Sin fotos quedan el PDF, el texto y lo que ya se leyó (sale de la caché, sin llamar al modelo).
+      const pdf = await request(app).post('/api/ingreso/leer?tipo=cafe').set('Content-Type', 'application/pdf').send(pdfDe([`${FICHA_PDF} Segunda bolsa.`]));
+      expect(pdf.status).toBe(200);
+      const texto = await request(app).post('/api/ingreso/leer?tipo=accesorio').send({ texto: 'Molino manual de acero, 25 g de capacidad.' });
+      expect(texto.status).toBe(200);
+      const repetida = await request(app).post('/api/ingreso/leer?tipo=cafe').set('Content-Type', 'image/jpeg').send(foto(60));
+      expect(repetida.body.data.desdeCache).toBe(true);
+
+      expect((await request(app).get('/api/ingreso/estado')).body.data.fotos).toMatchObject({ usadas: usadas + 1, restantes: 0 });
+    } finally {
+      if (antes === undefined) delete process.env.INGRESO_FOTOS_POR_DIA;
+      else process.env.INGRESO_FOTOS_POR_DIA = antes;
+    }
+  }, CON_PDF);
+
   it('sin clave ni modelo simulado responde 503 sin llamar a nadie', async () => {
     const clave = process.env.ANTHROPIC_API_KEY;
     const falso = process.env.ASISTENTE_MODELO_FALSO;
