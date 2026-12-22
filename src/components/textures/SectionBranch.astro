@@ -11,27 +11,26 @@
  *
  * La sección que la recibe necesita position: relative e isolation: isolate,
  * y el componente va al final de su HTML: con z-index -1 queda detrás del
- * texto, que se pinta sin esperar el dibujo.
+ * texto, que se pinta sin esperar el dibujo. Si su columna de texto no mide
+ * 760 px, la sección declara la mitad en --sbranch-clear (vea abajo).
  *
  *   side="right"  rama larga (semilla 7, cinco nudos) que entra arriba a la derecha
  *   side="left"   rama corta (semilla 23, tres nudos) que entra arriba a la izquierda
- *   desktop       solo desde 1024 px (la segunda rama de un título centrado)
- *   fill          superficie de la sección, para que la hoja de adelante tape la de atrás
+ *   wide          solo desde 1400 px (la segunda rama de un título centrado)
  */
 import Engraving from "./Engraving.astro";
 
 interface Props {
   side?: "right" | "left";
   fade?: "bottom" | "both";
-  desktop?: boolean;
-  fill?: "paper" | "linen";
+  wide?: boolean;
 }
 
-const { side = "right", fade = "bottom", desktop = false, fill = "paper" } = Astro.props;
+const { side = "right", fade = "bottom", wide = false } = Astro.props;
 ---
 
 <div
-  class:list={["sbranch", `sbranch--${side}`, `sbranch--fade-${fade}`, `sbranch--on-${fill}`, { "sbranch--desktop": desktop }, "motif"]}
+  class:list={["sbranch", `sbranch--${side}`, `sbranch--fade-${fade}`, { "sbranch--wide": wide }, "motif"]}
   aria-hidden="true"
 >
   <div class="sbranch__art">
@@ -58,13 +57,11 @@ const { side = "right", fade = "bottom", desktop = false, fill = "paper" } = Ast
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--sbranch-fade), #000 calc(100% - var(--sbranch-fade)), transparent);
     mask-image: linear-gradient(to bottom, transparent, #000 var(--sbranch-fade), #000 calc(100% - var(--sbranch-fade)), transparent);
   }
-  .sbranch--desktop { display: none; }
+  .sbranch--wide { display: none; }
 
-  .sbranch__art { position: absolute; }
-  .sbranch--on-paper .sbranch__art { --engr-fill: var(--paper); }
-  .sbranch--on-linen .sbranch__art { --engr-fill: var(--linen); }
+  .sbranch__art { position: absolute; --engr-fill: var(--paper); }
 
-  /* Medidas del prototipo (.engr-intro y .engr-split de /prototipo-fondos). */
+  /* Celular y tablet: medidas del prototipo (.engr-intro y .engr-split). */
   .sbranch--right .sbranch__art { width: 78vw; right: -28vw; top: -4rem; opacity: .12; }
   .sbranch--left .sbranch__art { width: 70vw; left: -30vw; top: -3rem; opacity: .1; }
 
@@ -73,9 +70,27 @@ const { side = "right", fade = "bottom", desktop = false, fill = "paper" } = Ast
     .sbranch--left .sbranch__art { width: 40vw; left: -6vw; top: -2rem; opacity: .17; }
   }
 
+  /* Escritorio: el tamaño del prototipo. La rama queda donde estaba en el
+     prototipo (4rem o 5rem afuera) cuando hay aire; si la columna de texto
+     centrada no lo deja, se corre hacia afuera lo necesario, con tope para que
+     no se vaya entera. --sbranch-clear es la mitad de esa columna, contada
+     desde el centro de la ventana. 538px y 515px: lo que avanza el dibujo
+     dentro de su caja hacia el centro (72 % de 46rem y 88 % de 36rem) más 8px
+     de respiro. */
   @media (min-width: 1024px) {
-    .sbranch--desktop { display: block; }
-    .sbranch--right .sbranch__art { width: 46rem; right: -4rem; top: -7rem; }
-    .sbranch--left .sbranch__art { width: 36rem; left: -5rem; top: -4rem; }
+    .sbranch--right .sbranch__art {
+      width: 46rem;
+      top: -7rem;
+      right: calc(-1 * clamp(4rem, 538px + var(--sbranch-clear, 380px) - 50vw, 14rem));
+    }
+    .sbranch--left .sbranch__art {
+      width: 36rem;
+      top: -4rem;
+      left: calc(-1 * clamp(5rem, 515px + var(--sbranch-clear, 380px) - 50vw, 13rem));
+    }
+  }
+
+  @media (min-width: 1400px) {
+    .sbranch--wide { display: block; }
   }
 </style>

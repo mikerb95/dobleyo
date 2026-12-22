@@ -120,10 +120,15 @@ export function buildTrackingView(row, events, { withReceipt = false, voided = f
         ? 'voided'
         : journeyStage({ shipmentStatus: row.status, orderStatus: row.order_status, receiptStatus: row.receipt_status, lastEvent: last });
 
+    // Sin la clave del correo no se revela si el cliente reportó que no le llegó:
+    // la custodia pública solo usa la confirmación (que ya se ve como "entregado").
+    const publicReceipt = withReceipt ? row.receipt_status : (row.receipt_status === 'confirmed' ? 'confirmed' : null);
+
     const view = {
         stage,
         step: voided ? -1 : journeyStep(stage),
         final: voided || isFinalStage(stage),
+        custody: voided ? null : custodyOf({ shipmentStatus: row.status, orderStatus: row.order_status, receiptStatus: publicReceipt }),
         carrier: row.delivery_company_name || null,
         guideNumber: row.guide_number || null,
         carrierTrackingUrl: carrierTrackingUrl(row),

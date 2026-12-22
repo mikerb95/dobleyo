@@ -2,7 +2,7 @@
 /**
  * Encabezado de página clara. Con motif (por defecto) lleva la rama de cafeto
  * con el tamaño y la intensidad del prototipo de fondos: a la derecha siempre
- * y, si el título va centrado, otra a la izquierda desde 1024 px. Llena el
+ * y, si el título va centrado, otra a la izquierda desde 1400 px. Llena el
  * aire que deja el título sin competir con él. Apáguelo donde no es café (cacao).
  */
 import SectionBranch from "./textures/SectionBranch.astro";
@@ -32,7 +32,7 @@ const { eyebrow, title, subtitle, align = "center", size = "md", motif = true } 
   {motif && (
     <>
       <SectionBranch side="right" />
-      {align === "center" && <SectionBranch side="left" desktop />}
+      {align === "center" && <SectionBranch side="left" wide />}
     </>
   )}
 </section>

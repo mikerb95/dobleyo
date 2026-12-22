@@ -237,8 +237,8 @@ try {
         <p class="newsletter-msg" id="homeNlMsg" style="display:none"></p>
       </div>
     </div>
-    {/* La rama entra por la izquierda: el manifiesto la tiene a la derecha. */}
-    <SectionBranch side="left" />
+    {/* La rama entra por la derecha: el manifiesto la tiene a la izquierda. */}
+    <SectionBranch side="right" />
   </section>
 
   <!-- Últimas entradas del blog -->
@@ -360,6 +360,8 @@ try {
        NEWSLETTER EN HOME
     ============================================= */
     .newsletter-section {
+      /* Columna de 640 px: la rama puede acercarse más que en una de 760. */
+      --sbranch-clear: 320px;
       position: relative;
       isolation: isolate;
       padding: 5rem 0;
