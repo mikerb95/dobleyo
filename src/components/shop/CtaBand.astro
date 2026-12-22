@@ -57,7 +57,8 @@ const { title, text, primary, secondary } = Astro.props;
     transition: background var(--dur) var(--ease);
   }
   .ctab__btn:hover { background: var(--caramel-deep); }
-  .ctab__btn:focus-visible { outline: 2px solid var(--caramel); outline-offset: 3px; }
+  /* Sobre kraft el caramelo queda en 2,6:1; el anillo de foco necesita 3:1. */
+  .ctab__btn:focus-visible { outline: 2px solid var(--espresso); outline-offset: 3px; }
   .ctab__btn--ghost { background: transparent; color: var(--espresso); border: 1.5px solid rgba(var(--espresso-rgb), .25); }
   .ctab__btn--ghost:hover { background: rgba(var(--cream-rgb), .55); }
 </style>

@@ -34,11 +34,19 @@
   --paper: var(--cream);
   --linen: color-mix(in oklab, var(--cream) 80%, var(--kraft));
   --kraft-band: color-mix(in oklab, var(--kraft) 52%, var(--cream));
+  /* Acento para texto chico sobre lino y kraft: el caramelo profundo no llega
+     a AA cuando el grano oscurece el fondo; este tono sí, y sigue siendo cálido. */
+  --caramel-ink: color-mix(in oklab, var(--caramel-deep) 80%, var(--espresso));
 
-  /* Texturas: SVG en el canal alfa, se usan como máscara (mask) sobre un
-     fondo de color, así el color siempre sale de los tokens. Ver .tex abajo. */
+  /* Texturas: canal alfa usado como máscara (mask) sobre un fondo de color,
+     así el color siempre sale de los tokens. Ver .tex abajo. */
   --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --tex-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 0 0 0 -1.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  /* Manchas de papel: imagen de 128 px (canal alfa, se estira a la baldosa de
+     640 px). Antes era un SVG con feTurbulence (baseFrequency .006, numOctaves 3,
+     seed 4, matriz alfa 3 / -1.25, stitchTiles); el celular lo recalculaba en
+     cada página y retrasaba el primer pintado. Para regenerarla: rasterizar ese
+     SVG a 640 px y reducirlo a 128 con bordes periódicos (3x3 y recorte central). */
+  --tex-mottle: url("/assets/img/textures/mottle.png");
   --tex-beans: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' fill='none' stroke='black' stroke-width='1.1' stroke-linecap='round'%3E%3Cg transform='translate(16 18) rotate(-28)'%3E%3Cellipse rx='7.5' ry='10.5'/%3E%3Cpath d='M.6-9C-3.8-4 3.8 4-.6 9'/%3E%3C/g%3E%3Cg transform='translate(48 50) rotate(34)'%3E%3Cellipse rx='7.5' ry='10.5'/%3E%3Cpath d='M.6-9C-3.8-4 3.8 4-.6 9'/%3E%3C/g%3E%3C/svg%3E");
   --tex-weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' stroke='black' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M1.5 1.5h5M1.5 4h5M1.5 6.5h5M9.5 9.5h5M9.5 12h5M9.5 14.5h5M9.5 1.5v5M12 1.5v5M14.5 1.5v5M1.5 9.5v5M4 9.5v5M6.5 9.5v5'/%3E%3C/svg%3E");
   --tex-stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M3.5 6.5 9.5 1.5' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -152,14 +160,16 @@ body.has-paper::after {
   pointer-events: none
 }
 
+/* Opacidades medidas: con más grano o más manchas, el texto secundario
+   (--ink-muted) baja de 4,5:1 contra las motas más oscuras. */
 body.has-paper::before {
-  background: rgba(var(--espresso-rgb), .1);
+  background: rgba(var(--espresso-rgb), .07);
   -webkit-mask: var(--tex-grain) 0 0 / 220px 220px repeat;
   mask: var(--tex-grain) 0 0 / 220px 220px repeat
 }
 
 body.has-paper::after {
-  background: rgba(var(--caramel-rgb), .045);
+  background: rgba(var(--caramel-rgb), .035);
   -webkit-mask: var(--tex-mottle) 0 0 / 640px 640px repeat;
   mask: var(--tex-mottle) 0 0 / 640px 640px repeat
 }
@@ -262,10 +272,11 @@ body.has-paper::after {
 }
 
 .folio__n {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  letter-spacing: 0;
-  color: var(--caramel-deep)
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+  color: var(--caramel-ink)
 }
 
 .folio__rule {

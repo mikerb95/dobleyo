@@ -126,7 +126,7 @@ const methods = [
   </div>
 
   <!-- Selector de variantes -->
-  <div class="bgp-switch" role="group" aria-label="Variante de fondo">
+  <div class="bgp-switch" role="group" aria-label="Variante de fondo" data-variants={JSON.stringify(variants)}>
     <div class="bgp-switch__btns">
       {variants.map((v) => (
         <button type="button" class="bgp-switch__btn" data-variant={v.id} aria-pressed={v.id === "f2" ? "true" : "false"}>
@@ -138,16 +138,20 @@ const methods = [
   </div>
 </Layout>
 
-<script define:vars={{ variants }}>
-  // Inline a propósito: así la variante pedida en ?v= se aplica antes del primer pintado útil.
+<script>
+  // Script empaquetado (no en línea): la CSP de producción bloquea los scripts en
+  // línea en las páginas públicas. Las variantes llegan en data-variants.
+  type Variant = { id: string; label: string; text: string };
   (function () {
     const init = () => {
-      const root = document.querySelector("[data-bgp]");
-      if (!root || root.dataset.ready) return;
+      const root = document.querySelector<HTMLElement>("[data-bgp]");
+      const sw = document.querySelector<HTMLElement>(".bgp-switch");
+      if (!root || !sw || root.dataset.ready) return;
       root.dataset.ready = "1";
+      const variants: Variant[] = JSON.parse(sw.dataset.variants || "[]");
       const text = document.querySelector("[data-variant-text]");
-      const btns = [...document.querySelectorAll(".bgp-switch__btn")];
-      const set = (id, push) => {
+      const btns = [...document.querySelectorAll<HTMLButtonElement>(".bgp-switch__btn")];
+      const set = (id: string | undefined, push: boolean) => {
         const v = variants.find((x) => x.id === id) || variants[2];
         root.dataset.v = v.id;
         btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.variant === v.id)));

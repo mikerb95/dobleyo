@@ -2,6 +2,33 @@
 
 ---
 
+## 2026-12-21: Verificación a fondo de superficies y texturas: peso, primer pintado, contraste real y foco (Agente: Claude)
+
+### Contexto
+El usuario pidió verificar lo implementado en las superficies y texturas del sitio público. Esta vez se midió en producción (compilación servida con gzip y perfil de celular: CPU 4 veces más lenta, 150 ms de latencia, 1,6 Mbps), se midió el contraste contra los píxeles reales (con texturas y motivos), en tres anchos (1440, 820 y 390 px), en Chromium, WebKit y Firefox, y con la CSP de `vercel.json`.
+
+### Hallazgos y correcciones
+- **Peso del grabado**: cada rama iba en línea con un `<path>` por trazo: 285 KB de HTML (68 KB con gzip) y 1.464 de los 2.125 nodos de `/contacto`. `src/lib/engraving.ts` suma `compactPaths()` (une cada capa de una pieza en un solo trazo, quita puntos que no cambian el dibujo con tolerancia de 0,2 unidades y escribe coordenadas relativas) y `compactBranch()` (lo guarda en memoria por opciones: las páginas con render en el servidor no lo recalculan; antes costaba de 30 a 80 ms por visita). `/contacto` pasa de 80,6 a 36,1 KB con gzip y de 2.125 a 857 nodos; el dibujo es el mismo (diferencias solo de suavizado de bordes, a doble tamaño). 3 pruebas nuevas.
+- **Orden del HTML**: el grabado iba antes del título en `PageHero` y del mensaje en regalos; ahora va después (sigue detrás por `z-index`). Con lo anterior, en `/contacto` el DOMContentLoaded en celular baja de 1.623 a 1.273 ms y el LCP de 908 a 812 ms (medianas de 5 cargas).
+- **Primer pintado**: las manchas de papel eran un SVG con `feTurbulence` de 640 px que el celular recalculaba en cada página: 80 a 200 ms más de primer pintado. Ahora son una imagen de 128 px y 10 KB (`public/assets/img/textures/mottle.png`, alfa, bordes periódicos) que se estira a la misma baldosa; en pantalla la diferencia es de 1/255 por píxel. El costo total de las texturas en el primer pintado queda en 30 a 50 ms. El scroll no cambia con ni sin texturas.
+- **Contraste con textura**: el grano del papel bajaba el texto secundario (`--ink-muted`, 5,24:1 en plano) a 4,4:1 contra las motas más oscuras. Grano de .10 a .07 y manchas de .045 a .035: los 93 textos medidos quedan en 4,5:1 o más (la textura se sigue viendo; comparado a tamaño real). Sobre lino, el texto secundario de regalos y del estante de cacao bajaba a 3,7:1 y el acento caramelo a 4,0:1: ahora van en `--coffee-700` y en el token nuevo `--caramel-ink` (`color-mix` de `--caramel-deep` con 20 % de espresso). Lo mismo en el encabezado de kits de la portada (solo aparece con kits activos). Las etiquetas `#tema` de los artículos del blog (píldora translúcida) pasan a `--coffee-700`.
+- **Foco**: el anillo de foco de `CtaBand` era caramelo sobre kraft (2,6:1, pide 3:1); ahora es espresso. Los demás botones de las secciones tocadas tienen anillo visible y sin recorte.
+- **Tipografía**: los números de folio y el centro del sello usaban Fraunces; ahora Inter (regla de no usar serifas en piezas nuevas). Los folios llevan `aria-hidden` (repiten el título que sigue).
+- **CSP de producción**: `script-src` de las páginas públicas no permite scripts en línea, así que el selector de `/prototipo-fondos` (`define:vars`) no habría funcionado publicado. Pasa a script empaquetado con los datos en `data-variants`. `img-src` sí permite `data:`, así que las máscaras cargan.
+
+### Verificado sin cambios
+- Sin parches crema planos que tapen el papel en 40 rutas ES y EN (incluidas producto, blog, finca, legales y 404); los bloques claros sin textura que quedan son tarjetas o avisos.
+- WebKit y Firefox: máscaras, `color-mix`, grabado, sello y desvanecido de la trama del grano se ven igual que en Chromium.
+- Alto contraste y colores forzados: sin texturas ni motivos.
+- `vitest`: 49 archivos, 600 pruebas. `astro build` sin errores ni advertencias. `astro check`: nada nuevo en los archivos tocados.
+
+### Pendiente (anterior a este trabajo, sin tocar)
+- `--font-heading` no existe en `styles.css` y se usa en 10 lugares (títulos de los cierres oscuros de nosotros y mayoristas, páginas EN de fincas, cuenta, términos, confirmación, desuscribirse): esos títulos salen con la serifa del sistema. Decidir si van en Fraunces o en Inter.
+- El caramelo `--caramel` sobre crema da 3,89:1 y se usa en eyebrows y enlaces de todo el sitio; con el papel baja a cerca de 3,3:1.
+- Tarjetas de caficultores en nosotros: finca, chips de variedades y etiquetas en gris no llegan a AA (sobre su fondo crema propio).
+
+---
+
 ## 2026-12-21: Tope diario de fotos en la app de ingreso (Agente: Claude)
 
 ### Contexto
