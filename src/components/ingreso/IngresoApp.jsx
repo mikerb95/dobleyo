@@ -154,17 +154,6 @@ function Campo({ def, valor, dudoso, extra, onChange }) {
         </select>
       );
       break;
-    case "check":
-      return (
-        <label className={s.check} htmlFor={id}>
-          <input id={id} type="checkbox" checked={!!valor} onChange={(e) => onChange(def.id, e.target.checked)} />
-          <span className={s.switch} aria-hidden="true" />
-          <span className={s.checkText}>
-            <span>{def.label}</span>
-            {def.hint && <small>{def.hint}</small>}
-          </span>
-        </label>
-      );
     case "int":
     case "cop":
       control = <input {...comun} inputMode="numeric" autoComplete="off" onChange={(e) => onChange(def.id, e.target.value.replace(/[^\d]/g, ""))} />;

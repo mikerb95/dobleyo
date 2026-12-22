@@ -105,6 +105,7 @@ El usuario aprobó llevar al sitio las fases 1 y 2 del prototipo de fondos (`/pr
 - **Nosotros y mayoristas**: cierres oscuros con tejido, grano y sello de costal; folios por capítulo.
 - **Corrección**: los títulos de esos dos cierres ("Pruebe el origen, taza por taza" y "Construyamos su abastecimiento") salían en espresso sobre fondo café y no se veían; ahora van en crema.
 - **Verificación**: capturas antes y después a 1440 px de 12 páginas, móvil a 390 px sin desbordes horizontales en 12 páginas ES y EN, y las 578 pruebas pasan.
+- **Revisión posterior**: 32 páginas ES y EN a 1440 y 390 px sin desbordes, sin errores nuevos en consola, sin `NaN` en los trazos, sin ids repetidos y sin texturas que tapen clics; `astro build` limpio. Se corrigió: (1) en alto contraste los motivos (rama y sello) seguían visibles aunque AGENTS.md 3.18 dice que se ocultan; ahora el `div` de cada motivo lleva la clase `motif` y se oculta con las texturas; (2) el eyebrow y el enlace del estante de cacao, en caramelo sobre lino, bajaban a 3,4:1; pasan a `--caramel-deep`; (3) los cierres oscuros de nosotros y mayoristas usan `tex-host` en vez de repetir `position` e `isolation`.
 
 ---
 
