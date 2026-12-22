@@ -7,23 +7,25 @@
 //                             Con la clave del correo o con sesión del dueño.
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import { logger } from '../logger.js';
 import { optionalAuth } from '../auth.js';
 import { lookupTracking, recordReceipt, ReceiptError } from '../services/shipmentTracking.js';
 import { verifyReceiptToken } from '../utils/trackingLink.js';
+import { isOrderReference } from '../utils/shipmentJourney.js';
 import { refreshShipment } from './shipping.js';
 
 export const trackingRouter = Router();
 
 // La página consulta cada minuto mientras está abierta: 90 en 15 minutos deja
 // margen para varias pestañas y búsquedas, y frena a quien recorra guías.
+// Sin keyGenerator propio: el de la librería usa ipKeyGenerator(req.ip). Pasar
+// ipKeyGenerator directo le entrega la petición entera y el límite no se aplica.
 const lookupLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 90,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: ipKeyGenerator,
     message: { success: false, code: 'rate_limited', error: 'Demasiadas consultas. Intente de nuevo en unos minutos.' },
 });
 
@@ -32,7 +34,6 @@ const receiptLimiter = rateLimit({
     max: 20,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: ipKeyGenerator,
     message: { success: false, code: 'rate_limited', error: 'Demasiados intentos. Intente de nuevo en unos minutos.' },
 });
 
@@ -64,7 +65,7 @@ trackingRouter.post('/receipt',
     receiptLimiter,
     optionalAuth,
     [
-        body('reference').isString().trim().toUpperCase().matches(/^DY-[0-9A-Z-]{6,40}$/).withMessage('Referencia inválida'),
+        body('reference').isString().trim().toUpperCase().custom(isOrderReference).withMessage('Referencia inválida'),
         body('received').isBoolean().withMessage('Respuesta inválida').toBoolean(),
         body('note').optional({ values: 'falsy' }).isString().isLength({ max: 500 }).withMessage('El comentario es muy largo'),
         body('key').optional({ values: 'falsy' }).isString().isLength({ max: 64 }),

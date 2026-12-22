@@ -200,6 +200,20 @@ describe('POST /api/tracking/receipt', () => {
         expect(res.status).toBe(422);
     });
 
+    it('acepta la referencia de un cobro de suscripción (SUBC-...)', async () => {
+        const sub = 'SUBC-MJC4X8K0-A1B2C3';
+        const res = await request(app).post('/api/tracking/receipt')
+            .send({ reference: sub.toLowerCase(), received: true, key: receiptToken(sub) });
+        expect(res.status).not.toBe(422);
+        expect(res.status).not.toBe(401);
+    });
+
+    it('una clave con caracteres no ASCII responde 401 en vez de colgar la petición', async () => {
+        const res = await request(app).post('/api/tracking/receipt')
+            .send({ reference: REF, received: true, key: 'é' + 'a'.repeat(31) });
+        expect(res.status).toBe(401);
+    });
+
     it('con la clave del correo confirma, marca el pedido entregado y audita como sistema', async () => {
         const res = await request(app).post('/api/tracking/receipt')
             .send({ reference: REF.toLowerCase(), received: true, key: receiptToken(REF) });

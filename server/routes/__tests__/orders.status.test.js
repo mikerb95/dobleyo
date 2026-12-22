@@ -176,4 +176,29 @@ describe('PATCH /api/orders/:ref/status', () => {
         expect(res.status).toBe(422);
         expect(query).not.toHaveBeenCalled();
     });
+
+    it('Entregado con guía vigente: no manda el correo de estado (lo manda el seguimiento)', async () => {
+        mockStatusChange('shipped', 'delivered');
+        query.mockResolvedValueOnce({ rows: [{ 1: 1 }] }); // envío vigente
+
+        const res = await request(app).patch('/api/orders/DY-TEST/status').send({ status: 'delivered' });
+
+        expect(res.status).toBe(200);
+        expect(query.mock.calls[2][0]).toMatch(/FROM shipments WHERE order_id = \?/);
+        expect(sendOrderStatusEmail).not.toHaveBeenCalled();
+    });
+
+    it('Entregado sin guía: manda el correo de estado', async () => {
+        mockStatusChange('shipped', 'delivered');
+        query.mockResolvedValueOnce({ rows: [] }); // sin envío
+
+        const res = await request(app).patch('/api/orders/DY-TEST/status').send({ status: 'delivered' });
+
+        expect(res.status).toBe(200);
+        expect(sendOrderStatusEmail).toHaveBeenCalledWith(
+            'cliente@test.com',
+            'Cliente de prueba',
+            expect.objectContaining({ reference: 'DY-TEST', status: 'delivered' }),
+        );
+    });
 });

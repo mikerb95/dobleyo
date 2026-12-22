@@ -26,8 +26,13 @@ export function receiptToken(reference) {
 /** Compara en tiempo constante la clave recibida con la esperada. */
 export function verifyReceiptToken(reference, token) {
     const expected = receiptToken(reference);
-    if (!expected || typeof token !== 'string' || token.length !== expected.length) return false;
-    return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+    if (!expected || typeof token !== 'string') return false;
+    // Se comparan bytes: un carácter no ASCII ocupa más de uno y timingSafeEqual
+    // lanza un error si los largos no coinciden.
+    const given = Buffer.from(token);
+    const wanted = Buffer.from(expected);
+    if (given.length !== wanted.length) return false;
+    return crypto.timingSafeEqual(given, wanted);
 }
 
 /**

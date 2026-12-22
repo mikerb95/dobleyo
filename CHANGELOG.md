@@ -39,9 +39,21 @@ El usuario pidió revisar la optimización del sitio: que todas las páginas car
 
 ### Pendiente
 - Ir a la portada en celular todavía congela entre 450 y 650 ms (CPU 4x): es el cálculo natural de estilo y layout de una página de unos 1400 nodos con grabados SVG en línea. Quitar los SVG grandes en una prueba lo bajó a 355-590 ms.
-- Sin prefetch: no hay `prefetch` configurado ni enlaces con `data-astro-prefetch`, así que cada cambio de página espera la red completa. Precargar páginas SSR suma invocaciones en Vercel: decisión del usuario.
-- CLS de 0,098 en `/regalos` (escritorio, primera visita) por el cambio de fuente.
 - En reposo, `/tienda` en celular gasta unos 380 ms por segundo en el hero de la tienda (`ShopHero.astro` y `counter.ts`, en rediseño por otra tarea; ya pausa fuera de pantalla).
+
+
+### Segunda parte: precarga y salto de fuente
+El usuario eligió en el widget seguir con la precarga de enlaces y con la corrección del salto de fuente.
+
+- **Corrección de lo informado**: el prefetch sí estaba activo. El ClientRouter lo enciende solo (`init({ prefetchAll: true })`, al pasar el mouse) aunque `astro.config.mjs` no lo mencione. Medido con el registro del servidor: al hacer clic el router volvía a pedir la página, así que cada navegación eran dos pedidos (dos ejecuciones de la función en las páginas SSR) y la precarga no se usaba. En celular salía después del clic, con el mouse emulado.
+- **`src/scripts/prefetch.ts`** (nuevo, cargado desde `Layout.astro`) y `prefetch: false` en `astro.config.mjs`: pide la página una vez (80 ms de hover o foco, o un toque quieto 60 ms; deslizar un carrusel no pide nada), la guarda 15 s para una sola navegación y se la entrega al router en `astro:before-preparation` con la misma lógica de su cargador (redirecciones, página sin ClientRouter, CSS nuevo cargado antes del cambio). Nunca precarga `/admin` ni `/api`.
+- **Respaldo de Fraunces medido** (`public/assets/css/styles.css`): caras `Fraunces Fallback` (Georgia), `Fraunces Fallback Noto` (Android) y `Fraunces Fallback Times` (Times o Liberation) con `size-adjust`, `ascent-override` y `descent-override` sacados del ancho de los 70 títulos reales del sitio en pesos 400 y 600. Georgia Bold es un 7 % más ancha que Fraunces 600 y Times un 13 % más angosta: según el sistema, los títulos cambiaban de renglón en un sentido o en el otro.
+
+### Verificación de la segunda parte
+- **Pedidos**: un solo pedido de HTML por navegación en escritorio y celular (antes dos). Con la precarga apagada a propósito, en la misma máquina, la mediana de clic a animación bajó en escritorio (de 584 a 548 ms y de 664 a 530 ms en dos corridas) y en celular (de 2268 a 1267 ms y de 2409 a 1260 ms); la máquina estaba muy cargada por otras pruebas (load average de 29), así que las cifras de tiempo son orientativas.
+- **Cargador**: estilos y motion de la página nueva, botón atrás, redirección (`/trazabilidad` a `/tienda` queda con la URL final), toque real con CPU 4x, pasar de largo sin pedir nada, deslizar sobre un enlace sin pedir nada y `/admin` nunca precargado. Sin errores de consola.
+- **Salto de fuente**, con Fraunces demorada 1,5 s a propósito, 12 páginas en 1440, 1024 y 390 px: con el respaldo de antes había CLS de hasta 0,147 (Georgia), 0,145 (Times) y 0,034 (Noto); con el ajustado ninguno pasa de 0,013 y ese resto es igual con cualquier fuente. Con el CSS compilado, en 1440, 1280, 1024, 768 y 390 px, el mayor es 0,034 (`/accesorios` en 768 px), muy por debajo de 0,1.
+- `npx astro build` sin errores; `astro check` sin errores en `prefetch.ts` ni `Layout.astro`.
 
 ---
 
@@ -134,6 +146,24 @@ El usuario pidió el módulo completo de seguimiento de despachos: saber quién 
 - La migración corre en el build (`vercel-build`). La variable `RECEIPT_LINK_SECRET` es opcional.
 - `npm test`: toda la suite en verde (58 archivos, 691 pruebas). `astro build` completo.
 - Revisado en navegador (Playwright, 1280 px y 390 px) con respuestas simuladas, sin tocar la base: la página de rastreo ES/EN (en camino, en reparto con novedad, entregado, no encontrado, reporte de no recibido y confirmación), los pedidos de Mi cuenta ES/EN y el panel de envíos (franja, Entregas, detalle y registro del recibido).
+
+### Verificación de punta a punta y correcciones
+Se probó el módulo con el servidor real contra una base SQLite desechable (esquema anterior más las 50 migraciones), sin `.env`: sin correos, avisos ni consultas a transportadoras reales. 38 comprobaciones de API y tres recorridos en el navegador sin respuestas simuladas (enlace del correo como invitado, Mi cuenta con sesión, panel). Lo que salió y se corrigió:
+- `server/routes/tracking.js`: los dos límites de peticiones no limitaban nada (se pasaba `ipKeyGenerator` directo como `keyGenerator`). Ahora usan el de la librería. El mismo fallo en el resto del proyecto queda como DEBT-028.
+- `server/utils/trackingLink.js`: una clave con un carácter no ASCII hacía lanzar `timingSafeEqual`; en `POST /api/tracking/receipt` la petición quedaba colgada. Ahora compara bytes y responde 401.
+- `server/utils/shipmentJourney.js` y `tracking.js`: los pedidos de cobros de suscripción (`SUBC-...`) no se encontraban por número de pedido, el enlace de su correo de entregado llevaba a "no encontrado" y confirmar el recibido daba 422. Una sola regla, `isOrderReference()`, acepta `DY-` y `SUBC-`.
+- `db/schema.sql`: `idx_shipments_receipt` fallaba al aplicar el esquema base sobre una tabla `shipments` anterior y cortaba el resto del archivo en ese despliegue. Ahora lo crea solo la migración.
+- `server/routes/shipping.js`: marcar entregado un envío manual cuyo pedido ya estaba entregado no guardaba la fecha de entrega.
+- `server/services/shipmentTracking.js`: con el destinatario en la lista de supresión, el correo de entregado se reintentaba en cada mantenimiento; ahora la marca se queda.
+- `npm test`: 58 archivos, 696 pruebas.
+
+### Límites de peticiones en todo el proyecto y un solo correo de entrega
+El usuario pidió arreglar todos los limitadores (DEBT-028) y que el cliente reciba un solo correo de entrega.
+- `server/middleware/rateLimit.js`, `server/routes/orders.js`, `shipping.js` y `mercadolibre.js`: se quitó `keyGenerator: ipKeyGenerator` de los 12 limitadores que lo tenían (login, registro, refresh, API, correo de cuenta, checkout, global, contraentrega, verificación de pago, cotización del checkout y los webhooks de transportadoras y MercadoLibre). Hasta hoy ninguno contaba nada. DEBT-028 queda resuelto.
+- Topes revisados antes de activarlos: login y refresh cuentan solo los fallos (un 429 en refresh cerraba la sesión de quien trabaja); el registro pasa de 3 a 10 intentos fallidos por hora; el global y `apiLimiter` no cuentan webhooks (todos los `/webhook`, no solo los de pagos) ni sesiones de admin (`isAdminSession()`, firma del JWT verificada), porque el equipo comparte la IP de la oficina. Los mensajes de 429 pasaron a usted.
+- Un solo correo de entrega: si el pedido tiene un envío vigente, marcar "Entregado" en Pedidos o con el asistente ya no manda el correo de estado; el cliente recibe solo el del seguimiento, que pide confirmar el recibido, cuando la transportadora o Envíos lo dan por entregado. Sin envío se mantiene el correo de siempre. `orderHasLiveShipment()` en `server/services/shipmentTracking.js`; la tarjeta del asistente quita la casilla y lo explica, y el aviso de Pedidos dice cuándo sale cada correo.
+- Pruebas: `server/middleware/__tests__/rateLimit.test.js` (cuentan, admin y webhooks no, y ninguna ruta vuelve a pasar `ipKeyGenerator` directo), casos con y sin guía en `orders.status.test.js` y en `escrituras.test.js`. Contra el servidor real: el sexto login fallido da 429, 650 llamadas del panel con sesión de admin pasan, y "Entregado" en Pedidos solo manda correo al pedido sin guía.
+- `npm test`: 59 archivos, 707 pruebas.
 
 ---
 

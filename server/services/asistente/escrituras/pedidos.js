@@ -10,6 +10,7 @@ import { query } from '../../../db.js';
 import { logger } from '../../../logger.js';
 import { logAudit } from '../../audit.js';
 import { sendOrderStatusEmail, sendShippingNotificationEmail } from '../../email.js';
+import { orderHasLiveShipment } from '../../shipmentTracking.js';
 import { ESTADO_PEDIDO } from '../herramientas/comun.js';
 import { vistaCambio, propuesta, hecho, noSe, opcion } from './cambio.js';
 
@@ -53,13 +54,20 @@ export const cambiarEstadoPedido = {
           `desde el asistente. ${permitidos.length ? `Solo puede pasar a "${ESTADO_PEDIDO[permitidos[0]]}".` : 'Ese cambio se hace en la pantalla de Pedidos.'}`,
       );
     }
-    const avisaCorreo = entrada.estado === 'delivered' && !!p.customer_email;
+    // Con guía, el correo de entregado (el que pide confirmar el recibido) sale
+    // del seguimiento cuando la transportadora o Envíos lo dan por entregado.
+    const conGuia = entrada.estado === 'delivered' && await orderHasLiveShipment(p.id);
+    const avisaCorreo = entrada.estado === 'delivered' && !!p.customer_email && !conGuia;
     const vista = vistaCambio({
       rotulo: 'Pedido',
       titulo: p.reference,
       contexto: p.customer_name,
       cambios: [{ campo: 'Estado', antes: ESTADO_PEDIDO[p.status], despues: ESTADO_PEDIDO[entrada.estado] }],
-      avisos: avisaCorreo ? ['Si deja marcada la casilla, al cliente le llega un correo diciendo que su pedido fue entregado.'] : [],
+      avisos: avisaCorreo
+        ? ['Si deja marcada la casilla, al cliente le llega un correo diciendo que su pedido fue entregado.']
+        : conGuia
+          ? ['El pedido tiene guía: el correo de entrega, que le pide al cliente confirmar el recibido, sale cuando la transportadora lo reporte o cuando se marque entregado en Envíos.']
+          : [],
       opciones: avisaCorreo ? [OPCION_AVISAR('Avisar al cliente por correo')] : [],
     });
     return propuesta(`Pedido ${p.reference}`, `${ESTADO_PEDIDO[p.status]} → ${ESTADO_PEDIDO[entrada.estado]}`, vista);

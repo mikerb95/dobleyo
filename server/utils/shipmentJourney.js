@@ -194,15 +194,25 @@ export function receiptActions({ shipmentStatus = null, receiptStatus = null, or
     return { canConfirm, canReport };
 }
 
+// Referencias de customer_orders: DY-<ms>-<hex> en la tienda (4 hex en los
+// pedidos antiguos, 10 en los nuevos; server/routes/orders.js) y
+// SUBC-<ms en base 36>-<6 hex> en los cobros de suscripción (subscriptions.js).
+const ORDER_REFERENCE_RE = /^(?:DY-\d{10,16}(?:-[A-F0-9]{4,16})?|SUBC-[0-9A-Z]{6,12}-[A-F0-9]{4,16})$/;
+
+/** ¿Es una referencia de pedido (ya en mayúsculas y sin espacios)? */
+export function isOrderReference(code) {
+    return typeof code === 'string' && ORDER_REFERENCE_RE.test(code);
+}
+
 /**
  * Lo que escribe el cliente en el buscador: número de guía o referencia del
- * pedido (DY-...). Quita espacios y pasa a mayúsculas. Devuelve null si no
- * parece ninguno de los dos.
+ * pedido (DY-... o SUBC-...). Quita espacios y pasa a mayúsculas. Devuelve
+ * null si no parece ninguno de los dos.
  */
 export function parseTrackingQuery(input) {
     const code = String(input ?? '').normalize('NFKC').replace(/\s+/g, '').toUpperCase();
     if (code.length < 4 || code.length > 40) return null;
-    if (/^DY-\d{10,16}(-[A-F0-9]{4,16})?$/.test(code)) return { kind: 'reference', code };
+    if (isOrderReference(code)) return { kind: 'reference', code };
     if (/^[A-Z0-9][A-Z0-9-]{3,39}$/.test(code)) return { kind: 'guide', code };
     return null;
 }

@@ -148,6 +148,11 @@ describe('parseTrackingQuery', () => {
         expect(parseTrackingQuery(' dy-1734567890123-ab12cd34ef ')).toEqual({ kind: 'reference', code: 'DY-1734567890123-AB12CD34EF' });
     });
 
+    it('reconoce las referencias antiguas (4 hex) y las de cobros de suscripción', () => {
+        expect(parseTrackingQuery('DY-1734567890123-AB12')).toEqual({ kind: 'reference', code: 'DY-1734567890123-AB12' });
+        expect(parseTrackingQuery('subc-mjc4x8k0-a1b2c3')).toEqual({ kind: 'reference', code: 'SUBC-MJC4X8K0-A1B2C3' });
+    });
+
     it('trata lo demás como número de guía', () => {
         expect(parseTrackingQuery('2400 4123 4567')).toEqual({ kind: 'guide', code: '240041234567' });
         expect(parseTrackingQuery('mp-98765')).toEqual({ kind: 'guide', code: 'MP-98765' });

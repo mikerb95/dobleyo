@@ -1,3 +1,66 @@
+/* Respaldo de Fraunces con sus medidas. Mientras llega la fuente web
+   (font-display: swap) el título se pinta con una fuente del sistema; sin
+   ajuste, Georgia Bold es un 7 % más ancha que Fraunces 600 y Times un 13 % más
+   angosta, y los títulos cambiaban de renglón al llegar Fraunces (CLS de hasta
+   0,15). size-adjust iguala el ancho medido en los títulos reales del sitio y
+   ascent/descent igualan la altura. Una cara por fuente del sistema: Georgia
+   (Windows, Mac, iOS), Noto Serif (Android) y Times o Liberation (Linux).
+   Si se cambia la fuente o su peso, volver a medir. */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia');
+  font-weight: 100 500;
+  size-adjust: 105.91%;
+  ascent-override: 92.34%;
+  descent-override: 24.08%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia Bold'), local('Georgia-Bold');
+  font-weight: 600 900;
+  size-adjust: 93.70%;
+  ascent-override: 104.38%;
+  descent-override: 27.21%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback Noto';
+  src: local('Noto Serif'), local('NotoSerif-Regular');
+  font-weight: 100 500;
+  size-adjust: 98.06%;
+  ascent-override: 99.73%;
+  descent-override: 26.00%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback Noto';
+  src: local('Noto Serif Bold'), local('NotoSerif-Bold');
+  font-weight: 600 900;
+  size-adjust: 95.17%;
+  ascent-override: 102.76%;
+  descent-override: 26.79%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback Times';
+  src: local('Times New Roman'), local('TimesNewRomanPSMT'), local('Liberation Serif'), local('LiberationSerif');
+  font-weight: 100 500;
+  size-adjust: 115.81%;
+  ascent-override: 84.45%;
+  descent-override: 22.02%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Fallback Times';
+  src: local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'), local('Liberation Serif Bold'), local('LiberationSerif-Bold');
+  font-weight: 600 900;
+  size-adjust: 112.73%;
+  ascent-override: 86.75%;
+  descent-override: 22.62%;
+  line-gap-override: 0%;
+}
+
 /* Base */
 :root {
   /* Color — espresso/crema con acento caramelo y verde cafetal */
@@ -52,7 +115,7 @@
   --tex-stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M3.5 6.5 9.5 1.5' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
 
   /* Tipografía */
-  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', Times, serif;
+  --font-display: 'Fraunces Variable', 'Fraunces Fallback', 'Fraunces Fallback Noto', 'Fraunces Fallback Times', Georgia, 'Times New Roman', Times, serif;
   --font-body: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;

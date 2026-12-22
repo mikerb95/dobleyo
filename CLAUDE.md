@@ -181,6 +181,7 @@
 | `public/assets/js/layout.js` | Header inteligente (barra de anuncio que se va con el scroll, `nav-compact`, `nav-hidden`), cierre de la barra, localización de enlaces `/en` |
 | `public/assets/js/footer.js` | Newsletter del footer (estados por `data-state`, textos ES/EN) y acordeones móviles |
 | `src/scripts/shop/*.ts` | Motion de páginas de compra: `sections.ts` para las secciones compartidas y una pieza por página |
+| `src/scripts/prefetch.ts` | Precarga de la página siguiente (hover, foco o toque) que se entrega al ClientRouter; reemplaza al prefetch de Astro (`prefetch: false`). Reglas en AGENTS.md 3.21 |
 
 ---
 

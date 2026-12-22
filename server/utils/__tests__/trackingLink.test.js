@@ -73,4 +73,9 @@ describe('trackingPageUrl', () => {
         expect(url.searchParams.get('numero')).toBe(REF);
         expect(url.searchParams.has('clave')).toBe(false);
     });
+
+    it('rechaza sin lanzar una clave con caracteres no ASCII del mismo largo', () => {
+        const ref = 'DY-1734567890123-AB12CD34EF';
+        expect(verifyReceiptToken(ref, 'é' + 'a'.repeat(31))).toBe(false);
+    });
 });

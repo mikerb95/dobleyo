@@ -11,7 +11,7 @@
 
 import crypto from 'crypto';
 import { Router } from 'express';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import { body, param, query as vquery, validationResult } from 'express-validator';
 import { logger } from '../logger.js';
 import MercadoLibreService from '../services/mercadolibre.js';
@@ -39,7 +39,6 @@ const webhookLimiter = rateLimit({
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: ipKeyGenerator,
 });
 
 /**

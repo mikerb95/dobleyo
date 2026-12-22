@@ -77,6 +77,14 @@ describe('handleShipmentDelivered', () => {
         expect(released()).toBe(true);
     });
 
+    it('con el destinatario bloqueado por rebote deja la marca y no reintenta', async () => {
+        mockDb();
+        sendOrderDeliveredEmail.mockResolvedValue({ success: false, skipped: true, error: 'Destinatario suprimido' });
+        const r = await handleShipmentDelivered(11);
+        expect(r).toEqual({ sent: false, reason: 'suppressed' });
+        expect(released()).toBe(false);
+    });
+
     it('sin correo del cliente o con el pedido anulado no envía y deja la marca', async () => {
         mockDb({ row: { ...deliveredRow, customer_email: null } });
         expect(await handleShipmentDelivered(11)).toEqual({ sent: false, reason: 'no_recipient' });

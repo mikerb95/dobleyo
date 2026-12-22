@@ -87,8 +87,20 @@ describe('pedidos', () => {
     expect(otra.ok).toBe(false);
   });
 
-  it('cambiar_estado_pedido: de enviado a entregado con correo', async () => {
+  it('cambiar_estado_pedido: con guía no manda el correo de estado (lo manda el seguimiento)', async () => {
+    const p = await prepararSinEscribir('cambiar_estado_pedido', { referencia: 'DY-1001', estado: 'delivered' });
+    expect(p.vista.opciones).toEqual([]);
+    expect(p.vista.avisos.join(' ')).toMatch(/tiene guía/);
     const r = await ejecutar('cambiar_estado_pedido', { referencia: 'DY-1001', estado: 'delivered' }, { opciones: {} });
+    expect(r.ok).toBe(true);
+    expect(r.datos.correo_enviado).toBe(false);
+    expect(correos.estado).toHaveLength(0);
+  });
+
+  it('cambiar_estado_pedido: sin guía, de enviado a entregado con correo', async () => {
+    await query(`INSERT INTO customer_orders (reference, customer_name, customer_email, customer_phone, shipping_address, shipping_city, subtotal_cop, total_cop, status)
+                 VALUES ('DY-1009', 'Marta', 'marta@example.com', '3000000000', 'Calle 1', 'Cali', 40000, 40000, 'shipped')`);
+    const r = await ejecutar('cambiar_estado_pedido', { referencia: 'DY-1009', estado: 'delivered' }, { opciones: {} });
     expect(r.ok).toBe(true);
     expect(r.datos.correo_enviado).toBe(true);
     expect(correos.estado).toHaveLength(1);

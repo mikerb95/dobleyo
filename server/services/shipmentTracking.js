@@ -263,12 +263,32 @@ async function sendDeliveredEmailOnce(shipmentId) {
         deliveryCompanyName: row.delivery_company_name,
         deliveredAt: row.delivered_at,
     });
+    // Destinatario bloqueado por un rebote o una queja previa: reintentar no
+    // cambia nada, así que la marca se queda.
+    if (sent?.skipped) {
+        logger.warn({ shipmentId, reference: row.reference }, '[Tracking] Correo de entregado omitido: destinatario en lista de supresión');
+        return { sent: false, reason: 'suppressed' };
+    }
     if (!sent?.success) {
         await query(`UPDATE shipments SET delivery_email_sent_at = NULL WHERE id = ?`, [shipmentId]);
         logger.error({ shipmentId, reference: row.reference, error: sent?.error }, '[Tracking] No salió el correo de entregado; se reintenta en el mantenimiento');
         return { sent: false, reason: 'send_failed' };
     }
     return { sent: true };
+}
+
+/**
+ * ¿El pedido tiene un envío vigente (no anulado)? Con envío, el único correo de
+ * entregado es el de este módulo, que pide confirmar el recibido y sale cuando
+ * la transportadora o Envíos lo dan por entregado. Pedidos y el asistente no
+ * mandan el correo de estado "entregado" en ese caso, para no duplicarlo.
+ */
+export async function orderHasLiveShipment(orderId) {
+    const result = await query(
+        `SELECT 1 FROM shipments WHERE order_id = ? AND status NOT IN ('cancelled','error') LIMIT 1`,
+        [orderId]
+    );
+    return result.rows.length > 0;
 }
 
 /** Atajo para las rutas: corre el aviso de entrega después de responder. */

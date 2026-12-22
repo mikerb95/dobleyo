@@ -1379,7 +1379,9 @@ CREATE TABLE IF NOT EXISTS dane_locations (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_active_order ON shipments(order_id) WHERE status NOT IN ('cancelled','error');
 CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_mp_code ON shipments(mp_code) WHERE mp_code IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(status);
-CREATE INDEX IF NOT EXISTS idx_shipments_receipt ON shipments(status, receipt_status, delivered_at);
+-- idx_shipments_receipt (status, receipt_status, delivered_at) lo crea
+-- server/migrations/add_shipment_receipt.js después de agregar las columnas:
+-- aquí fallaría sobre una tabla shipments anterior y cortaría el resto del archivo.
 CREATE INDEX IF NOT EXISTS idx_shipments_guide_number ON shipments(guide_number);
 CREATE INDEX IF NOT EXISTS idx_shipment_events_shipment ON shipment_events(shipment_id);
 CREATE INDEX IF NOT EXISTS idx_dane_normalized ON dane_locations(normalized_key);

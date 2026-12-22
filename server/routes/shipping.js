@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'crypto';
 import { body, query as queryValidator, validationResult } from 'express-validator';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import { logger } from '../logger.js';
 import { query } from '../db.js';
 import { authenticateToken, requireRole } from '../auth.js';
@@ -93,7 +93,6 @@ const webhookLimiter = rateLimit({
     max: 60,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: ipKeyGenerator,
 });
 
 // Pedido entregado: guarda la fecha y manda el correo que pide confirmar el
@@ -332,7 +331,6 @@ const checkoutQuoteLimiter = rateLimit({
     max: 30,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: ipKeyGenerator,
 });
 
 shippingRouter.post('/checkout-quote',
@@ -1683,9 +1681,12 @@ shippingRouter.patch('/:id/status',
             const shipment = result.rows[0];
 
             if (req.body.status === 'delivered') {
+                // Igual que el sondeo de las transportadoras: un pedido que ya estaba
+                // entregado (el cliente confirmó antes, o se marcó en Pedidos) también
+                // pasa por el aviso, que guarda la fecha de entrega y no repite correos.
                 const delivered = await query(
-                    `UPDATE customer_orders SET status = 'delivered' WHERE id = ? AND status NOT IN ('cancelled','refunded','delivered')
-                     RETURNING reference, customer_name, customer_email`,
+                    `UPDATE customer_orders SET status = 'delivered' WHERE id = ? AND status NOT IN ('cancelled','refunded')
+                     RETURNING id`,
                     [shipment.order_id]
                 );
                 if (delivered.rows.length) notifyDelivered(shipment.id);

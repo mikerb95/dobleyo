@@ -2,12 +2,13 @@ import express, { Router } from 'express';
 import { logger } from '../logger.js';
 import crypto from 'crypto';
 import { body, validationResult } from 'express-validator';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import { query, withTransaction } from '../db.js';
 import { authenticateToken, requireRole, optionalAuth } from '../auth.js';
 import { checkoutLimiter } from '../middleware/rateLimit.js';
 import { logAudit, logSystemAudit } from '../services/audit.js';
 import { sendOrderStatusEmail } from '../services/email.js';
+import { orderHasLiveShipment } from '../services/shipmentTracking.js';
 import { geocodeOrderAsync } from '../services/geocoding.js';
 import { trackingUrlForGuide } from '../services/interrapidisimo.js';
 import { resolveOrderShipping, packageWeightKg, signQuote } from '../services/checkoutShipping.js';
@@ -42,7 +43,6 @@ const codOrderLimiter = rateLimit({
     message: { error: 'Demasiados pedidos contraentrega desde esta IP. Intente más tarde.', retryAfter: 3600 },
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: ipKeyGenerator,
     skip: (req) => process.env.NODE_ENV === 'test' || req.body?.paymentMethod !== 'cod',
 });
 
@@ -106,7 +106,6 @@ const verifyPaymentLimiter = rateLimit({
     message: { success: false, error: 'Demasiadas consultas. Intente de nuevo en unos minutos.' },
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: ipKeyGenerator,
     skip: () => process.env.NODE_ENV === 'test',
 });
 
@@ -797,8 +796,12 @@ ordersRouter.patch('/:ref/status',
             // Avisar al cliente de los cambios que le importan. 'shipped' tiene su propio
             // correo (con la guía) desde shipping.js; 'paid' lo cubre la confirmación.
             // runInBackground: en Vercel una promesa suelta puede quedar a medias (AGENTS.md 3.13).
+            // Con un envío vigente, el correo de entregado lo manda el seguimiento
+            // (pide confirmar el recibido) cuando la transportadora o Envíos lo dan
+            // por entregado: aquí no se manda otro igual (AGENTS.md 3.20).
             const { customer_email, customer_name, total_cop } = before.rows[0];
-            if (status !== previousStatus && ['delivered', 'cancelled', 'refunded'].includes(status) && customer_email && req.body.notify !== false) {
+            const deliveredByShipment = status === 'delivered' && await orderHasLiveShipment(result.rows[0].id);
+            if (status !== previousStatus && ['delivered', 'cancelled', 'refunded'].includes(status) && customer_email && req.body.notify !== false && !deliveredByShipment) {
                 runInBackground(
                     sendOrderStatusEmail(customer_email, customer_name, { reference: ref, status, total: total_cop }),
                     `correo de estado ${status} del pedido ${ref}`

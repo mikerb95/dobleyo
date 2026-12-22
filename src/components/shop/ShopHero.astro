@@ -52,9 +52,76 @@ function variety(name: string, origin: string): string | null {
   return null;
 }
 
-// El título de la etiqueta se achica para que el origen más largo quepa en una línea
-function titleSize(text: string): number {
-  return Math.max(6.4, Math.min(9, 94 / (text.length * 0.74)));
+// Ancho aproximado de un texto en Inter, en unidades del dibujo (con un 6 % de
+// margen). Basta para decidir si cabe: si ni achicado cabe, textLength lo
+// ajusta al ancho exacto y el texto nunca se sale de la etiqueta.
+function textWidth(text: string, size: number, tracking = 0): number {
+  let em = 0;
+  for (const ch of text) {
+    if (ch === " ") em += 0.28;
+    else if (/[A-ZÁÉÍÓÚÜÑ0-9]/.test(ch)) em += 0.68;
+    else if (/[a-záéíóúüñ]/.test(ch)) em += 0.56;
+    else em += 0.36;
+  }
+  return (em + tracking * text.length) * size * 1.06;
+}
+
+interface Fit {
+  size: number;
+  length?: number;
+}
+function fit(text: string, max: number, size: number, min: number, tracking = 0): Fit {
+  const w = textWidth(text, size, tracking);
+  if (w <= max) return { size };
+  const smaller = Math.max(min, (size * max) / w);
+  return textWidth(text, smaller, tracking) <= max ? { size: smaller } : { size: min, length: max };
+}
+
+// Etiqueta de la bolsa: origen arriba, variedad y proceso en dos columnas si
+// caben (si no, en dos renglones sin rótulo), y el tueste en la barra de cobre.
+// Lo que falte en la BD no deja rótulos vacíos: la etiqueta se acorta.
+interface LabelLine {
+  text: string;
+  x: number;
+  y: number;
+  cls: string;
+  fit: Fit;
+}
+function labelLayout(variety: string | null, process: string | null, roast: string | null, title: string) {
+  const lines: LabelLine[] = [];
+  let divider = false;
+  const fields = [
+    variety ? { cap: L.variety, value: variety } : null,
+    process ? { cap: L.process, value: process } : null,
+  ].filter((f): f is { cap: string; value: string } => f !== null);
+
+  const asColumns = fields.length === 2 && fields.every((f) => !fit(f.value, 40, 7.6, 6.4).length && fit(f.value, 40, 7.6, 6.4).size >= 6.4);
+  if (asColumns) {
+    divider = true;
+    fields.forEach((f, i) => {
+      const x = i === 0 ? 69 : 115;
+      lines.push({ text: f.cap, x, y: 182, cls: "label__cap", fit: fit(f.cap, 40, 5.2, 4.2, 0.08) });
+      lines.push({ text: f.value, x, y: 192, cls: "label__val", fit: fit(f.value, 40, 7.6, 6.4) });
+    });
+  } else if (fields.length === 2) {
+    fields.forEach((f, i) => lines.push({ text: f.value, x: 92, y: 183 + i * 10, cls: "label__val", fit: fit(f.value, 86, 7.6, 5.6) }));
+  } else if (fields.length === 1) {
+    lines.push({ text: fields[0].cap, x: 92, y: 182, cls: "label__cap", fit: fit(fields[0].cap, 86, 5.2, 4.2, 0.08) });
+    lines.push({ text: fields[0].value, x: 92, y: 192, cls: "label__val", fit: fit(fields[0].value, 86, 7.6, 5.6) });
+  }
+
+  const barY = fields.length ? 200 : 178;
+  const bar = roast
+    ? { y: barY, text: L.roast(roast).toUpperCase(), fit: fit(L.roast(roast).toUpperCase(), 78, 6.1, 4.8, 0.14) }
+    : null;
+  const bottom = bar ? barY + 17 : fields.length ? 195 : 172;
+  return {
+    title: fit(title, 88, 9, 6, 0.1),
+    lines,
+    divider,
+    bar,
+    height: bottom + 9 - 144,
+  };
 }
 
 // Como mucho tres bolsas: con más, en un celular la cenefa deja de leerse
@@ -69,8 +136,7 @@ const bags = coffees
       ...c,
       href: `${en ? "/product" : "/producto"}/${c.id}`,
       title,
-      titleSize: titleSize(title),
-      variety: variety(c.name, origin),
+      label: labelLayout(variety(c.name, origin), c.process, c.roast, title),
       weight,
       priceLabel: formatCop(c.price, lang),
     };
@@ -263,29 +329,40 @@ const beans = [
               <svg class="bag__art" viewBox="0 0 220 320" aria-hidden="true" focusable="false">
                 <use href="#bagUnder" />
                 <g class="bag__label">
-                  <rect x="40" y="144" width="104" height="82" rx="1.6" class="label__card" />
-                  <rect x="43.2" y="147.2" width="97.6" height="75.6" rx="1" class="label__frame" />
+                  <rect x="40" y="144" width="104" height={c.label.height} rx="1.6" class="label__card" />
+                  <rect x="43.2" y="147.2" width="97.6" height={c.label.height - 6.4} rx="1" class="label__frame" />
                   <path d="M43.2 151.2l4-4M140.8 151.2l-4-4" class="label__frame" />
-                  <text x="92" y="164.5" class="label__title" style={`font-size:${c.titleSize}px`}>{c.title}</text>
+                  <text
+                    x="92"
+                    y="164.5"
+                    class="label__title"
+                    style={`font-size:${c.label.title.size.toFixed(2)}px`}
+                    textLength={c.label.title.length}
+                    lengthAdjust={c.label.title.length ? "spacingAndGlyphs" : undefined}
+                  >{c.title}</text>
                   <path d="M56 170.5H128" class="label__rule" />
-                  {c.variety ? (
+                  {c.label.divider && <path d="M92 175.5V194.5" class="label__rule" />}
+                  {c.label.lines.map((l) => (
+                    <text
+                      x={l.x}
+                      y={l.y}
+                      class={l.cls}
+                      style={`font-size:${l.fit.size.toFixed(2)}px`}
+                      textLength={l.fit.length}
+                      lengthAdjust={l.fit.length ? "spacingAndGlyphs" : undefined}
+                    >{l.text}</text>
+                  ))}
+                  {c.label.bar && (
                     <>
-                      <text x="69" y="182" class="label__cap">{L.variety}</text>
-                      <text x="69" y="192" class="label__val">{c.variety}</text>
-                      <path d="M92 175.5V194.5" class="label__rule" />
-                      <text x="115" y="182" class="label__cap">{L.process}</text>
-                      <text x="115" y="192" class="label__val">{c.process}</text>
-                    </>
-                  ) : (
-                    <>
-                      <text x="92" y="182" class="label__cap">{L.process}</text>
-                      <text x="92" y="192" class="label__val">{c.process}</text>
-                    </>
-                  )}
-                  {c.roast && (
-                    <>
-                      <rect x="49" y="200" width="86" height="17" rx="1.4" fill="url(#bagCopper)" />
-                      <text x="92" y="211.4" class="label__bar">{L.roast(c.roast).toUpperCase()}</text>
+                      <rect x="49" y={c.label.bar.y} width="86" height="17" rx="1.4" fill="url(#bagCopper)" />
+                      <text
+                        x="92"
+                        y={c.label.bar.y + 11.4}
+                        class="label__bar"
+                        style={`font-size:${c.label.bar.fit.size.toFixed(2)}px`}
+                        textLength={c.label.bar.fit.length}
+                        lengthAdjust={c.label.bar.fit.length ? "spacingAndGlyphs" : undefined}
+                      >{c.label.bar.text}</text>
                     </>
                   )}
                 </g>
@@ -739,22 +816,26 @@ const beans = [
   .tag__weight { white-space: nowrap; }
   /* El punto es decorativo: con texto alternativo vacío no se lee en voz alta */
   .tag__weight::before { content: "·"; content: "·" / ""; margin-right: .45rem; }
-  /* Angosta: el peso se va (también está impreso en la bolsa) */
-  @container (max-width: 9.5rem) {
-    .tag__weight { display: none; }
-  }
-  /* Tres bolsas en celular */
-  @container (max-width: 7.25rem) {
-    .tag__name { font-size: .75rem; }
-    .tag__price { font-size: .75rem; }
-    .tag__name :global(.tag__arrow) { display: none; }
-  }
   @media (min-width: 480px) {
     .tag__name { font-size: var(--text-sm); }
   }
   @media (min-width: 768px) {
     .tag__name { font-size: .9375rem; }
     .tag__price { font-size: var(--text-sm); }
+  }
+  /* Las consultas de contenedor van después de las de pantalla: con la misma
+     especificidad gana la última, y la cenefa angosta tiene que mandar. */
+  /* Angosta: el peso se va (también está impreso en la bolsa) */
+  @container (max-width: 9.5rem) {
+    .tag__weight { display: none; }
+  }
+  /* Tres bolsas en celular o en 1024 px: letra menor, sin flecha y el texto
+     ocupa parte del relleno de la cenefa */
+  @container (max-width: 7.25rem) {
+    .tag__name, .tag__meta { margin-inline: -.25rem; }
+    .tag__name { font-size: .75rem; }
+    .tag__price { font-size: .75rem; }
+    .tag__name :global(.tag__arrow) { display: none; }
   }
   @media (hover: hover) {
     .bag:hover .bag__tag {
