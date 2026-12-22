@@ -1344,6 +1344,13 @@ CREATE TABLE IF NOT EXISTS shipments (
     recovery_attempts         INTEGER NOT NULL DEFAULT 0,
     provider                  TEXT NOT NULL DEFAULT 'mipaquete', -- mipaquete | interrapidisimo | envia | manual
     tracking_url              TEXT,
+    -- Entrega y recibido (server/migrations/add_shipment_receipt.js)
+    delivered_at              TEXT,                 -- cuándo la transportadora lo dio por entregado (UTC)
+    delivery_email_sent_at    TEXT,                 -- correo "fue entregado" enviado; NULL = pendiente o falló
+    receipt_status            TEXT CHECK (receipt_status IN ('confirmed','not_received')),
+    receipt_at                TEXT,
+    receipt_source            TEXT CHECK (receipt_source IN ('account','email','admin')),
+    receipt_note              TEXT,                 -- comentario del cliente o del equipo (máx. 500)
     created_by                INTEGER REFERENCES users(id),
     created_at                TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at                TEXT NOT NULL DEFAULT (datetime('now'))
@@ -1372,6 +1379,8 @@ CREATE TABLE IF NOT EXISTS dane_locations (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_active_order ON shipments(order_id) WHERE status NOT IN ('cancelled','error');
 CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_mp_code ON shipments(mp_code) WHERE mp_code IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(status);
+CREATE INDEX IF NOT EXISTS idx_shipments_receipt ON shipments(status, receipt_status, delivered_at);
+CREATE INDEX IF NOT EXISTS idx_shipments_guide_number ON shipments(guide_number);
 CREATE INDEX IF NOT EXISTS idx_shipment_events_shipment ON shipment_events(shipment_id);
 CREATE INDEX IF NOT EXISTS idx_dane_normalized ON dane_locations(normalized_key);
 
