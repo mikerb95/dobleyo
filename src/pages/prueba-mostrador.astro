@@ -1,0 +1,26 @@
+---
+// TEMPORAL: casos límite del mostrador de la tienda. Se borra al terminar la verificación.
+export const prerender = false;
+import Layout from "../layouts/Layout.astro";
+import ShopHero from "../components/shop/ShopHero.astro";
+
+const caso = Astro.url.searchParams.get("c") ?? "a";
+const lang = Astro.url.searchParams.get("lang") === "en" ? "en" : "es";
+const casos: Record<string, any[]> = {
+  a: [
+    { id: "x1", name: "Isnos Geisha", origin: "Isnos, Huila", process: "Lavado", roast: "Medio", price: 72000, weight: 250, weight_unit: "g" },
+    { id: "x2", name: "Sierra Nevada Bourbon Rosado Especial", origin: "Sierra Nevada", process: "Natural anaeróbico", roast: "Medio-oscuro", price: 118000, weight: 500, weight_unit: "g" },
+    { id: "x3", name: "Café de Nariño", origin: "Nariño", process: null, roast: null, price: 54000, weight: null, weight_unit: null },
+  ],
+  b: [
+    { id: "y1", name: "Ciudad Bolívar Caturra Chiroso", origin: "Ciudad Bolívar, Antioquia", process: "Honey", roast: "Claro", price: 1250000, weight: 2.5, weight_unit: "kg" },
+  ],
+};
+---
+
+<Layout lang={lang} title="Prueba mostrador" noindex>
+  <ShopHero coffees={casos[caso] ?? casos.a} lang={lang} />
+  <script>
+    import "../scripts/shop/index.ts";
+  </script>
+</Layout>
