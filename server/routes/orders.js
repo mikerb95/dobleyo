@@ -24,7 +24,8 @@ import {
 } from '../services/orderPayments.js';
 import { handleSubscriptionTransaction } from './subscriptions.js';
 import { runInBackground } from '../utils/background.js';
-import { shipmentSummariesForOrders } from '../services/shipmentTracking.js';
+import { shipmentSummariesForOrders, refreshStaleShipmentsForOrders } from '../services/shipmentTracking.js';
+import { refreshShipment } from './shipping.js';
 import { claimGuestOrders, hasAccountSql } from '../services/guestOrders.js';
 
 export const ordersRouter = Router();
@@ -595,6 +596,10 @@ ordersRouter.get('/mine', authenticateToken, async (req, res) => {
             if (!itemsByOrder.has(item.order_id)) itemsByOrder.set(item.order_id, []);
             itemsByOrder.get(item.order_id).push(item);
         }
+
+        // Si el seguimiento de un envío en curso tiene más de 10 minutos, se le
+        // pregunta a la transportadora antes de responder (espera máxima 4 s).
+        await refreshStaleShipmentsForOrders(ids, refreshShipment);
 
         // Envío de cada pedido (transportadora, guía, etapa, recibido). Si falla,
         // la lista sale igual, sin el bloque de seguimiento.

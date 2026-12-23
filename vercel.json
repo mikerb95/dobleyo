@@ -13,6 +13,14 @@
       "destination": "/api/index.js"
     }
   ],
+  "schedules": {
+    "shipping-maintenance": {
+      "schedule": "*/30 * * * *",
+      "timezone": "America/Bogota",
+      "path": "/api/shipping/cron-refresh-all",
+      "requestMethod": "POST"
+    }
+  },
   "headers": [
     {
       "source": "/(admin|iteraciones)(.*)",

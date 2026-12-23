@@ -187,6 +187,41 @@ async function refreshIfStale(row, refresh) {
     ]);
 }
 
+/** Envíos de Mi cuenta que se refrescan por visita (los más recientes en curso). */
+const ACCOUNT_REFRESH_MAX = 3;
+
+/**
+ * Mi cuenta: refresca con la transportadora los envíos en curso de estos
+ * pedidos cuyo dato tenga más de STALE_MINUTES, igual que la página pública.
+ * Así el cliente ve el estado real aunque el aviso de la transportadora no
+ * llegue o el mantenimiento programado se salte una ejecución. Los envíos se
+ * consultan en paralelo y la espera total no pasa de REFRESH_WAIT_MS. Nunca lanza.
+ * @param {number[]} orderIds
+ * @param {Function} refresh  refreshShipment(id, source) del router de envíos.
+ * @returns {Promise<number>} Cuántos refrescos alcanzaron a terminar.
+ */
+export async function refreshStaleShipmentsForOrders(orderIds, refresh) {
+    if (!refresh || !orderIds?.length) return 0;
+    try {
+        const ph = orderIds.map(() => '?').join(', ');
+        const statuses = TRACKABLE_SHIPMENT_STATUSES.map(() => '?').join(', ');
+        const result = await query(
+            `SELECT id AS shipment_id, status, mp_code, provider, guide_number
+             FROM shipments
+             WHERE order_id IN (${ph}) AND status IN (${statuses})
+               AND (tracking_updated_at IS NULL OR tracking_updated_at <= datetime('now', ?))
+             ORDER BY id DESC
+             LIMIT ${ACCOUNT_REFRESH_MAX}`,
+            [...orderIds, ...TRACKABLE_SHIPMENT_STATUSES, `-${STALE_MINUTES} minutes`]
+        );
+        const done = await Promise.all(result.rows.map((row) => refreshIfStale(row, refresh).catch(() => false)));
+        return done.filter(Boolean).length;
+    } catch (err) {
+        logger.error({ err }, '[Tracking] No se pudo refrescar el seguimiento de Mi cuenta');
+        return 0;
+    }
+}
+
 /**
  * Consulta pública por guía o referencia.
  * @param {string} input   Lo que escribió el cliente.

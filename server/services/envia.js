@@ -349,13 +349,21 @@ export async function registerEnviaWebhook(url) {
     return data?.data || null;
 }
 
+/**
+ * Modo de Envia según ENVIA_ENV: 'production' (guías reales) o 'sandbox'.
+ * La variable está marcada como sensible en Vercel y no se puede leer allí:
+ * el panel /admin/envios lo muestra a partir de este valor.
+ */
+export const enviaEnvironment = () => (IS_PRODUCTION ? 'production' : 'sandbox');
+
 export async function enviaHealthCheck() {
     if (!isEnviaConfigured()) return { ok: false, error: 'No configurado' };
+    const environment = enviaEnvironment();
     try {
         await enviaFetch(`${QUERIES_URL}/webhook-types`, { timeoutMs: 10000 });
-        return { ok: true };
+        return { ok: true, environment };
     } catch (err) {
-        return { ok: false, error: err.message };
+        return { ok: false, environment, error: err.message };
     }
 }
 

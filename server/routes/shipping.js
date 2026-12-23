@@ -71,6 +71,7 @@ import {
     trackEnvia,
     cancelEnviaLabel,
     registerEnviaWebhook,
+    enviaEnvironment,
     mapEnviaStatus,
     enviaGuideToEvents,
     enviaHealthCheck,
@@ -1831,7 +1832,10 @@ shippingRouter.post('/envia/setup-webhook', authenticateToken, requireRole('admi
             return res.status(503).json({ success: false, error: 'ENVIA_WEBHOOK_TOKEN no configurado' });
         }
         const result = await registerEnviaWebhook(`${SITE_URL}/api/shipping/envia/webhook?token=${ENVIA_WEBHOOK_TOKEN}`);
-        return res.json({ success: true, data: result });
+        // El aviso queda en la cuenta de Envia del modo activo: en 'sandbox' no
+        // llegan avisos de guías reales y hay que registrarlo otra vez en 'production'.
+        await logAudit(req.user.id, 'create', 'envia_webhook', null, { environment: enviaEnvironment() });
+        return res.json({ success: true, data: { webhook: result, environment: enviaEnvironment() } });
     } catch (err) {
         return handleMipaqueteError(res, err, 'Error al registrar el webhook de Envia.com');
     }

@@ -190,6 +190,10 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
         .pg-envios .provider-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule-2); }
         .pg-envios .provider-chip.ok .dot { background: var(--ok); }
         .pg-envios .provider-chip.err .dot { background: var(--danger); }
+        .pg-envios .provider-chip .mode {
+            margin-left: 2px; padding: 1px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
+            background: var(--active-bg); color: var(--accent-ink);
+        }
 
         .pg-envios .toolbar-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
         .pg-envios .btn-secondary-sm {
@@ -632,7 +636,17 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
                 const st = data?.[chip.dataset.provider!];
                 chip.classList.remove("ok", "err");
                 chip.classList.add(st?.ok ? "ok" : "err");
-                chip.title = st?.ok ? "Conectado" : `Sin conexión: ${st?.error || "no se pudo verificar"}`;
+                // Modo de la cuenta (Envia): en prueba las guías no son reales.
+                const sandbox = st?.environment === "sandbox";
+                const mode = st?.environment ? (sandbox ? " · modo de prueba: las guías no son reales" : " · modo real") : "";
+                chip.title = (st?.ok ? "Conectado" : `Sin conexión: ${st?.error || "no se pudo verificar"}`) + mode;
+                chip.querySelector(".mode")?.remove();
+                if (sandbox) {
+                    const tag = document.createElement("span");
+                    tag.className = "mode";
+                    tag.textContent = "prueba";
+                    chip.append(tag);
+                }
             });
         }
 
