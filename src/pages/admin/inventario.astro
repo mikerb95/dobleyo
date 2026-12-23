@@ -1,452 +1,541 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import InventarioApp from "../../components/InventarioApp.jsx";
+import "../../styles/materiales.css";
 ---
 
-<AdminLayout title="Inventario · DobleYo Café" section="inventario">
-  <InventarioApp client:load />
+<AdminLayout title="Existencias · DobleYo Admin" section="inventario">
+  <div class="page-header">
+    <div class="page-header-top">
+      <div>
+        <div class="page-breadcrumb">Material Management</div>
+        <h1 class="page-title">Existencias</h1>
+        <p class="page-subtitle">
+          Qué hay, dónde está y qué está en proceso. Las cantidades salen de los
+          libros de movimientos.
+        </p>
+      </div>
+      <div class="page-header-actions">
+        <a class="btn btn-secondary" href="/admin/traslados">Trasladar</a>
+        <a class="btn btn-secondary" href="/admin/perdidas">Registrar pérdida</a>
+        <button type="button" class="btn btn-secondary" id="mmRefresh">Actualizar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="erp-body mm">
+    <div class="kpi-grid" aria-label="Resumen de existencias">
+      <div class="kpi-tile">
+        <div class="kpi-label">Café verde en bodega</div>
+        <div class="kpi-value num" id="kGreen">-</div>
+        <div class="kpi-sub" id="kGreenSub">&nbsp;</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">En tostión</div>
+        <div class="kpi-value num" id="kRoasting">-</div>
+        <div class="kpi-sub" id="kRoastingSub">&nbsp;</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">Café tostado en bodega</div>
+        <div class="kpi-value num" id="kRoasted">-</div>
+        <div class="kpi-sub" id="kRoastedSub">&nbsp;</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">Productos de tienda</div>
+        <div class="kpi-value num" id="kProducts">-</div>
+        <div class="kpi-sub" id="kProductsSub">&nbsp;</div>
+      </div>
+      <div class="kpi-tile">
+        <div class="kpi-label">Insumos de empaque</div>
+        <div class="kpi-value num" id="kSupplies">-</div>
+        <div class="kpi-sub" id="kSuppliesSub">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="mm-toolbar">
+      <div class="seg" role="group" aria-label="Qué existencias ver">
+        <button type="button" data-view="granel" aria-pressed="true">Café a granel</button>
+        <button type="button" data-view="proceso" aria-pressed="false">En proceso <span class="count" id="cntProceso" hidden></span></button>
+        <button type="button" data-view="productos" aria-pressed="false">Productos de tienda</button>
+        <button type="button" data-view="insumos" aria-pressed="false">Insumos de empaque</button>
+      </div>
+    </div>
+
+    <!-- Café a granel -->
+    <section data-panel="granel" aria-labelledby="tGranel">
+      <h2 class="sr-only" id="tGranel">Café a granel</h2>
+      <form class="filter-bar" id="fGranel" role="search">
+        <label class="ff"><span>Estado</span>
+          <select class="mm-f" name="state">
+            <option value="">Todos</option>
+            <option value="green">Verde</option>
+            <option value="roasted">Tostado</option>
+            <option value="packaged">Empacado</option>
+          </select>
+        </label>
+        <label class="ff"><span>Zona</span>
+          <select class="mm-f" name="zone" id="fZone"><option value="">Todas</option></select>
+        </label>
+        <label class="ff ff--grow"><span>Buscar</span>
+          <input class="mm-f" type="search" name="q" placeholder="Lote, finca, variedad o ubicación" autocomplete="off" />
+        </label>
+      </form>
+      <div class="panel" style="margin-top: 12px;">
+        <div class="table-wrapper">
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th scope="col">Lote</th>
+                <th scope="col">Café</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Ubicación</th>
+                <th scope="col" class="num">Kg</th>
+                <th scope="col" class="num">Bultos</th>
+                <th scope="col">Último movimiento</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody id="bGranel"><tr><td colspan="8" class="empty-state">Cargando existencias…</td></tr></tbody>
+            <tfoot id="ftGranel" hidden>
+              <tr><td colspan="4" id="ftGranelLabel">Total</td><td class="num" id="ftGranelKg"></td><td colspan="3"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- En proceso -->
+    <section data-panel="proceso" hidden aria-labelledby="tProceso">
+      <h2 class="sr-only" id="tProceso">En proceso</h2>
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h3 class="panel-title">En la tostadora</h3>
+            <div class="card-subtitle">Café verde que salió de bodega hacia la maquila y todavía no vuelve.</div>
+          </div>
+          <a class="card-action" href="/admin/produccion">Registrar en Qué sigue</a>
+        </div>
+        <div class="table-wrapper">
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th scope="col">Lote</th>
+                <th scope="col">Café</th>
+                <th scope="col" class="num">Kg enviados</th>
+                <th scope="col">Salió de</th>
+                <th scope="col">Enviado</th>
+                <th scope="col" class="num">Días</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="bRoaster"><tr><td colspan="7" class="empty-state">Cargando…</td></tr></tbody>
+            <tfoot id="ftRoaster" hidden><tr><td colspan="2">Total</td><td class="num" id="ftRoasterKg"></td><td colspan="4"></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 16px;">
+        <div class="panel-header">
+          <div>
+            <h3 class="panel-title">Recibido sin ubicar</h3>
+            <div class="card-subtitle">Café tostado que volvió de la maquila y aún no tiene estante en bodega.</div>
+          </div>
+          <a class="card-action" href="/admin/produccion">Ubicar en Qué sigue</a>
+        </div>
+        <div class="table-wrapper">
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th scope="col">Lote</th>
+                <th scope="col">Café</th>
+                <th scope="col" class="num">Kg tostados</th>
+                <th scope="col">Tueste</th>
+                <th scope="col">Recibido</th>
+                <th scope="col" class="num">Días</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="bUnplaced"><tr><td colspan="7" class="empty-state">Cargando…</td></tr></tbody>
+            <tfoot id="ftUnplaced" hidden><tr><td colspan="2">Total</td><td class="num" id="ftUnplacedKg"></td><td colspan="4"></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="mm-panel-foot" id="procesoNota"></div>
+      </div>
+    </section>
+
+    <!-- Productos de tienda -->
+    <section data-panel="productos" hidden aria-labelledby="tProductos">
+      <h2 class="sr-only" id="tProductos">Productos de tienda</h2>
+      <form class="filter-bar" id="fProductos" role="search">
+        <label class="ff"><span>Mostrar</span>
+          <select class="mm-f" name="show">
+            <option value="all">Todos</option>
+            <option value="active">En venta</option>
+            <option value="hidden">Ocultos en la tienda</option>
+            <option value="out">Agotados</option>
+            <option value="low">Bajo el mínimo</option>
+          </select>
+        </label>
+        <label class="ff"><span>Categoría</span>
+          <select class="mm-f" name="category">
+            <option value="">Todas</option>
+            <option value="cafe">Café</option>
+            <option value="accesorio">Accesorio</option>
+            <option value="cacao">Cacao</option>
+            <option value="merchandising">Merchandising</option>
+          </select>
+        </label>
+        <label class="ff ff--grow"><span>Buscar</span>
+          <input class="mm-f" type="search" name="q" placeholder="Nombre o SKU" autocomplete="off" />
+        </label>
+      </form>
+      <div class="panel" style="margin-top: 12px;">
+        <div class="table-wrapper">
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th scope="col">Producto</th>
+                <th scope="col">Presentación</th>
+                <th scope="col" class="num">Existencia</th>
+                <th scope="col" class="num">Mínimo</th>
+                <th scope="col">Tienda</th>
+                <th scope="col">Atención</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody id="bProductos"><tr><td colspan="7" class="empty-state">Cargando…</td></tr></tbody>
+            <tfoot id="ftProductos" hidden>
+              <tr><td colspan="2" id="ftProductosLabel">Total</td><td class="num" id="ftProductosU"></td><td colspan="4"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="mm-panel-foot">
+          <span>Los productos de tienda no tienen ubicación: su existencia es la que ve la tienda y MercadoLibre.</span>
+          <span><a class="card-action" href="/admin/ingreso">Ingresar productos</a></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Insumos de empaque -->
+    <section data-panel="insumos" hidden aria-labelledby="tInsumos">
+      <h2 class="sr-only" id="tInsumos">Insumos de empaque</h2>
+      <form class="filter-bar" id="fInsumos" role="search">
+        <label class="ff ff--grow"><span>Buscar</span>
+          <input class="mm-f" type="search" name="q" placeholder="Nombre o SKU" autocomplete="off" />
+        </label>
+      </form>
+      <div class="panel" style="margin-top: 12px;">
+        <div class="table-wrapper">
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th scope="col">Insumo</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Tamaño</th>
+                <th scope="col" class="num">Existencia</th>
+                <th scope="col" class="num">Mínimo</th>
+                <th scope="col">Atención</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody id="bInsumos"><tr><td colspan="7" class="empty-state">Cargando…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="mm-panel-foot">
+          <span>El empaque descuenta las bolsas y etiquetas que usa. Las compras, el costo y el mínimo se editan en Costos.</span>
+          <span><a class="card-action" href="/admin/costos">Editar insumos en Costos</a></span>
+        </div>
+      </div>
+    </section>
+  </div>
 </AdminLayout>
 
-<style is:global>
-  /* ================================================================
-     Inventario - estilos del módulo de inventario de producción
-     Prefijo: inv-  (para no colisionar con AdminLayout)
-     Variables: reutiliza las de :root definidas en AdminLayout
-     ================================================================ */
+<script>
+  import {
+    api, qs, esc, fmtKg, fmtUnits, fmtDate, stateLabel,
+  } from "../../scripts/materiales/comun";
+  import { PRODUCT_CATEGORY_LABEL, SUPPLY_TYPE_LABEL } from "../../../server/utils/materials.js";
 
-  .inv-shell { min-height: 60vh; }
+  const $ = (id: string) => document.getElementById(id)!;
+  const VIEWS = ["granel", "proceso", "productos", "insumos"] as const;
+  type View = (typeof VIEWS)[number];
+  const loaded = new Set<View>();
+  let current: View = "granel";
 
-  /* ── Header ──────────────────────────────────────────────────── */
-  .inv-head {
-    margin-bottom: 14px;
-    display: flex; align-items: flex-end; justify-content: space-between;
-    gap: 16px; flex-wrap: wrap;
-  }
-  .inv-head__title {
-    margin: 0 0 2px;
-    font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
-    color: var(--color-primary);
-  }
-  .inv-head__sub { font-size: 13px; color: var(--muted); margin: 0; }
+  const kgNum = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+  const uNum = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
+  const catLabel = (c: string) => (PRODUCT_CATEGORY_LABEL as Record<string, string>)[c] ?? c;
+  const typeLabel = (t: string) => (SUPPLY_TYPE_LABEL as Record<string, string>)[t] ?? t;
 
-  /* ── Buttons ─────────────────────────────────────────────────── */
-  .inv-btn {
-    appearance: none; cursor: pointer; font: inherit;
-    font-size: 13px; font-weight: 500;
-    padding: 7px 13px; border-radius: 8px;
-    border: 1px solid var(--rule); background: var(--paper); color: var(--color-text);
+  function failRow(tbody: HTMLElement, cols: number, err: unknown) {
+    const msg = err instanceof Error ? err.message : "Error inesperado";
+    tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">No se pudo cargar: ${esc(msg)}</td></tr>`;
   }
-  .inv-btn:hover { border-color: var(--rule-2); }
-  .inv-btn--primary {
-    background: var(--color-primary); color: white; border-color: var(--color-primary);
-  }
-  .inv-btn--primary:hover {
-    background: color-mix(in oklab, var(--color-primary) 90%, black);
+  const emptyRow = (cols: number, text: string) =>
+    `<tr><td colspan="${cols}" class="empty-state">${esc(text)}</td></tr>`;
+
+  function formParams(form: HTMLFormElement) {
+    return Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
   }
 
-  /* ── Tabs ────────────────────────────────────────────────────── */
-  .inv-tabs {
-    display: flex; gap: 4px; flex-wrap: wrap;
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: var(--radius); padding: 6px;
-    margin-bottom: 16px;
-    overflow-x: auto;
-  }
-  .inv-tab {
-    appearance: none; cursor: pointer; font: inherit;
-    background: transparent; border: 0; color: var(--color-text);
-    padding: 8px 14px; border-radius: 7px;
-    font-size: 13px; font-weight: 500;
-    display: inline-flex; align-items: center; gap: 8px;
-    white-space: nowrap;
-  }
-  .inv-tab:hover { background: var(--hover); }
-  .inv-tab--on { background: var(--active-bg); color: var(--color-text); font-weight: 600; }
-  .inv-tab--on:hover { background: var(--active-bg); }
-  .inv-tab__count {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    padding: 1px 7px; border-radius: 999px;
-    background: color-mix(in oklab, currentColor 12%, transparent);
-    opacity: 0.85;
+  // ── Resumen ────────────────────────────────────────────────────────────────
+  async function loadOverview() {
+    try {
+      const { data } = await api("/api/materials/overview");
+      $("kGreen").textContent = fmtKg(data.bulk.green.kg);
+      $("kGreenSub").textContent = `${data.bulk.green.lots} ${data.bulk.green.lots === 1 ? "lote" : "lotes"}`;
+      $("kRoasting").textContent = fmtKg(data.in_process.at_roaster_kg);
+      const n = data.in_process.at_roaster_batches;
+      $("kRoastingSub").textContent = n ? `${n} ${n === 1 ? "envío en la tostadora" : "envíos en la tostadora"}` : "Nada en la tostadora";
+      $("kRoasted").textContent = fmtKg(data.bulk.roasted.kg);
+      $("kRoastedSub").textContent = data.in_process.received_unplaced_kg > 0
+        ? `${fmtKg(data.in_process.received_unplaced_kg)} recibidos sin ubicar`
+        : `${data.bulk.roasted.lots} ${data.bulk.roasted.lots === 1 ? "lote" : "lotes"}`;
+      $("kProducts").textContent = fmtUnits(data.products.units);
+      $("kProductsSub").textContent = `${data.products.with_stock} ${data.products.with_stock === 1 ? "producto con existencia" : "productos con existencia"}`;
+      $("kSupplies").textContent = fmtUnits(data.supplies.units);
+      $("kSuppliesSub").textContent = data.supplies.attention
+        ? `${data.supplies.attention} por reponer`
+        : "Ninguno bajo el mínimo";
+
+      // Cuántos envíos y recepciones esperan un paso en Qué sigue.
+      const pending = data.in_process.at_roaster_batches + data.in_process.received_unplaced_count;
+      const cnt = $("cntProceso");
+      cnt.hidden = pending === 0;
+      cnt.textContent = String(pending);
+    } catch {
+      for (const id of ["kGreen", "kRoasting", "kRoasted", "kProducts", "kSupplies"]) $(id).textContent = "-";
+      $("kGreenSub").textContent = "No se pudo cargar el resumen";
+    }
   }
 
-  /* ── KPIs ────────────────────────────────────────────────────── */
-  /* Misma franja que .kpi-grid del layout */
-  .inv-kpis {
-    display: grid; gap: 0;
-    grid-template-columns: repeat(2, 1fr);
-    margin-bottom: 16px;
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: var(--radius); overflow: hidden;
-  }
-  @media (min-width: 768px) { .inv-kpis { grid-template-columns: repeat(4, 1fr); } }
-
-  .inv-kpi {
-    padding: 14px 16px 12px;
-    box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule);
-    display: flex; flex-direction: column; gap: 4px; min-width: 0;
-  }
-  .inv-kpi__label { font-size: 12px; color: var(--muted); }
-  .inv-kpi__value {
-    font-family: var(--font-mono);
-    font-size: 22px; font-weight: 500;
-    color: var(--color-text);
-    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
-    margin-top: 2px;
-  }
-  .inv-kpi__sub {
-    font-size: 12px; color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .inv-kpi__sub b { font-weight: 600; color: var(--color-text); }
-  .inv-kpi--accent .inv-kpi__value,
-  .inv-kpi--ok     .inv-kpi__value { color: var(--color-text); }
-  .inv-kpi--warn   .inv-kpi__value { color: var(--warn); }
-
-  /* ── Toolbar ─────────────────────────────────────────────────── */
-  .inv-toolbar {
-    display: flex; gap: 8px; flex-wrap: wrap;
-    align-items: center; justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  .inv-search {
-    display: flex; align-items: center; gap: 8px;
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: 8px; padding: 6px 10px;
-    font-size: 13px; min-width: 220px; flex: 1; max-width: 360px;
-  }
-  .inv-search input {
-    appearance: none; border: 0; background: transparent;
-    font: inherit; color: var(--color-text); outline: none; width: 100%;
-  }
-  .inv-search span { color: var(--muted); font-family: var(--font-mono, ui-monospace, monospace); }
-  .inv-filters { display: flex; gap: 6px; flex-wrap: wrap; }
-  .inv-chip {
-    appearance: none; cursor: pointer; font: inherit; font-size: 12px;
-    padding: 5px 10px; border-radius: 999px;
-    border: 1px solid var(--rule); background: var(--paper); color: var(--color-text);
-    display: inline-flex; align-items: center; gap: 5px;
-  }
-  .inv-chip:hover { border-color: var(--rule-2); }
-  .inv-chip--on { background: var(--active-bg); color: var(--color-text); border-color: var(--rule-2); font-weight: 600; }
-
-  /* ── Workspace (lista + detalle) ─────────────────────────────── */
-  .inv-workspace {
-    display: grid; gap: 14px;
-    grid-template-columns: 1fr;
-    margin-bottom: 16px;
-  }
-  @media (min-width: 1000px) {
-    .inv-workspace { grid-template-columns: minmax(0, 1fr) 360px; }
+  // ── Café a granel ──────────────────────────────────────────────────────────
+  async function loadZones() {
+    try {
+      const { data } = await api("/api/storage/zones");
+      const sel = $("fZone") as HTMLSelectElement;
+      sel.insertAdjacentHTML(
+        "beforeend",
+        (data || []).map((z: any) => `<option value="${esc(z.id)}">${esc(z.name)}</option>`).join("")
+      );
+    } catch { /* el filtro queda en "Todas" */ }
   }
 
-  /* ── Lista de ítems ──────────────────────────────────────────── */
-  .inv-list {
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 0 color-mix(in oklab, var(--color-primary) 6%, transparent),
-                0 8px 24px -16px color-mix(in oklab, var(--color-primary) 30%, transparent);
-    overflow: hidden;
-  }
-  .inv-list__head,
-  .inv-list__row {
-    display: grid; align-items: center; gap: 10px;
-    padding: 12px 16px; font-size: 13px;
-  }
-  .inv-list__head {
-    background: var(--hover);
-    border-bottom: 1px solid var(--rule);
-    font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.08em;
-    color: var(--muted);
-  }
-  .inv-list__row {
-    border-top: 1px solid var(--rule); cursor: pointer;
-    font-variant-numeric: tabular-nums;
-  }
-  .inv-list__row:first-of-type { border-top: 0; }
-  .inv-list__row:hover { background: var(--hover); }
-  .inv-list__row--on {
-    background: color-mix(in oklab, var(--color-accent) 6%, white);
-  }
-  .inv-list__row--on:hover {
-    background: color-mix(in oklab, var(--color-accent) 10%, white);
-  }
-
-  /* Columnas por tipo de tab */
-  .inv-list--green  .inv-list__head,
-  .inv-list--green  .inv-list__row,
-  .inv-list--roast  .inv-list__head,
-  .inv-list--roast  .inv-list__row {
-    grid-template-columns: 80px 1.5fr 1.2fr 0.9fr 0.9fr 0.7fr;
-  }
-  .inv-list--pack   .inv-list__head,
-  .inv-list--pack   .inv-list__row {
-    grid-template-columns: 1fr 1fr 0.9fr 0.9fr 1.3fr;
-  }
-  .inv-list--labels .inv-list__head,
-  .inv-list--labels .inv-list__row {
-    grid-template-columns: 1.2fr 0.9fr 0.9fr 1.3fr;
-  }
-  @media (max-width: 700px) {
-    .inv-list--green  .inv-list__head,
-    .inv-list--green  .inv-list__row,
-    .inv-list--roast  .inv-list__head,
-    .inv-list--roast  .inv-list__row,
-    .inv-list--pack   .inv-list__head,
-    .inv-list--pack   .inv-list__row,
-    .inv-list--labels .inv-list__head,
-    .inv-list--labels .inv-list__row { grid-template-columns: 1fr auto; }
-    .inv-list__row > :nth-child(n+3) { display: none; }
+  async function loadBulk() {
+    const tbody = $("bGranel");
+    const foot = $("ftGranel");
+    try {
+      const res = await api(`/api/materials/stock/bulk${qs(formParams($("fGranel") as HTMLFormElement))}`);
+      if (!res.data.length) {
+        tbody.innerHTML = emptyRow(8, "No hay café a granel con estos filtros.");
+        foot.hidden = true;
+        return;
+      }
+      tbody.innerHTML = res.data.map((r: any) => {
+        const coffee = r.coffee ? [r.coffee.farm, r.coffee.variety].filter(Boolean).join(" · ") : "-";
+        const loc = r.location;
+        const blocked = loc.is_blocked
+          ? `<span class="mm-sub"><span class="status status--warn">Bloqueada</span></span>` : "";
+        const p = new URLSearchParams({ lote: r.lot_id, desde: loc.code, estado: r.stock_state });
+        return `<tr>
+          <td class="mono"><a class="mm-link" href="/admin/movimientos?q=${encodeURIComponent(r.lot_id)}" title="Ver movimientos del lote">${esc(r.lot_id)}</a></td>
+          <td>${esc(coffee)}${r.coffee?.process ? `<span class="mm-sub">${esc(r.coffee.process)}</span>` : ""}</td>
+          <td>${esc(stateLabel(r.stock_state))}</td>
+          <td><span class="mono">${esc(loc.code)}</span><span class="mm-sub">${esc(loc.name)} · ${esc(loc.zone_name)}</span>${blocked}</td>
+          <td class="num">${kgNum.format(r.qty_kg)}</td>
+          <td class="num">${r.container_count ? uNum.format(r.container_count) : "-"}</td>
+          <td>${esc(fmtDate(r.last_movement_at))}</td>
+          <td><div class="mm-actions">
+            <a class="btn btn-sm" href="/admin/traslados?${esc(p.toString())}">Trasladar</a>
+            <a class="btn btn-sm" href="/admin/perdidas?material=bulk&${esc(p.toString())}">Baja</a>
+          </div></td>
+        </tr>`;
+      }).join("");
+      $("ftGranelLabel").textContent = `Total · ${res.lots} ${res.lots === 1 ? "lote" : "lotes"}`;
+      $("ftGranelKg").textContent = kgNum.format(res.totals.all);
+      foot.hidden = false;
+    } catch (err) {
+      failRow(tbody, 8, err);
+      foot.hidden = true;
+    }
   }
 
-  /* Celdas */
-  .inv-cell--mono {
-    font-family: var(--font-mono);
-    font-size: 13px; color: var(--color-primary); font-weight: 600;
-  }
-  .inv-cell--strong { color: var(--color-primary); font-weight: 600; }
-  .inv-cell--muted  { color: var(--muted); }
-  .inv-cell--right  { text-align: right; }
-
-  /* ── Stock bar ────────────────────────────────────────────────── */
-  .inv-stockbar {
-    height: 6px; border-radius: 999px;
-    background: color-mix(in oklab, var(--color-primary) 8%, white);
-    overflow: hidden; max-width: 160px;
-  }
-  .inv-stockbar__fill { height: 100%; transition: width 0.25s ease; }
-  .inv-stockbar--ok   .inv-stockbar__fill { background: var(--ok); }
-  .inv-stockbar--warn .inv-stockbar__fill { background: var(--warn); }
-  .inv-stockbar--low  .inv-stockbar__fill { background: var(--danger); }
-
-  /* ── Pills / badges ──────────────────────────────────────────── */
-  .inv-pill {
-    font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
-    padding: 2px 7px; border-radius: 999px;
-    text-transform: uppercase; display: inline-block;
-  }
-  .inv-pill--ok   { background: color-mix(in oklab, var(--ok) 14%, white);     color: var(--ok); }
-  .inv-pill--warn { background: color-mix(in oklab, var(--warn) 22%, white);   color: color-mix(in oklab, var(--warn) 80%, black); }
-  .inv-pill--low  { background: color-mix(in oklab, var(--danger) 14%, white); color: var(--danger); }
-
-  /* ── Panel de detalle ────────────────────────────────────────── */
-  .inv-detail {
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 0 color-mix(in oklab, var(--color-primary) 6%, transparent),
-                0 8px 24px -16px color-mix(in oklab, var(--color-primary) 30%, transparent);
-    padding: 18px;
-    display: flex; flex-direction: column; gap: 14px;
-    align-self: start;
-    position: sticky; top: 70px;
-  }
-  .inv-detail__title {
-    margin: 0; font-size: 13px; font-weight: 600;
-    color: var(--color-primary);
-    text-transform: uppercase; letter-spacing: 0.08em;
-    display: flex; align-items: center; gap: 10px;
-  }
-  .inv-detail__title small {
-    font-size: 11.5px; font-weight: 500; color: var(--muted);
-    letter-spacing: 0; text-transform: none;
-  }
-  .inv-detail__code {
-    font-family: var(--font-mono);
-    font-size: 20px; font-weight: 600;
-    color: var(--color-primary); letter-spacing: -0.02em; margin: 0;
-  }
-  .inv-detail__sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .inv-detail__grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0;
-  }
-  .inv-detail__field dt {
-    font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.08em; color: var(--muted); margin: 0;
-  }
-  .inv-detail__field dd {
-    margin: 2px 0 0; font-weight: 600; color: var(--color-primary);
-    font-variant-numeric: tabular-nums; font-size: 14px;
-  }
-  .inv-detail__section {
-    padding-top: 12px; border-top: 1px solid var(--rule);
-  }
-  .inv-detail__section h4 {
-    margin: 0 0 8px; font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
-  }
-  .inv-detail__movs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-  .inv-detail__movs li {
-    display: grid; grid-template-columns: 60px 1fr auto;
-    gap: 8px; font-size: 12.5px; align-items: baseline;
-  }
-  .inv-detail__movs time {
-    color: var(--muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px;
-  }
-  .inv-mov__qty { font-variant-numeric: tabular-nums; font-weight: 600; }
-  .inv-mov__qty--in  { color: var(--ok); }
-  .inv-mov__qty--out { color: var(--danger); }
-  .inv-detail__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  .inv-detail--empty {
-    align-items: center; justify-content: center;
-    text-align: center; min-height: 220px;
-    color: var(--muted); font-size: 13px;
-  }
-  .inv-detail--empty span {
-    display: inline-block; padding: 12px 14px;
-    border: 1px dashed var(--rule-2); border-radius: 8px;
-    font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--muted);
+  // ── En proceso ─────────────────────────────────────────────────────────────
+  function lateCell(late: boolean, okText: string) {
+    return late
+      ? `<span class="status status--warn">Atrasado</span>`
+      : `<span class="status status--ok">${esc(okText)}</span>`;
   }
 
-  /* ── Feed de movimientos ─────────────────────────────────────── */
-  .inv-feed {
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 0 color-mix(in oklab, var(--color-primary) 6%, transparent),
-                0 8px 24px -16px color-mix(in oklab, var(--color-primary) 30%, transparent);
-    padding: 18px 20px;
-  }
-  .inv-feed__head {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  .inv-feed__head h2 {
-    margin: 0; font-size: 13px; font-weight: 600;
-    color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.08em;
-  }
-  .inv-feed__head small { font-size: 12px; color: var(--muted); }
-  .inv-feed__list { list-style: none; margin: 0; padding: 0; }
-  .inv-feed__item {
-    display: grid;
-    grid-template-columns: 16px 90px 1fr 70px 96px;
-    gap: 12px; padding: 10px 0;
-    border-top: 1px solid var(--rule);
-    font-size: 13px; align-items: center;
-  }
-  .inv-feed__item:first-child { border-top: 0; }
-  .inv-feed__icon {
-    width: 18px; height: 18px; border-radius: 999px;
-    display: grid; place-items: center;
-    font-size: 11px; font-weight: 700;
-    font-family: var(--font-mono, ui-monospace, monospace);
-  }
-  .inv-feed__icon--in  { background: color-mix(in oklab, var(--ok) 14%, white);     color: var(--ok); }
-  .inv-feed__icon--out { background: color-mix(in oklab, var(--danger) 14%, white); color: var(--danger); }
-  .inv-feed__icon--mv  {
-    background: color-mix(in oklab, var(--color-accent) 22%, white);
-    color: color-mix(in oklab, var(--color-accent) 80%, black);
-  }
-  .inv-feed__when {
-    color: var(--muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px;
-  }
-  .inv-feed__what { color: var(--color-text); }
-  .inv-feed__qty { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .inv-feed__by  { color: var(--muted); font-size: 12px; text-align: right; }
-  @media (max-width: 700px) {
-    .inv-feed__item { grid-template-columns: 16px 1fr auto; }
-    .inv-feed__by, .inv-feed__what { grid-column: 2 / -1; }
-    .inv-feed__qty { grid-column: 3; grid-row: 1; }
+  async function loadProcess() {
+    try {
+      const { data } = await api("/api/materials/stock/in-process");
+      const coffee = (c: any) => (c ? [c.farm, c.variety].filter(Boolean).join(" · ") : "-");
+
+      $("bRoaster").innerHTML = data.at_roaster.length
+        ? data.at_roaster.map((r: any) => `<tr>
+            <td class="mono">${esc(r.lot_id)}</td>
+            <td>${esc(coffee(r.coffee))}</td>
+            <td class="num">${kgNum.format(r.qty_kg)}</td>
+            <td class="mono">${esc(r.from_codes || "-")}</td>
+            <td>${esc(fmtDate(r.sent_at))}</td>
+            <td class="num">${r.days ?? "-"}</td>
+            <td>${lateCell(r.late, "En la tostadora")}</td>
+          </tr>`).join("")
+        : emptyRow(7, "No hay café en la tostadora.");
+      $("ftRoasterKg").textContent = kgNum.format(data.totals.at_roaster_kg);
+      $("ftRoaster").hidden = !data.at_roaster.length;
+
+      $("bUnplaced").innerHTML = data.received_unplaced.length
+        ? data.received_unplaced.map((r: any) => `<tr>
+            <td class="mono">${esc(r.lot_id)}</td>
+            <td>${esc(coffee(r.coffee))}</td>
+            <td class="num">${kgNum.format(r.qty_kg)}</td>
+            <td>${esc(r.roast_level || "-")}</td>
+            <td>${esc(fmtDate(r.received_at))}</td>
+            <td class="num">${r.days ?? "-"}</td>
+            <td>${lateCell(r.late, "Por ubicar")}</td>
+          </tr>`).join("")
+        : emptyRow(7, "No hay café tostado esperando ubicación.");
+      $("ftUnplacedKg").textContent = kgNum.format(data.totals.received_unplaced_kg);
+      $("ftUnplaced").hidden = !data.received_unplaced.length;
+
+      const t = data.thresholds;
+      $("procesoNota").textContent =
+        `"Atrasado" usa los mismos plazos de Qué sigue: más de ${t.maquila_late_days} días en la tostadora o más de ${t.unplaced_late_days} días sin ubicar.`;
+    } catch (err) {
+      failRow($("bRoaster"), 7, err);
+      $("bUnplaced").innerHTML = "";
+    }
   }
 
-  /* ── Error state ─────────────────────────────────────────────── */
-  .inv-error {
-    background: color-mix(in oklab, var(--danger) 8%, white);
-    border: 1px solid color-mix(in oklab, var(--danger) 30%, white);
-    color: var(--danger);
-    border-radius: var(--radius); padding: 14px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    font-size: 13.5px; margin-bottom: 16px;
+  // ── Productos de tienda ────────────────────────────────────────────────────
+  function productAttention(p: { is_active: boolean; units: number; below_min: boolean }) {
+    if (p.is_active && p.units <= 0) return `<span class="status status--error">Agotado</span>`;
+    if (p.below_min) return `<span class="status status--warn">Bajo el mínimo</span>`;
+    return "-";
   }
 
-  /* ── Modal (nuevo movimiento) ────────────────────────────────── */
-  .inv-modal {
-    position: fixed; inset: 0; z-index: 1000;
-    display: grid; place-items: center; padding: 16px;
-    background: color-mix(in oklab, var(--color-primary) 30%, transparent);
-    backdrop-filter: blur(2px);
+  async function loadProducts() {
+    const tbody = $("bProductos");
+    try {
+      const res = await api(`/api/materials/stock/products${qs(formParams($("fProductos") as HTMLFormElement))}`);
+      if (!res.data.length) {
+        tbody.innerHTML = emptyRow(7, "No hay productos con estos filtros.");
+        $("ftProductos").hidden = true;
+        return;
+      }
+      tbody.innerHTML = res.data.map((p: any) => {
+        const shop = p.is_active
+          ? `<span class="status status--ok">En venta</span>`
+          : `<span class="status">Oculto</span>`;
+        const sub = [p.sku, catLabel(p.category)].filter(Boolean).join(" · ");
+        const baja = `/admin/perdidas?material=product&producto=${encodeURIComponent(p.id)}`;
+        const main = `<tr>
+          <td>${esc(p.name)}<span class="mm-sub">${esc(sub)}</span></td>
+          <td>${p.variants.length ? `${p.variants.length} ${p.variants.length === 1 ? "presentación" : "presentaciones"}` : "-"}</td>
+          <td class="num">${uNum.format(p.units)}</td>
+          <td class="num">${p.stock_min ? uNum.format(p.stock_min) : "-"}</td>
+          <td>${shop}</td>
+          <td>${productAttention(p)}</td>
+          <td><div class="mm-actions">
+            ${p.variants.length || p.units <= 0 ? "" : `<a class="btn btn-sm" href="${esc(baja)}">Baja</a>`}
+            <a class="btn btn-sm" href="/admin/productos">Editar</a>
+          </div></td>
+        </tr>`;
+        const variants = p.variants.map((v: any) => `<tr class="mm-variant">
+          <td><span class="mm-muted">${esc(p.name)}</span></td>
+          <td>${esc(v.label)}</td>
+          <td class="num">${uNum.format(v.units)}</td>
+          <td class="num">-</td>
+          <td></td>
+          <td>${v.units <= 0 && p.is_active ? `<span class="status status--error">Agotado</span>` : "-"}</td>
+          <td><div class="mm-actions">${v.units > 0 ? `<a class="btn btn-sm" href="${esc(`${baja}&presentacion=${v.id}`)}">Baja</a>` : ""}</div></td>
+        </tr>`).join("");
+        return main + variants;
+      }).join("");
+      $("ftProductosLabel").textContent = `Total · ${res.totals.products} ${res.totals.products === 1 ? "producto" : "productos"}`;
+      $("ftProductosU").textContent = uNum.format(res.totals.units);
+      $("ftProductos").hidden = false;
+    } catch (err) {
+      failRow(tbody, 7, err);
+      $("ftProductos").hidden = true;
+    }
   }
-  .inv-modal__card {
-    background: var(--paper); border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    width: 100%; max-width: 480px;
-    max-height: calc(100vh - 32px); overflow-y: auto;
-    box-shadow: 0 24px 60px -24px color-mix(in oklab, var(--color-primary) 50%, transparent);
-    display: flex; flex-direction: column;
-  }
-  .inv-modal__head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 18px; border-bottom: 1px solid var(--rule);
-  }
-  .inv-modal__title {
-    margin: 0; font-size: 15px; font-weight: 600; color: var(--color-primary);
-  }
-  .inv-modal__close {
-    appearance: none; cursor: pointer; border: 0; background: transparent;
-    font-size: 22px; line-height: 1; color: var(--muted); padding: 0 4px;
-  }
-  .inv-modal__close:hover { color: var(--color-text); }
-  .inv-modal__body {
-    padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
-  }
-  .inv-seg {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-    background: var(--hover); border: 1px solid var(--rule);
-    border-radius: 8px; padding: 4px;
-  }
-  .inv-seg__btn {
-    appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 500;
-    border: 0; background: transparent; color: var(--color-text);
-    padding: 7px 10px; border-radius: 6px;
-  }
-  .inv-seg__btn:hover { background: var(--paper); }
-  .inv-seg__btn--on { background: var(--color-primary); color: white; }
-  .inv-seg__btn--on:hover { background: color-mix(in oklab, var(--color-primary) 92%, black); }
 
-  .inv-field { display: flex; flex-direction: column; gap: 5px; }
-  .inv-field > span {
-    font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+  // ── Insumos de empaque ─────────────────────────────────────────────────────
+  async function loadSupplies() {
+    const tbody = $("bInsumos");
+    try {
+      const res = await api(`/api/materials/stock/supplies${qs(formParams($("fInsumos") as HTMLFormElement))}`);
+      if (!res.data.length) {
+        tbody.innerHTML = emptyRow(7, "No hay insumos activos con estos filtros.");
+        return;
+      }
+      tbody.innerHTML = res.data.map((s: any) => {
+        const att = s.short
+          ? `<span class="status status--error">Faltante</span>`
+          : s.below_min ? `<span class="status status--warn">Bajo el mínimo</span>` : "-";
+        return `<tr>
+          <td>${esc(s.name)}${s.sku ? `<span class="mm-sub mono">${esc(s.sku)}</span>` : ""}</td>
+          <td>${esc(typeLabel(s.type))}</td>
+          <td>${esc(s.size_label || "-")}</td>
+          <td class="num">${uNum.format(s.units)}</td>
+          <td class="num">${s.stock_min ? uNum.format(s.stock_min) : "-"}</td>
+          <td>${att}</td>
+          <td><div class="mm-actions">${s.units > 0 ? `<a class="btn btn-sm" href="/admin/perdidas?material=supply&insumo=${esc(s.id)}">Baja</a>` : ""}</div></td>
+        </tr>`;
+      }).join("");
+    } catch (err) {
+      failRow(tbody, 7, err);
+    }
   }
-  .inv-field-row {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-  }
-  .inv-input {
-    appearance: none; font: inherit; font-size: 13px;
-    padding: 8px 10px; border-radius: 8px;
-    border: 1px solid var(--rule); background: var(--paper); color: var(--color-text);
-    width: 100%;
-  }
-  .inv-input:focus {
-    outline: none; border-color: var(--color-primary);
-  }
-  textarea.inv-input { resize: vertical; min-height: 48px; }
-  .inv-hint { margin: -4px 0 0; font-size: 12px; color: var(--muted); }
-  .inv-modal__error {
-    margin: 0; font-size: 13px; color: var(--danger);
-    background: color-mix(in oklab, var(--danger) 8%, white);
-    border: 1px solid color-mix(in oklab, var(--danger) 30%, white);
-    border-radius: 8px; padding: 8px 10px;
-  }
-  .inv-modal__foot {
-    display: flex; justify-content: flex-end; gap: 8px;
-    padding: 14px 18px; border-top: 1px solid var(--rule);
-  }
-  .inv-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-  /* ── Skeletons ───────────────────────────────────────────────── */
-  .inv-skel {
-    display: block;
-    background: linear-gradient(90deg,
-      color-mix(in oklab, var(--color-primary) 6%,  white) 0%,
-      color-mix(in oklab, var(--color-primary) 12%, white) 50%,
-      color-mix(in oklab, var(--color-primary) 6%,  white) 100%);
-    background-size: 200% 100%;
-    animation: inv-shimmer 1.4s linear infinite;
-    border-radius: 6px; height: 14px;
+  // ── Vistas y filtros ───────────────────────────────────────────────────────
+  const LOADERS: Record<View, () => Promise<void>> = {
+    granel: loadBulk, proceso: loadProcess, productos: loadProducts, insumos: loadSupplies,
+  };
+
+  function setView(view: View) {
+    current = view;
+    document.querySelectorAll<HTMLButtonElement>(".mm .seg [data-view]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.view === view));
+    });
+    document.querySelectorAll<HTMLElement>(".mm [data-panel]").forEach((p) => {
+      p.hidden = p.dataset.panel !== view;
+    });
+    history.replaceState(null, "", `${location.pathname}${location.search}#${view}`);
+    if (!loaded.has(view)) {
+      loaded.add(view);
+      LOADERS[view]();
+    }
   }
-  @keyframes inv-shimmer {
-    from { background-position: 200% 0; }
-    to   { background-position: -200% 0; }
+
+  document.querySelectorAll<HTMLButtonElement>(".mm .seg [data-view]").forEach((b) => {
+    b.addEventListener("click", () => setView(b.dataset.view as View));
+  });
+
+  function wireFilters(formId: string, load: () => Promise<void>) {
+    const form = $(formId) as HTMLFormElement;
+    let t: number | undefined;
+    form.addEventListener("submit", (e) => { e.preventDefault(); load(); });
+    form.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => load()));
+    form.querySelectorAll('input[type="search"]').forEach((i) =>
+      i.addEventListener("input", () => { clearTimeout(t); t = window.setTimeout(load, 300); })
+    );
   }
-</style>
+  wireFilters("fGranel", loadBulk);
+  wireFilters("fProductos", loadProducts);
+  wireFilters("fInsumos", loadSupplies);
+
+  $("mmRefresh").addEventListener("click", () => {
+    loaded.clear();
+    loaded.add(current);
+    loadOverview();
+    LOADERS[current]();
+  });
+
+  const fromHash = location.hash.slice(1) as View;
+  loadOverview();
+  loadZones();
+  setView(VIEWS.includes(fromHash) ? fromHash : "granel");
+</script>

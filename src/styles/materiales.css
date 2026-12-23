@@ -1,0 +1,129 @@
+/*
+ * Material Management (/admin/inventario, /movimientos, /traslados, /perdidas).
+ *
+ * Global y acotado a .mm: buena parte del contenido se pinta con innerHTML y
+ * los estilos scoped de Astro no le llegan (AGENTS.md 3.12). Solo tokens del
+ * panel; sin hex, sin franjas laterales de color.
+ */
+
+.mm { display: grid; gap: 16px; }
+.mm[hidden], .mm [hidden] { display: none !important; }
+
+.mm .mono { font-family: var(--font-mono); font-size: 12.5px; }
+.mm .mm-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mm .mm-muted { color: var(--muted); }
+
+/* ── Barra con el control segmentado ───────────────────────────────── */
+.mm .mm-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 12px;
+}
+.mm .seg .count { margin-left: 6px; }
+.mm .seg > button[aria-pressed="true"] .count {
+  background: color-mix(in oklab, var(--shell-dark-text) 18%, transparent);
+  color: var(--shell-dark-text);
+}
+
+/* ── Tablas ─────────────────────────────────────────────────────────── */
+.mm .panel { overflow: visible; }
+.mm .panel > .table-wrapper { border-radius: 0 0 var(--radius) var(--radius); }
+.mm .erp-table td { vertical-align: top; }
+.mm .erp-table td.num { padding-top: 9px; }
+.mm .erp-table .mm-actions {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;
+}
+.mm .erp-table tr.mm-variant td { background: var(--subtle); }
+.mm .erp-table tr.mm-variant td:first-child { padding-left: 32px; }
+.mm .erp-table a.mm-link {
+  color: inherit; text-decoration: underline;
+  text-decoration-color: var(--rule-2); text-underline-offset: 3px;
+}
+.mm .erp-table a.mm-link:hover { text-decoration-color: currentColor; }
+
+.mm .panel-header .card-subtitle { margin-top: 2px; }
+.mm .mm-panel-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px; color: var(--muted);
+}
+
+/* ── Paginación ─────────────────────────────────────────────────────── */
+.mm .mm-pager { display: flex; gap: 8px; align-items: center; }
+
+/* ── Formularios (Traslados, Pérdidas y averías) ───────────────────── */
+.mm .mm-form { padding: 16px; }
+.mm .mm-form-grid {
+  display: grid; gap: 0 16px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) {
+  .mm .mm-form-grid { grid-template-columns: 1fr 1fr; }
+  .mm .mm-form-grid .mm-span { grid-column: 1 / -1; }
+}
+.mm .form-group { margin-bottom: 14px; }
+.mm .form-group > label { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.mm .mm-qty { display: flex; gap: 8px; align-items: stretch; }
+.mm .mm-qty input { flex: 1 1 auto; min-width: 0; }
+
+/* Las flechas de <select> las quita .form-group (appearance: none). */
+.mm .mm-select { position: relative; display: block; }
+.mm .mm-select select { padding-right: 34px; }
+.mm .mm-select::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.mm .mm-field-error {
+  font-size: 12px; color: var(--danger);
+}
+.mm [aria-invalid="true"] { border-color: var(--danger) !important; }
+
+.mm .mm-form-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* ── Avisos dentro de la página (sin alert() del navegador) ─────────── */
+.mm .mm-alert {
+  display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  background: var(--c-info-bg); color: var(--color-text);
+}
+.mm .mm-alert--ok { background: var(--c-success-bg); }
+.mm .mm-alert--error { background: var(--c-error-bg); }
+.mm .mm-alert--warn { background: var(--c-warning-bg); }
+.mm .mm-alert strong { font-weight: 600; }
+
+/* Resumen antes de confirmar una baja */
+.mm .mm-confirm {
+  margin-top: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--c-error-bg);
+  display: grid; gap: 10px;
+}
+.mm .mm-confirm p { margin: 0; font-size: 13px; line-height: 1.5; }
+.mm .mm-confirm dl {
+  margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px;
+}
+.mm .mm-confirm dt { color: var(--muted); }
+.mm .mm-confirm dd { margin: 0; font-weight: 500; }
+
+/* ── Colores forzados (alto contraste de Windows) ───────────────────── */
+@media (forced-colors: active) {
+  .mm .mm-alert, .mm .mm-confirm { border: 1px solid CanvasText; }
+  .mm .erp-table tr.mm-variant td { background: Canvas; }
+  .mm .mm-select::after { border-color: CanvasText; }
+}

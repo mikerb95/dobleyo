@@ -1,0 +1,419 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/materiales.css";
+import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
+---
+
+<AdminLayout title="Pérdidas y averías · DobleYo Admin">
+  <div class="page-header">
+    <div class="page-header-top">
+      <div>
+        <div class="page-breadcrumb"><a href="/admin/inventario">Material Management</a></div>
+        <h1 class="page-title">Pérdidas y averías</h1>
+        <p class="page-subtitle">
+          Dé de baja lo que se dañó, se venció o se perdió. La baja descuenta la
+          existencia y queda en el historial con su motivo; nada se borra.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="erp-body mm">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Registrar una baja</h2>
+        <div class="seg" role="group" aria-label="Material">
+          <button type="button" data-material="bulk" aria-pressed="true">Café a granel</button>
+          <button type="button" data-material="product" aria-pressed="false">Producto de tienda</button>
+          <button type="button" data-material="supply" aria-pressed="false">Insumo de empaque</button>
+        </div>
+      </div>
+
+      <form class="mm-form" id="fWo" novalidate>
+        <div class="mm-form-grid">
+          <div class="form-group mm-span">
+            <label for="woItem" id="woItemLabel">Lote y ubicación</label>
+            <span class="mm-select">
+              <select id="woItem" aria-describedby="woItemErr"><option value="">Cargando…</option></select>
+            </span>
+            <span class="mm-field-error" id="woItemErr" hidden></span>
+          </div>
+
+          <div class="form-group mm-span" id="woVariantGroup" hidden>
+            <label for="woVariant">Presentación</label>
+            <span class="mm-select">
+              <select id="woVariant" aria-describedby="woVariantErr"></select>
+            </span>
+            <span class="mm-field-error" id="woVariantErr" hidden></span>
+          </div>
+
+          <div class="form-group">
+            <label for="woQty" id="woQtyLabel">Kilos que se pierden</label>
+            <input id="woQty" type="number" inputmode="decimal" min="0" step="0.001" aria-describedby="woQtyHint woQtyErr" />
+            <span class="form-hint" id="woQtyHint">&nbsp;</span>
+            <span class="mm-field-error" id="woQtyErr" hidden></span>
+          </div>
+
+          <div class="form-group">
+            <label for="woReason">Motivo</label>
+            <span class="mm-select">
+              <select id="woReason" aria-describedby="woReasonErr">
+                <option value="">Elija el motivo</option>
+                {WRITE_OFF_REASONS.map((r) => <option value={r.code}>{r.label}</option>)}
+              </select>
+            </span>
+            <span class="mm-field-error" id="woReasonErr" hidden></span>
+          </div>
+
+          <div class="form-group mm-span">
+            <label for="woNotes">Nota <span class="mm-muted" id="woNotesOpt">(opcional)</span></label>
+            <textarea id="woNotes" maxlength="500" rows="2" aria-describedby="woNotesHint woNotesErr" placeholder="Qué pasó, dónde se encontró, quién lo reportó"></textarea>
+            <span class="form-hint" id="woNotesHint">&nbsp;</span>
+            <span class="mm-field-error" id="woNotesErr" hidden></span>
+          </div>
+        </div>
+
+        <div id="woConfirm" hidden></div>
+        <div id="woMsg" role="status" aria-live="polite"></div>
+
+        <div class="mm-form-actions" id="woActions">
+          <button type="reset" class="btn btn-secondary">Limpiar</button>
+          <button type="submit" class="btn btn-primary">Revisar baja</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Bajas recientes</h2>
+        <a class="card-action" href="/admin/movimientos?kind=baja">Ver todas en Movimientos</a>
+      </div>
+      <div class="table-wrapper">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Material</th>
+              <th scope="col">Lote o producto</th>
+              <th scope="col" class="num">Cantidad</th>
+              <th scope="col">Ubicación</th>
+              <th scope="col">Motivo</th>
+              <th scope="col">Usuario</th>
+            </tr>
+          </thead>
+          <tbody id="bRecent"><tr><td colspan="7" class="empty-state">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</AdminLayout>
+
+<script>
+  import {
+    api, esc, fmtQty, fmtDateTime, stateLabel, materialLabel,
+    movementItem, movementPlaces, movementQty, movementReason, type MovementRow,
+  } from "../../scripts/materiales/comun";
+  import { WRITE_OFF_REASONS, writeOffProblems, writeOffLabel } from "../../../server/utils/materials.js";
+
+  type Material = "bulk" | "product" | "supply";
+  interface Option { key: string; label: string; available: number; payload: Record<string, unknown>; summary: string; place?: string; variants?: Option[] }
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const form = $("fWo") as HTMLFormElement;
+  const item = $("woItem") as HTMLSelectElement;
+  const variant = $("woVariant") as HTMLSelectElement;
+  const qty = $("woQty") as HTMLInputElement;
+  const reason = $("woReason") as HTMLSelectElement;
+  const notes = $("woNotes") as HTMLTextAreaElement;
+  const kgNum = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 3 });
+  const uNum = new Intl.NumberFormat("es-CO");
+
+  let material: Material = "bulk";
+  const cache: Partial<Record<Material, Option[]>> = {};
+  let opId = crypto.randomUUID();
+  let pending: { body: Record<string, unknown>; opt: Option; unit: string } | null = null;
+
+  const unitOf = (m: Material) => (m === "bulk" ? "kg" : "u");
+
+  // ── Datos para elegir ─────────────────────────────────────────────────────
+  async function options(m: Material): Promise<Option[]> {
+    if (cache[m]) return cache[m]!;
+    if (m === "bulk") {
+      const res = await api("/api/materials/stock/bulk");
+      cache.bulk = res.data
+        .filter((r: any) => !r.location.is_blocked)
+        .map((r: any) => ({
+          key: `${r.lot_id}|${r.location.code}|${r.stock_state}`,
+          label: `${r.lot_id} · ${stateLabel(r.stock_state)} · ${r.location.code} (${kgNum.format(r.qty_kg)} kg)`,
+          available: r.qty_kg,
+          payload: { lotId: r.lot_id, locationCode: r.location.code, stockState: r.stock_state },
+          summary: `lote ${r.lot_id} (${stateLabel(r.stock_state).toLowerCase()})`,
+          place: r.location.code,
+        }));
+    } else if (m === "product") {
+      const res = await api("/api/materials/stock/products?show=all");
+      cache.product = res.data
+        .filter((p: any) => p.units > 0)
+        .map((p: any) => ({
+          key: p.id,
+          label: `${p.name}${p.sku ? ` · ${p.sku}` : ""} (${uNum.format(p.units)} u)${p.is_active ? "" : " · oculto"}`,
+          available: p.units,
+          payload: { productId: p.id },
+          summary: p.name,
+          variants: p.variants.filter((v: any) => v.units > 0).map((v: any) => ({
+            key: String(v.id), label: `${v.label} (${uNum.format(v.units)} u)`, available: v.units,
+            payload: { productId: p.id, variantId: v.id }, summary: `${p.name} · ${v.label}`,
+          })),
+        }));
+    } else {
+      const res = await api("/api/materials/stock/supplies");
+      cache.supply = res.data
+        .filter((s: any) => s.units > 0)
+        .map((s: any) => ({
+          key: String(s.id),
+          label: `${s.name}${s.size_label ? ` · ${s.size_label}` : ""} (${uNum.format(s.units)} u)`,
+          available: s.units,
+          payload: { supplyId: s.id },
+          summary: s.size_label ? `${s.name} · ${s.size_label}` : s.name,
+        }));
+    }
+    return cache[m]!;
+  }
+
+  const current = (): Option | null => (cache[material] || []).find((o) => o.key === item.value) ?? null;
+  const currentVariant = (): Option | null => {
+    const o = current();
+    if (!o?.variants?.length) return null;
+    return o.variants.find((v) => v.key === variant.value) ?? null;
+  };
+  const target = (): Option | null => (current()?.variants?.length ? currentVariant() : current());
+
+  // ── Pantalla ──────────────────────────────────────────────────────────────
+  function setError(id: string, input: HTMLElement, text: string | null) {
+    const el = $(id);
+    el.hidden = !text;
+    el.textContent = text || "";
+    if (text) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+  }
+  function clearErrors() {
+    setError("woItemErr", item, null);
+    setError("woVariantErr", variant, null);
+    setError("woQtyErr", qty, null);
+    setError("woReasonErr", reason, null);
+    setError("woNotesErr", notes, null);
+  }
+  function message(tone: "ok" | "error", html: string) {
+    $("woMsg").innerHTML = html
+      ? `<div class="mm-alert mm-alert--${tone}" ${tone === "error" ? 'role="alert"' : ""}>${html}</div>`
+      : "";
+  }
+  function hideConfirm() {
+    pending = null;
+    $("woConfirm").hidden = true;
+    $("woConfirm").innerHTML = "";
+    $("woActions").hidden = false;
+  }
+
+  async function setMaterial(m: Material, prefill?: { key?: string; variant?: string }) {
+    material = m;
+    hideConfirm();
+    clearErrors();
+    message("ok", "");
+    document.querySelectorAll<HTMLButtonElement>("[data-material]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.material === m));
+    });
+    $("woItemLabel").textContent = m === "bulk" ? "Lote y ubicación" : m === "product" ? "Producto" : "Insumo";
+    $("woQtyLabel").textContent = m === "bulk" ? "Kilos que se pierden" : "Unidades que se pierden";
+    qty.step = m === "bulk" ? "0.001" : "1";
+    qty.inputMode = m === "bulk" ? "decimal" : "numeric";
+    qty.value = "";
+    item.innerHTML = `<option value="">Cargando…</option>`;
+    item.disabled = true;
+    try {
+      const list = await options(m);
+      const empty = m === "bulk" ? "No hay café a granel en ubicaciones sin bloqueo"
+        : m === "product" ? "No hay productos con existencia" : "No hay insumos con existencia";
+      item.innerHTML = `<option value="">${list.length ? "Elija" : empty}</option>` +
+        list.map((o) => `<option value="${esc(o.key)}">${esc(o.label)}</option>`).join("");
+      item.disabled = !list.length;
+      if (prefill?.key && list.some((o) => o.key === prefill.key)) item.value = prefill.key;
+    } catch (err) {
+      item.innerHTML = `<option value="">No se pudo cargar la lista</option>`;
+      message("error", esc(err instanceof Error ? err.message : "Error inesperado"));
+    }
+    onItem(prefill?.variant);
+  }
+
+  function onItem(prefVariant?: string) {
+    hideConfirm();
+    setError("woItemErr", item, null);
+    const o = current();
+    const hasVariants = Boolean(o?.variants?.length);
+    $("woVariantGroup").hidden = !hasVariants;
+    if (hasVariants) {
+      variant.innerHTML = `<option value="">Elija la presentación</option>` +
+        o!.variants!.map((v) => `<option value="${esc(v.key)}">${esc(v.label)}</option>`).join("");
+      if (prefVariant && o!.variants!.some((v) => v.key === prefVariant)) variant.value = prefVariant;
+    }
+    onTarget();
+  }
+
+  function onTarget() {
+    hideConfirm();
+    const t = target();
+    qty.max = t ? String(t.available) : "";
+    $("woQtyHint").textContent = t
+      ? `Hay ${fmtQty(t.available, unitOf(material))}${t.place ? ` en ${t.place}` : ""}.`
+      : " ";
+  }
+
+  function onReason() {
+    hideConfirm();
+    setError("woReasonErr", reason, null);
+    const def = WRITE_OFF_REASONS.find((r) => r.code === reason.value);
+    $("woNotesOpt").textContent = def?.needsNote ? "(obligatoria)" : "(opcional)";
+    $("woNotesHint").textContent = def?.needsNote ? "Con el motivo Otro, describa qué pasó." : " ";
+  }
+
+  function validate(): boolean {
+    clearErrors();
+    let ok = true;
+    const o = current();
+    if (!o) { setError("woItemErr", item, `Elija ${material === "bulk" ? "el lote y la ubicación" : material === "product" ? "el producto" : "el insumo"}.`); ok = false; }
+    if (o?.variants?.length && !currentVariant()) { setError("woVariantErr", variant, "Elija la presentación."); ok = false; }
+
+    const FIELDS: Record<string, [string, HTMLElement]> = {
+      quantity: ["woQtyErr", qty], reason: ["woReasonErr", reason], notes: ["woNotesErr", notes],
+    };
+    const problems = writeOffProblems({ material, reason: reason.value, quantity: qty.value, notes: notes.value });
+    for (const pr of problems) {
+      const f = FIELDS[pr.field];
+      if (f) { setError(f[0], f[1], pr.message); ok = false; }
+    }
+    const t = target();
+    if (t && !problems.some((pr) => pr.field === "quantity") && Number(qty.value) > t.available + 0.0001) {
+      setError("woQtyErr", qty, `No puede dar de baja más de ${fmtQty(t.available, unitOf(material))}.`);
+      ok = false;
+    }
+    if (!ok) (form.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus();
+    return ok;
+  }
+
+  function showConfirm() {
+    const t = target()!;
+    const unit = unitOf(material);
+    const n = Number(qty.value);
+    const after = Math.round((t.available - n) * 1000) / 1000;
+    const body = {
+      material, ...t.payload, quantity: n, reason: reason.value,
+      notes: notes.value.trim() || null, client_op_id: opId,
+    };
+    pending = { body, opt: t, unit };
+    const tail = material === "product"
+      ? "La tienda y MercadoLibre, si el producto está publicado, quedarán con la nueva cantidad."
+      : material === "bulk" ? "Sale de la ubicación indicada; las demás ubicaciones del lote no cambian." : "";
+    $("woConfirm").innerHTML = `<div class="mm-confirm" role="group" aria-labelledby="woConfirmT">
+        <p id="woConfirmT"><strong>Revise la baja antes de confirmarla.</strong> No se puede deshacer: si hay un error, se corrige con un ajuste.</p>
+        <dl>
+          <dt>Material</dt><dd>${esc(materialLabel(material))}</dd>
+          <dt>${material === "bulk" ? "Lote" : material === "product" ? "Producto" : "Insumo"}</dt><dd>${esc(t.summary)}</dd>
+          ${t.place ? `<dt>Ubicación</dt><dd class="mono">${esc(t.place)}</dd>` : ""}
+          <dt>Cantidad</dt><dd>${esc(fmtQty(n, unit))}</dd>
+          <dt>Queda</dt><dd>${esc(fmtQty(after, unit))}</dd>
+          <dt>Motivo</dt><dd>${esc(writeOffLabel(reason.value) ?? "")}</dd>
+          ${body.notes ? `<dt>Nota</dt><dd>${esc(body.notes)}</dd>` : ""}
+        </dl>
+        ${tail ? `<p>${esc(tail)}</p>` : ""}
+        <div class="mm-form-actions">
+          <button type="button" class="btn btn-secondary" id="woBack">Corregir</button>
+          <button type="button" class="btn btn-danger" id="woGo">Confirmar baja</button>
+        </div>
+      </div>`;
+    $("woConfirm").hidden = false;
+    $("woActions").hidden = true;
+    $("woBack").addEventListener("click", () => { hideConfirm(); qty.focus(); });
+    $("woGo").addEventListener("click", submit);
+    ($("woGo") as HTMLButtonElement).focus();
+  }
+
+  async function submit() {
+    if (!pending) return;
+    const go = $("woGo") as HTMLButtonElement;
+    go.disabled = true;
+    go.textContent = "Registrando…";
+    const { body, unit } = pending;
+    try {
+      const res = await api("/api/materials/write-offs", { method: "POST", body: JSON.stringify(body) });
+      const d = res.data;
+      const what = d.detail ? `${d.item} · ${d.detail}` : d.item;
+      opId = crypto.randomUUID();
+      // Se limpia a mano (no form.reset()): el aviso de éxito debe quedar.
+      delete cache[material];
+      qty.value = "";
+      reason.value = "";
+      notes.value = "";
+      onReason();
+      await setMaterial(material);
+      message("ok", `<strong>Baja registrada.</strong> ${esc(fmtQty(d.qty, unit))} de ${esc(what)} por ${esc(d.reason)}.`);
+      loadRecent();
+    } catch (err) {
+      hideConfirm();
+      message("error", `<strong>No se registró la baja.</strong> ${esc(err instanceof Error ? err.message : "Error inesperado")}`);
+    }
+  }
+
+  async function loadRecent() {
+    const tbody = $("bRecent");
+    try {
+      const res = await api("/api/materials/movements?kind=baja&limit=15");
+      const rows: MovementRow[] = res.data;
+      tbody.innerHTML = rows.length
+        ? rows.map((m) => `<tr>
+            <td class="mono">${esc(fmtDateTime(m.at))}</td>
+            <td>${esc(materialLabel(m.material))}</td>
+            <td>${movementItem(m)}</td>
+            <td class="num">${esc(movementQty(m))}</td>
+            <td>${movementPlaces(m)}</td>
+            <td>${esc(movementReason(m))}${m.notes ? `<span class="mm-sub">${esc(m.notes)}</span>` : ""}</td>
+            <td>${esc(m.user_name || "-")}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="7" class="empty-state">Todavía no hay bajas registradas.</td></tr>`;
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No se pudo cargar: ${esc(err instanceof Error ? err.message : "")}</td></tr>`;
+    }
+  }
+
+  // ── Eventos ───────────────────────────────────────────────────────────────
+  document.querySelectorAll<HTMLButtonElement>("[data-material]").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (b.dataset.material !== material) {
+        form.reset();
+        setMaterial(b.dataset.material as Material);
+      }
+    });
+  });
+  item.addEventListener("change", () => onItem());
+  variant.addEventListener("change", () => { setError("woVariantErr", variant, null); onTarget(); });
+  qty.addEventListener("input", () => { hideConfirm(); setError("woQtyErr", qty, null); });
+  reason.addEventListener("change", onReason);
+  notes.addEventListener("input", () => { hideConfirm(); setError("woNotesErr", notes, null); });
+  form.addEventListener("reset", () => {
+    setTimeout(() => { clearErrors(); onItem(); onReason(); message("ok", ""); }, 0);
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    message("ok", "");
+    if (validate()) showConfirm();
+  });
+
+  // Enlaces desde Existencias: ?material=bulk&lote=&desde=&estado=,
+  // ?material=product&producto=&presentacion= o ?material=supply&insumo=
+  const p = new URLSearchParams(location.search);
+  const m = (["bulk", "product", "supply"].includes(p.get("material") || "") ? p.get("material") : "bulk") as Material;
+  const key = m === "bulk"
+    ? (p.get("lote") ? `${p.get("lote")}|${p.get("desde")}|${p.get("estado")}` : undefined)
+    : m === "product" ? p.get("producto") || undefined : p.get("insumo") || undefined;
+  setMaterial(m, { key, variant: p.get("presentacion") || undefined });
+  loadRecent();
+</script>

@@ -1,0 +1,276 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/materiales.css";
+---
+
+<AdminLayout title="Traslados · DobleYo Admin">
+  <div class="page-header">
+    <div class="page-header-top">
+      <div>
+        <div class="page-breadcrumb"><a href="/admin/inventario">Material Management</a></div>
+        <h1 class="page-title">Traslados</h1>
+        <p class="page-subtitle">
+          Mueva café a granel de una ubicación de bodega a otra. Los productos de
+          tienda no tienen ubicación, así que no se trasladan.
+        </p>
+      </div>
+      <div class="page-header-actions">
+        <a class="btn btn-secondary" href="/admin/ubicaciones">Ubicaciones</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="erp-body mm">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Nuevo traslado</h2>
+      </div>
+      <form class="mm-form" id="fTr" novalidate>
+        <div class="mm-form-grid">
+          <div class="form-group mm-span">
+            <label for="trOrigin">Qué se mueve y desde dónde</label>
+            <span class="mm-select">
+              <select id="trOrigin" name="origin" aria-describedby="trOriginHint trOriginErr">
+                <option value="">Cargando existencias…</option>
+              </select>
+            </span>
+            <span class="form-hint" id="trOriginHint">Lote, estado y ubicación actual, con los kg que hay ahí.</span>
+            <span class="mm-field-error" id="trOriginErr" hidden></span>
+          </div>
+
+          <div class="form-group mm-span">
+            <label for="trDest">Hacia dónde</label>
+            <span class="mm-select">
+              <select id="trDest" name="dest" disabled aria-describedby="trDestHint trDestErr">
+                <option value="">Primero elija qué se mueve</option>
+              </select>
+            </span>
+            <span class="form-hint" id="trDestHint">Solo ubicaciones activas, sin bloqueo y que admiten ese estado del café.</span>
+            <span class="mm-field-error" id="trDestErr" hidden></span>
+          </div>
+
+          <div class="form-group">
+            <label for="trQty">Kilos a trasladar</label>
+            <span class="mm-qty">
+              <input id="trQty" name="qty" type="number" inputmode="decimal" min="0" step="0.001" aria-describedby="trQtyHint trQtyErr" />
+              <button type="button" class="btn btn-secondary" id="trAll" disabled>Todo</button>
+            </span>
+            <span class="form-hint" id="trQtyHint">&nbsp;</span>
+            <span class="mm-field-error" id="trQtyErr" hidden></span>
+          </div>
+
+          <div class="form-group">
+            <label for="trBags">Bultos que se mueven <span class="mm-muted">(opcional)</span></label>
+            <input id="trBags" name="bags" type="number" inputmode="numeric" min="0" step="1" aria-describedby="trBagsHint" />
+            <span class="form-hint" id="trBagsHint">&nbsp;</span>
+          </div>
+
+          <div class="form-group mm-span">
+            <label for="trNotes">Nota <span class="mm-muted">(opcional)</span></label>
+            <textarea id="trNotes" name="notes" maxlength="500" rows="2"></textarea>
+          </div>
+        </div>
+
+        <div id="trMsg" role="status" aria-live="polite"></div>
+
+        <div class="mm-form-actions">
+          <button type="reset" class="btn btn-secondary">Limpiar</button>
+          <button type="submit" class="btn btn-primary" id="trSubmit">Registrar traslado</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Traslados recientes</h2>
+        <a class="card-action" href="/admin/movimientos?kind=traslado">Ver todos en Movimientos</a>
+      </div>
+      <div class="table-wrapper">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Lote</th>
+              <th scope="col" class="num">Kg</th>
+              <th scope="col">Desde y hacia</th>
+              <th scope="col">Nota</th>
+              <th scope="col">Usuario</th>
+            </tr>
+          </thead>
+          <tbody id="bRecent"><tr><td colspan="6" class="empty-state">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</AdminLayout>
+
+<script>
+  import {
+    api, esc, fmtKg, fmtDateTime, stateLabel, movementItem, movementPlaces, movementQty,
+    type MovementRow,
+  } from "../../scripts/materiales/comun";
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const form = $("fTr") as HTMLFormElement;
+  const origin = $("trOrigin") as HTMLSelectElement;
+  const dest = $("trDest") as HTMLSelectElement;
+  const qty = $("trQty") as HTMLInputElement;
+  const bags = $("trBags") as HTMLInputElement;
+  const notes = $("trNotes") as HTMLTextAreaElement;
+  const kgNum = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 3 });
+
+  interface StockRow {
+    lot_id: string; stock_state: string; qty_kg: number; container_count: number;
+    location: { code: string; name: string; zone_name: string; is_blocked: boolean };
+  }
+  let stock: StockRow[] = [];
+  // Una clave por intento: si la red falla y se reintenta, el servidor no
+  // duplica el traslado (idempotencia por client_op_id).
+  let opId = crypto.randomUUID();
+
+  const selected = (): StockRow | null => (origin.value === "" ? null : stock[Number(origin.value)] ?? null);
+
+  function setError(id: string, input: HTMLElement, text: string | null) {
+    const el = $(id);
+    el.hidden = !text;
+    el.textContent = text || "";
+    if (text) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+  }
+
+  function message(tone: "ok" | "error", html: string) {
+    $("trMsg").innerHTML = `<div class="mm-alert mm-alert--${tone}" ${tone === "error" ? 'role="alert"' : ""}>${html}</div>`;
+  }
+
+  async function loadStock(prefill?: { lote?: string; desde?: string; estado?: string }) {
+    try {
+      const res = await api("/api/materials/stock/bulk");
+      stock = res.data;
+      origin.innerHTML = `<option value="">${stock.length ? "Elija el lote y la ubicación" : "No hay café a granel en bodega"}</option>` +
+        stock.map((r, i) => {
+          const label = `${r.lot_id} · ${stateLabel(r.stock_state)} · ${r.location.code} (${kgNum.format(r.qty_kg)} kg)`;
+          return `<option value="${i}" ${r.location.is_blocked ? "disabled" : ""}>${esc(label)}${r.location.is_blocked ? " · bloqueada" : ""}</option>`;
+        }).join("");
+      if (prefill?.lote) {
+        const i = stock.findIndex((r) => r.lot_id === prefill.lote && r.location.code === prefill.desde
+          && (!prefill.estado || r.stock_state === prefill.estado));
+        if (i >= 0) { origin.value = String(i); await onOrigin(); }
+      }
+    } catch (err) {
+      origin.innerHTML = `<option value="">No se pudieron cargar las existencias</option>`;
+      message("error", esc(err instanceof Error ? err.message : "Error inesperado"));
+    }
+  }
+
+  async function onOrigin() {
+    setError("trOriginErr", origin, null);
+    const row = selected();
+    dest.innerHTML = `<option value="">${row ? "Cargando ubicaciones…" : "Primero elija qué se mueve"}</option>`;
+    dest.disabled = true;
+    ($("trAll") as HTMLButtonElement).disabled = !row;
+    qty.max = row ? String(row.qty_kg) : "";
+    $("trQtyHint").textContent = row ? `Hay ${fmtKg(row.qty_kg)} en ${row.location.code}.` : " ";
+    bags.max = row ? String(row.container_count || "") : "";
+    $("trBagsHint").textContent = row && row.container_count ? `Hay ${row.container_count} bultos registrados ahí.` : " ";
+    if (!row) return;
+    try {
+      const { data } = await api(`/api/storage/locations?state=${encodeURIComponent(row.stock_state)}&include_blocked=0`);
+      const options = (data || []).filter((l: any) => l.code !== row.location.code);
+      dest.innerHTML = `<option value="">${options.length ? "Elija la ubicación de destino" : "No hay otra ubicación que admita este café"}</option>` +
+        options.map((l: any) => {
+          const free = l.capacity_kg != null ? ` · libre ${kgNum.format(Math.max(0, l.capacity_kg - l.occupied_kg))} kg` : "";
+          return `<option value="${esc(l.code)}">${esc(`${l.code} · ${l.name} · ${l.zone_name}${free}`)}</option>`;
+        }).join("");
+      dest.disabled = !options.length;
+    } catch (err) {
+      dest.innerHTML = `<option value="">No se pudieron cargar las ubicaciones</option>`;
+    }
+  }
+
+  async function loadRecent() {
+    const tbody = $("bRecent");
+    try {
+      const res = await api("/api/materials/movements?kind=traslado&limit=15");
+      const rows: MovementRow[] = res.data;
+      tbody.innerHTML = rows.length
+        ? rows.map((m) => `<tr>
+            <td class="mono">${esc(fmtDateTime(m.at))}</td>
+            <td>${movementItem(m)}</td>
+            <td class="num">${esc(movementQty(m))}</td>
+            <td>${movementPlaces(m)}</td>
+            <td>${esc(m.notes || "-")}</td>
+            <td>${esc(m.user_name || "-")}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="6" class="empty-state">Todavía no hay traslados.</td></tr>`;
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No se pudo cargar: ${esc(err instanceof Error ? err.message : "")}</td></tr>`;
+    }
+  }
+
+  function validate(): boolean {
+    const row = selected();
+    let ok = true;
+    setError("trOriginErr", origin, row ? null : "Elija el lote y la ubicación de origen.");
+    if (!row) ok = false;
+    setError("trDestErr", dest, dest.value ? null : "Elija la ubicación de destino.");
+    if (!dest.value) ok = false;
+    const n = Number(qty.value);
+    let qErr: string | null = null;
+    if (!qty.value || !Number.isFinite(n) || n <= 0) qErr = "Escriba cuántos kilos se trasladan.";
+    else if (row && n > row.qty_kg + 0.0001) qErr = `No puede trasladar más de ${fmtKg(row.qty_kg)}.`;
+    setError("trQtyErr", qty, qErr);
+    if (qErr) ok = false;
+    if (!ok) (form.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus();
+    return ok;
+  }
+
+  origin.addEventListener("change", onOrigin);
+  dest.addEventListener("change", () => setError("trDestErr", dest, null));
+  qty.addEventListener("input", () => setError("trQtyErr", qty, null));
+  $("trAll").addEventListener("click", () => {
+    const row = selected();
+    if (row) { qty.value = String(row.qty_kg); setError("trQtyErr", qty, null); }
+  });
+  form.addEventListener("reset", () => {
+    setTimeout(() => { onOrigin(); $("trMsg").innerHTML = ""; }, 0);
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("trMsg").innerHTML = "";
+    if (!validate()) return;
+    const row = selected()!;
+    const btn = $("trSubmit") as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = "Registrando…";
+    try {
+      const body = {
+        fromCode: row.location.code,
+        toCode: dest.value,
+        lotId: row.lot_id,
+        stockState: row.stock_state,
+        qtyKg: Number(qty.value),
+        containerCount: bags.value ? Number.parseInt(bags.value, 10) : 0,
+        notes: notes.value.trim() || null,
+        client_op_id: opId,
+      };
+      await api("/api/storage/transfers", { method: "POST", body: JSON.stringify(body) });
+      message("ok", `<strong>Traslado registrado.</strong> ${esc(fmtKg(body.qtyKg))} del lote <span class="mono">${esc(body.lotId)}</span> pasaron de <span class="mono">${esc(body.fromCode)}</span> a <span class="mono">${esc(body.toCode)}</span>.`);
+      opId = crypto.randomUUID();
+      qty.value = ""; bags.value = ""; notes.value = "";
+      await loadStock();
+      dest.innerHTML = `<option value="">Primero elija qué se mueve</option>`;
+      dest.disabled = true;
+      loadRecent();
+    } catch (err) {
+      message("error", `<strong>No se registró el traslado.</strong> ${esc(err instanceof Error ? err.message : "Error inesperado")}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Registrar traslado";
+    }
+  });
+
+  const p = new URLSearchParams(location.search);
+  loadStock({ lote: p.get("lote") || undefined, desde: p.get("desde") || undefined, estado: p.get("estado") || undefined });
+  loadRecent();
+</script>

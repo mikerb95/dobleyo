@@ -1,0 +1,159 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import "../../styles/materiales.css";
+---
+
+<AdminLayout title="Movimientos · DobleYo Admin">
+  <div class="page-header">
+    <div class="page-header-top">
+      <div>
+        <div class="page-breadcrumb"><a href="/admin/inventario">Material Management</a></div>
+        <h1 class="page-title">Movimientos</h1>
+        <p class="page-subtitle">
+          Entradas, salidas, traslados, ajustes, bajas y conteos de café a granel,
+          productos de tienda e insumos de empaque. El historial no se edita: una
+          corrección queda como un movimiento más.
+        </p>
+      </div>
+      <div class="page-header-actions">
+        <button type="button" class="btn btn-secondary" id="mmRefresh">Actualizar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="erp-body mm">
+    <form class="filter-bar" id="fMov" role="search">
+      <label class="ff"><span>Material</span>
+        <select class="mm-f" name="material">
+          <option value="">Todos</option>
+          <option value="bulk">Café a granel</option>
+          <option value="product">Productos de tienda</option>
+          <option value="supply">Insumos de empaque</option>
+        </select>
+      </label>
+      <label class="ff"><span>Tipo</span>
+        <select class="mm-f" name="kind">
+          <option value="">Todos</option>
+          <option value="entrada">Entradas</option>
+          <option value="salida">Salidas</option>
+          <option value="traslado">Traslados</option>
+          <option value="ajuste">Ajustes</option>
+          <option value="baja">Bajas</option>
+          <option value="conteo">Conteos</option>
+        </select>
+      </label>
+      <label class="ff"><span>Desde</span>
+        <input class="mm-f" type="date" name="from" />
+      </label>
+      <label class="ff"><span>Hasta</span>
+        <input class="mm-f" type="date" name="to" />
+      </label>
+      <label class="ff ff--grow"><span>Buscar</span>
+        <input class="mm-f" type="search" name="q" placeholder="Lote, producto, ubicación o nota" autocomplete="off" />
+      </label>
+      <div class="filter-bar-actions">
+        <button type="button" class="btn btn-secondary" id="mmClear">Limpiar</button>
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+      </div>
+    </form>
+
+    <div class="panel">
+      <div class="table-wrapper">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Material</th>
+              <th scope="col">Lote o producto</th>
+              <th scope="col" class="num">Cantidad</th>
+              <th scope="col">Ubicación</th>
+              <th scope="col">Motivo</th>
+              <th scope="col">Usuario</th>
+            </tr>
+          </thead>
+          <tbody id="bMov"><tr><td colspan="8" class="empty-state">Cargando movimientos…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="mm-panel-foot">
+        <span id="pagerInfo" aria-live="polite"></span>
+        <span class="mm-pager">
+          <button type="button" class="btn btn-sm" id="pagePrev" disabled>Anterior</button>
+          <button type="button" class="btn btn-sm" id="pageNext" disabled>Siguiente</button>
+        </span>
+      </div>
+    </div>
+  </div>
+</AdminLayout>
+
+<script>
+  import {
+    api, qs, esc, fmtDateTime, kindBadge, materialLabel,
+    movementItem, movementPlaces, movementQty, movementReason, type MovementRow,
+  } from "../../scripts/materiales/comun";
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const form = $("fMov") as HTMLFormElement;
+  const LIMIT = 50;
+  let offset = 0;
+  const num = new Intl.NumberFormat("es-CO");
+
+  // Los filtros viven en la URL para que un enlace (desde Existencias o
+  // Traslados) abra el historial ya filtrado.
+  const FIELDS = ["material", "kind", "from", "to", "q"];
+  const params = new URLSearchParams(location.search);
+  for (const f of FIELDS) {
+    const el = form.elements.namedItem(f) as HTMLInputElement | HTMLSelectElement | null;
+    if (el && params.get(f)) el.value = params.get(f)!;
+  }
+  offset = Math.max(0, Number.parseInt(params.get("offset") || "0", 10) || 0);
+
+  function filters() {
+    return Object.fromEntries(
+      FIELDS.map((f) => [f, String((form.elements.namedItem(f) as HTMLInputElement).value || "").trim()])
+    );
+  }
+
+  async function load() {
+    const tbody = $("bMov");
+    const f = filters();
+    history.replaceState(null, "", `${location.pathname}${qs({ ...f, offset: offset || "" })}`);
+    try {
+      const res = await api(`/api/materials/movements${qs({ ...f, limit: LIMIT, offset })}`);
+      const rows: MovementRow[] = res.data;
+      tbody.innerHTML = rows.length
+        ? rows.map((m) => `<tr>
+            <td class="mono">${esc(fmtDateTime(m.at))}</td>
+            <td>${kindBadge(m.kind)}</td>
+            <td>${esc(materialLabel(m.material))}</td>
+            <td>${movementItem(m)}</td>
+            <td class="num">${esc(movementQty(m))}</td>
+            <td>${movementPlaces(m)}</td>
+            <td>${esc(movementReason(m))}${m.notes ? `<span class="mm-sub">${esc(m.notes)}</span>` : ""}</td>
+            <td>${esc(m.user_name || "-")}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="8" class="empty-state">No hay movimientos con estos filtros.</td></tr>`;
+
+      const first = res.total ? res.offset + 1 : 0;
+      const last = res.offset + rows.length;
+      $("pagerInfo").textContent = res.total
+        ? `${num.format(first)} a ${num.format(last)} de ${num.format(res.total)} movimientos`
+        : "";
+      ($("pagePrev") as HTMLButtonElement).disabled = res.offset === 0;
+      ($("pageNext") as HTMLButtonElement).disabled = last >= res.total;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Error inesperado";
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No se pudo cargar: ${esc(msg)}</td></tr>`;
+      $("pagerInfo").textContent = "";
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); offset = 0; load(); });
+  form.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => { offset = 0; load(); }));
+  $("mmClear").addEventListener("click", () => { form.reset(); offset = 0; load(); });
+  $("mmRefresh").addEventListener("click", () => load());
+  $("pagePrev").addEventListener("click", () => { offset = Math.max(0, offset - LIMIT); load(); });
+  $("pageNext").addEventListener("click", () => { offset += LIMIT; load(); });
+
+  load();
+</script>
