@@ -1095,17 +1095,51 @@
     animation-duration: .01ms;
   }
 
-  /* El tiempo del aviso sigue corriendo (es el que lo cierra), sin verse. */
-  .toastTimer { opacity: 0; }
+  /* El aviso se cierra con su temporizador; la barra no se muestra. */
+  .toastTimer { display: none; }
 
-  .beanBody,
-  .beanRing,
-  .btnSpin {
-    animation-duration: 2.4s;
-  }
+  /* El grano y los giros de carga quedan quietos: styles.css acorta toda
+     animación con !important. El texto de al lado dice que está cargando. */
 
   .btn:active:not(:disabled),
   .iconBtn:active {
     transform: none;
+  }
+}
+
+/* ── Colores forzados (alto contraste de Windows) ───────────────────────────
+   El sistema quita fondos y sombras: lo que se distinguía solo por el fondo
+   lleva un borde, y lo elegido toma los colores de selección del sistema. */
+
+@media (forced-colors: active) {
+  .btnPrimary,
+  .btnDanger {
+    border: 2px solid ButtonText;
+  }
+
+  .top {
+    border-bottom: 1px solid CanvasText;
+  }
+
+  .toast,
+  .modalPanel {
+    border: 2px solid CanvasText;
+  }
+
+  .calDay[data-hoy] {
+    border: 1.5px solid CanvasText;
+  }
+
+  .calDay[data-elegido],
+  .optionItem[aria-selected="true"] .optionMark {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* El foco de la lista era una sombra interior: el sistema la quita. */
+  .optionItem:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

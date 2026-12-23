@@ -102,6 +102,8 @@ const steps = [
   { name: 'Datos de entrega y cotización en customer_orders', run: () => runFn('add_order_delivery_details.js', 'addOrderDeliveryDetails') },
   // App de ingreso con IA: ficha técnica en products y caché de fichas leídas.
   { name: 'Ingreso de productos con IA', run: () => runFn('add_ingreso_productos.js', 'addIngresoProductos') },
+  // Facturas de proveedor en la app de ingreso: caché de lecturas e índice por proveedor y número.
+  { name: 'Facturas de proveedor en el ingreso', run: () => runFn('add_factura_proveedor.js', 'addFacturaProveedor') },
   // Seguimiento de despachos: fecha de entrega, correo de entregado y recibido del cliente.
   { name: 'Entrega y recibido en shipments', run: () => runFn('add_shipment_receipt.js', 'addShipmentReceipt') },
 ];

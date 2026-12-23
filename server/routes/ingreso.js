@@ -3,9 +3,14 @@
 //   GET  /api/ingreso/estado        si la lectura con IA está disponible hoy y cuántas fotos quedan
 //   POST /api/ingreso/leer?tipo=    foto (image/jpeg|png|webp) o PDF en el cuerpo crudo,
 //                                   o JSON { texto } | { campos } → borrador del formulario
+//                                   tipo=factura: foto, PDF, XML o .zip de la factura de un
+//                                   proveedor → borrador de la factura, sugerencias por línea
+//                                   y si ya está registrada
 //   POST /api/ingreso/parecidos     { borrador } → productos que ya existen y se parecen
 //   POST /api/ingreso/productos     formulario revisado → crea el producto
 //   POST /api/ingreso/reabastecer   { productId, cantidad, costo? } → suma stock
+//   GET  /api/ingreso/factura/productos  productos que puede sumar una línea de factura
+//   POST /api/ingreso/factura       factura revisada → Finanzas (por pagar) + inventario
 //
 // La foto y el PDF llegan como cuerpo binario, no en JSON: así no pasan por el
 // límite de 100 KB de express.json() ni engordan un 33 % en base64.
@@ -16,8 +21,13 @@ import { authenticateToken, requireRole } from '../auth.js';
 import { logger } from '../logger.js';
 import { MODELO } from '../services/asistente/costo.js';
 import * as topes from '../services/asistente/topes.js';
-import { ErrorIngreso, IMAGENES, MAX_BYTES, TIPOS, estadoDeFotos, leerFicha, modoDelLector } from '../services/ingreso/lector.js';
+import { hoy } from '../services/asistente/herramientas/comun.js';
+import {
+  ErrorIngreso, IMAGENES, MAX_BYTES, TIPOS, XMLS, ZIPS, estadoDeFotos, leerFactura, leerFicha, modoDelLector,
+} from '../services/ingreso/lector.js';
 import { validarProducto } from '../services/ingreso/normalizar.js';
+import { validarFactura } from '../services/ingreso/normalizarFactura.js';
+import { guardarFactura, productosParaFactura, sugerencias, yaRegistrada } from '../services/ingreso/facturas.js';
 import { buscarParecidos, crearProducto, sumarStock } from '../services/ingreso/productos.js';
 
 export const ingresoRouter = Router();
@@ -37,7 +47,7 @@ const limiteLecturas = rateLimit({
   message: { success: false, error: 'Demasiadas lecturas seguidas. Espere un minuto.' },
 });
 
-const cuerpoBinario = express.raw({ type: [...IMAGENES, 'application/pdf'], limit: MAX_BYTES });
+const cuerpoBinario = express.raw({ type: [...IMAGENES, 'application/pdf', ...XMLS, ...ZIPS], limit: MAX_BYTES });
 
 function responderError(res, err, contexto) {
   if (err instanceof ErrorIngreso) return res.status(err.status).json({ success: false, error: err.message });
@@ -78,9 +88,22 @@ ingresoRouter.get('/estado', async (req, res) => {
 ingresoRouter.post('/leer', limiteLecturas, cuerpoBinario, async (req, res) => {
   try {
     const tipo = String(req.query.tipo ?? '');
-    if (!TIPOS.includes(tipo)) throw new ErrorIngreso(400, 'Indique si es café o accesorio.');
+    if (!TIPOS.includes(tipo) && tipo !== 'factura') throw new ErrorIngreso(400, 'Indique si es café, accesorio o una factura.');
 
     const contentType = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+    if (tipo === 'factura') {
+      if (!Buffer.isBuffer(req.body)) throw new ErrorIngreso(400, 'Suba la foto, el PDF o el XML de la factura.');
+      const r = await leerFactura({ usuarioId: usuarioId(req), entrada: { contentType, buffer: req.body } });
+      if (!r.valido) return res.json({ success: true, data: r });
+      const [registrada, sug] = await Promise.all([
+        yaRegistrada({ nit: r.factura.nit, numero: r.factura.numero, cufe: r.factura.cufe }),
+        sugerencias(r.factura.lineas, r.factura.nit),
+      ]);
+      return res.json({
+        success: true,
+        data: { ...r, yaRegistrada: registrada, proveedor: sug.proveedor, productos: sug.productos, sugerencias: sug.porLinea },
+      });
+    }
     let entrada;
     if (Buffer.isBuffer(req.body)) {
       entrada = { contentType, buffer: req.body };
@@ -141,6 +164,25 @@ ingresoRouter.post('/reabastecer', async (req, res) => {
     res.json({ success: true, data: r });
   } catch (err) {
     responderError(res, err, 'reabastecer');
+  }
+});
+
+ingresoRouter.get('/factura/productos', async (req, res) => {
+  try {
+    res.json({ success: true, data: await productosParaFactura() });
+  } catch (err) {
+    responderError(res, err, 'productos para factura');
+  }
+});
+
+ingresoRouter.post('/factura', async (req, res) => {
+  try {
+    const { errores, factura } = validarFactura(req.body ?? {}, hoy());
+    if (errores.length) return res.status(422).json({ success: false, error: errores[0], errores });
+    const r = await guardarFactura(factura, usuarioId(req));
+    res.status(201).json({ success: true, data: r });
+  } catch (err) {
+    responderError(res, err, 'guardar factura');
   }
 });
 

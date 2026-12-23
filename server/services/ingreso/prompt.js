@@ -33,7 +33,29 @@ Va a leer la caja, la ficha o la foto de un accesorio para preparar o servir caf
 - Marca y modelo tal como aparecen impresos.
 - Nombre de tienda: tipo más lo distintivo (Prensa francesa Hario 350 ml).`;
 
-export const SISTEMA = { cafe: CAFE, accesorio: ACCESORIO };
+// Factura de proveedor: otras reglas (no hay textos de tienda que redactar).
+const FACTURA = `Usted registra en el inventario de DobleYo Café, una marca colombiana de café de especialidad, las facturas de compra de sus proveedores.
+
+Va a leer la factura de un proveedor (foto o documento).
+- Copie solo lo que aparece. Si un dato no está, déjelo en null. No adivine.
+- Valores en pesos como números, sin puntos de miles ni signo: 1.250.000,50 se escribe 1250000.5.
+- Una línea por cada producto o servicio facturado, en el mismo orden. No sume líneas ni las parta.
+- valor_unitario y subtotal van antes de IVA. Si la línea trae descuento, el subtotal ya lo descuenta.
+- iva_porcentaje es el porcentaje de IVA de la línea (19, 5 o 0). Si la factura no lo muestra por línea pero todo lleva la misma tarifa, use esa.
+- Fechas en formato AAAA-MM-DD.
+- Si un dato de una línea se lee con dificultad, llénelo y ponga dudosa en true. Si es un dato del encabezado, ponga su nombre en "dudosos".
+- Si el material no es una factura de compra (una cotización, un recibo de caja, una ficha de producto), ponga es_factura_valida en false y explique en "aviso".
+- En "aviso" diga también si la factura parece incompleta: páginas que faltan o una foto cortada.
+- Sin rayas largas: use comas, puntos o dos puntos.`;
+
+export const SISTEMA = { cafe: CAFE, accesorio: ACCESORIO, factura: FACTURA };
+
+/** Texto que acompaña a la factura en el mensaje del usuario. */
+export function instruccionFactura(fuente) {
+  return fuente === 'imagen'
+    ? 'Esta es la foto de la factura. Llene los datos.'
+    : 'Este es el documento de la factura. Llene los datos.';
+}
 
 /** Texto que acompaña al material en el mensaje del usuario. */
 export function instruccion(fuente) {

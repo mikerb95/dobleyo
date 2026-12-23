@@ -70,8 +70,10 @@ const TRANSACTIONS_UNION = `
 
   SELECT 'factura_compra', pi.id, pi.invoice_number, pi.invoice_date,
          pi.total_amount, 'egreso', pi.state,
-         COALESCE(u.name, 'Proveedor externo'), pi.notes, pi.created_at
-  FROM purchase_invoices pi LEFT JOIN users u ON u.id = pi.caficultor_id
+         COALESCE(u.name, ps.name, 'Proveedor externo'), pi.notes, pi.created_at
+  FROM purchase_invoices pi
+  LEFT JOIN users u ON u.id = pi.caficultor_id
+  LEFT JOIN product_suppliers ps ON ps.id = pi.supplier_id
 
   UNION ALL
 

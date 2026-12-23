@@ -47,6 +47,29 @@ const ACCESORIO = {
   aviso: null,
 };
 
+// Factura de proveedor de ejemplo: dos productos que suelen existir en las
+// pruebas, uno nuevo y el flete. 19 % de IVA en los productos.
+const FACTURA = {
+  es_factura_valida: true,
+  proveedor_nombre: 'Distribuidora Cafetera del Sur S.A.S.',
+  proveedor_nit: '900.123.456-7',
+  numero: 'FE-1042',
+  fecha: '2026-12-18',
+  vencimiento: '2027-01-17',
+  cufe: null,
+  lineas: [
+    { descripcion: 'Filtros de papel V60 x100', codigo: 'FV60-100', cantidad: 10, valor_unitario: 18000, subtotal: 180000, iva_porcentaje: 19, dudosa: false },
+    { descripcion: 'Prensa francesa Hario 350 ml', codigo: 'HAR-350', cantidad: 4, valor_unitario: 52000, subtotal: 208000, iva_porcentaje: 19, dudosa: false },
+    { descripcion: 'Molino manual Timemore C3', codigo: 'TM-C3', cantidad: 2, valor_unitario: 230000, subtotal: 460000, iva_porcentaje: 19, dudosa: true },
+    { descripcion: 'Flete Pitalito', codigo: null, cantidad: 1, valor_unitario: 25000, subtotal: 25000, iva_porcentaje: 0, dudosa: false },
+  ],
+  subtotal: 873000,
+  iva: 161120,
+  total: 1034120,
+  dudosos: [],
+  aviso: null,
+};
+
 // Solo pruebas: respuestas forzadas (cortada, rechazada...) que se devuelven
 // en orden antes de las normales.
 const forzadas = [];
@@ -58,7 +81,7 @@ export function forzarRespuesta(respuesta) {
 
 /** Lectura de ejemplo por tipo, ya como objeto (para pruebas). */
 export function lecturaDeEjemplo(tipo) {
-  return structuredClone(tipo === 'accesorio' ? ACCESORIO : CAFE);
+  return structuredClone(tipo === 'factura' ? FACTURA : tipo === 'accesorio' ? ACCESORIO : CAFE);
 }
 
 /** Imita la respuesta de messages.create() con salida estructurada: el JSON va como texto. */

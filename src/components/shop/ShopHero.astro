@@ -403,14 +403,16 @@ const beans = [
   .shop-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
+    gap: var(--space-5);
     align-items: center;
     max-width: 1400px;
     margin: 0 auto;
-    padding: var(--space-8) 1.25rem var(--space-6);
+    /* En celular sin relleno lateral propio: main.container ya da el margen,
+       y así el texto queda alineado con el catálogo y cabe en menos renglones */
+    padding: var(--space-6) 0 var(--space-4);
   }
   @media (min-width: 768px) {
-    .shop-hero { padding-top: var(--space-10); gap: var(--space-8); }
+    .shop-hero { padding: var(--space-10) 1.25rem var(--space-6); gap: var(--space-8); }
   }
   @media (min-width: 1024px) {
     .shop-hero {
@@ -444,26 +446,29 @@ const beans = [
 
   /* ── Escena ───────────────────────────────────────────────────────────── */
   .shelf {
-    /* Medidas de la repisa: la cenefa cuelga del canto y la bolsa se apoya
-       en la mitad de la cara de arriba. Todo se calcula desde abajo. */
+    /* Medidas de la repisa: la bolsa se apoya en la mitad de la cara de
+       arriba y la cenefa cuelga del canto. La repisa se ancla al alto del
+       dibujo (viewBox 220 x 320) contado desde arriba, así la cenefa puede
+       crecer a dos renglones sin mover nada. --tag-h es su alto mínimo. */
+    --pad-t: 1.5rem;
     --pad-b: 1.25rem;
-    --tag-h: 3.4rem;
+    --tag-h: 3.2rem;
     --edge-h: 1.25rem;
     --top-h: .75rem;
     --bag-w: min(40vw, 9.75rem);
-    --edge-top: calc(var(--pad-b) + var(--tag-h) + .25rem);
+    --art-h: calc(var(--bag-w) * 320 / 220);
 
     position: relative;
     isolation: isolate;
     /* En celular la escena va a sangre, de borde a borde de la pantalla */
     margin-inline: calc(50% - 50vw);
-    padding: 2rem .75rem var(--pad-b);
+    padding: var(--pad-t) .75rem var(--pad-b);
   }
   @media (min-width: 480px) {
-    .shelf { --bag-w: 10.5rem; padding-top: 2.5rem; }
+    .shelf { --bag-w: 10.5rem; --pad-t: 2rem; }
   }
   @media (min-width: 768px) {
-    .shelf { --bag-w: 12rem; --tag-h: 3.6rem; margin-inline: 0; padding-top: 3rem; }
+    .shelf { --bag-w: 12rem; --tag-h: 3.6rem; --pad-t: 3rem; margin-inline: 0; }
   }
   @media (min-width: 1024px) {
     .shelf { --bag-w: clamp(9.75rem, 15.5vw, 14rem); }
@@ -473,7 +478,7 @@ const beans = [
     .shelf[data-count="3"] { --bag-w: 9.75rem; }
   }
   @media (min-width: 1024px) {
-    .shelf[data-count="3"] { --bag-w: clamp(8.5rem, 11vw, 10.5rem); }
+    .shelf[data-count="3"] { --bag-w: clamp(7.75rem, 10.5vw, 10.5rem); }
   }
 
   /* Pared de estuco: más clara arriba a la izquierda, de donde viene la luz */
@@ -572,7 +577,7 @@ const beans = [
     z-index: -2;
     left: 3.5%;
     right: 3.5%;
-    bottom: calc(var(--edge-top) - var(--edge-h));
+    top: calc(var(--pad-t) + var(--art-h) - var(--top-h) / 2);
     height: calc(var(--edge-h) + var(--top-h));
   }
   /* Cara de arriba: más oscura al fondo, contra la pared */
@@ -670,19 +675,20 @@ const beans = [
     padding: 0;
     display: flex;
     justify-content: center;
-    align-items: flex-end;
+    align-items: stretch;
     gap: clamp(.75rem, 3vw, 2.25rem);
   }
   .shelf__item {
     flex: 0 1 var(--bag-w);
     min-width: 0;
+    display: grid;
     perspective: 700px;
   }
 
   .bag {
     position: relative;
     display: grid;
-    grid-template-rows: auto var(--tag-h);
+    grid-template-rows: auto minmax(var(--tag-h), 1fr);
     row-gap: .625rem;
     color: var(--espresso);
     text-decoration: none;
@@ -711,7 +717,10 @@ const beans = [
     position: absolute;
     left: 4%;
     right: -6%;
-    top: calc(100% - var(--tag-h) - .625rem - 7px);
+    /* Pegada a la base del dibujo: usa la celda de la bolsa como contenedor */
+    grid-row: 1;
+    grid-column: 1;
+    bottom: -5px;
     height: 12px;
     border-radius: 50%;
     background: radial-gradient(closest-side, rgba(var(--espresso-rgb), .42), transparent);
@@ -764,7 +773,9 @@ const beans = [
   .bag__tag {
     position: relative;
     display: grid;
-    align-content: center;
+    /* Arriba y no al centro: si otra cenefa tiene el nombre en dos renglones,
+       los nombres siguen alineados */
+    align-content: start;
     gap: .1rem;
     padding: .45rem .7rem .5rem;
     background: var(--card);
@@ -792,7 +803,7 @@ const beans = [
   }
   .tag__name {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: .4rem;
     font-size: .8125rem;
@@ -801,14 +812,20 @@ const beans = [
     color: var(--espresso);
     min-width: 0;
   }
+  /* Hasta dos renglones; lo que pase de ahí se corta con puntos suspensivos */
   .tag__text {
     min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
   :global(.tag__arrow) {
     flex: none;
+    /* Centrada con el primer renglón del nombre */
+    margin-top: .1em;
     color: var(--caramel-deep);
     transition: transform var(--dur) var(--ease);
   }

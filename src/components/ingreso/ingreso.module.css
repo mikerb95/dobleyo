@@ -2313,3 +2313,51 @@
     transform: none;
   }
 }
+
+/* ── Colores forzados (alto contraste de Windows) ───────────────────────────
+   Sin fondos ni sombras: las superficies llevan borde, la sección activa toma
+   los colores de selección del sistema y los medidores, el color del texto. */
+
+@media (forced-colors: active) {
+  .summary,
+  .similar,
+  .similarItem,
+  .ticket,
+  .recap,
+  .recapNote,
+  .margin,
+  .marginBar,
+  .badge,
+  .badgeOk {
+    border: 1px solid CanvasText;
+  }
+
+  .camera,
+  .aiBtn {
+    border: 2px solid ButtonText;
+  }
+
+  .foot {
+    border-top: 1px solid CanvasText;
+  }
+
+  .secChip[data-activa] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+
+  .statusDot,
+  .meter span,
+  .marginBar span {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .meter span[data-usada] {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}

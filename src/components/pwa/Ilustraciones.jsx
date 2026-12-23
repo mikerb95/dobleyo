@@ -136,6 +136,27 @@ export function IlustracionFicha({ className }) {
   );
 }
 
+/** Factura de proveedor: tirilla con borde dentado, renglones de productos y total. */
+export function IlustracionFactura({ className }) {
+  return (
+    <svg className={`${s.ilu} ${className ?? ""}`} viewBox="0 0 120 150" aria-hidden="true" focusable="false">
+      <Sombra rx={36} />
+      <path className={s.iluKraft} d="M30 18h58v112H30z" transform="rotate(4 59 74)" />
+      <path className={s.iluPaper} d={`M26 12h62v114${"l-3.1 4l-3.1 -4".repeat(10)}z`} />
+      <path className={s.iluThick} d="M36 26h26" />
+      <path className={s.iluFine} d="M36 33h18M70 26h10M70 33h10" />
+      <path className={s.iluFine} d="M34 42h46" />
+      <path className={s.iluLine} d="M36 51h22M36 61h16M36 71h24M36 81h14" />
+      <path className={s.iluFine} d="M68 51h12M70 61h10M66 71h14M72 81h8" />
+      <path className={s.iluHatch} d="M34 90h46" />
+      <path className={s.iluThick} d="M36 101h12M64 101h16" />
+      <path className={s.iluFine} d="M36 110h30M36 116h22" />
+      <circle className={s.iluCream} cx="74" cy="114" r="7" />
+      <path className={s.iluLine} d="M70.6 114.2l2.4 2.4 4.4-5" />
+    </svg>
+  );
+}
+
 /** Grano que gira mientras carga. */
 export function GranoCargando({ etiqueta = "Cargando" }) {
   return (

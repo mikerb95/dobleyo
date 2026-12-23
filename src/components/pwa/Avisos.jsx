@@ -73,6 +73,23 @@ export function Avisos({ children }) {
 function Toast({ tono, titulo, texto, accion, duracion, saliendo, onCerrar }) {
   const [pausa, setPausa] = useState(false);
   const urgente = tono === "error" || tono === "red";
+
+  // El cierre va con un temporizador, no con el fin de la animación de la
+  // barra: con movimiento reducido, styles.css acorta toda animación a 0,01 ms
+  // con !important y el aviso se cerraría apenas sale. Pausado (dedo o foco
+  // encima) guarda lo que le queda.
+  const cerrarRef = useRef(onCerrar);
+  cerrarRef.current = onCerrar;
+  const restante = useRef(duracion);
+  useEffect(() => {
+    if (!(duracion > 0) || saliendo || pausa) return undefined;
+    const inicio = Date.now();
+    const t = window.setTimeout(() => cerrarRef.current(), restante.current);
+    return () => {
+      window.clearTimeout(t);
+      restante.current = Math.max(0, restante.current - (Date.now() - inicio));
+    };
+  }, [duracion, saliendo, pausa]);
   return (
     <div
       className={s.toast}
@@ -110,7 +127,6 @@ function Toast({ tono, titulo, texto, accion, duracion, saliendo, onCerrar }) {
         <span
           className={s.toastTimer}
           style={{ animationDuration: `${duracion}ms`, animationPlayState: pausa ? "paused" : "running" }}
-          onAnimationEnd={onCerrar}
           aria-hidden="true"
         />
       )}

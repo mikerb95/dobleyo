@@ -11,6 +11,7 @@ import { recordCost, consumeSupply } from './costService.js';
 import { logger } from '../logger.js';
 import { lotFromCheckNumber, PRELABELED_NOTE } from './workflowService.js';
 import { scheduleStockSync } from './mlStock.js';
+import { packagedProductFields } from '../utils/lotLabels.js';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -442,11 +443,16 @@ export async function createPackaging({ roastedStorageId, acidity, body, balance
     if (addToInventory === true) {
       const suffix = crypto.randomBytes(3).toString('hex');
       productId = `CAFE-${roastedInfo.lot_id || 'GEN'}-${packageSize.replace(/[^a-zA-Z0-9-]/g, '')}-${suffix}`.substring(0, 50);
-      const presentationLabel = presentation === 'GRANO' ? 'Grano' : `Molido ${grindSize ?? ''}`.trim();
-      const productName = `Café ${roastedInfo.lot_id || 'Premium'} - ${packageSize} (${presentationLabel})`;
-      const roastLevel = roastedInfo.roast_level || 'medium';
-      const origin = roastedInfo.region || 'Colombia';
-      const harvestProcess = roastedInfo.process || null;
+      // Nombre y datos legibles ("Huila Bourbon", "Lavado", "Medio"), no los
+      // códigos del lote: el producto puede terminar en la tienda tal cual.
+      const { name: productName, origin, process: harvestProcess, roast: roastLevel } = packagedProductFields({
+        region: roastedInfo.region,
+        variety: roastedInfo.variety,
+        process: roastedInfo.process,
+        roastLevel: roastedInfo.roast_level,
+        presentation,
+        grindSize,
+      });
       // A granel la unidad de stock es 1 kg; en bolsa, el peso nominal en gramos.
       const weightUnit = packageSize === 'bulk' ? 'kg' : 'g';
       const weightValue = packageSize === 'bulk' ? 1 : packageSize === '1kg' ? 1000 : parseInt(packageSize, 10);

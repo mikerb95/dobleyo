@@ -66,3 +66,33 @@ export const FichaAccesorio = z.object({
 });
 
 export const ESQUEMAS = { cafe: FichaCafe, accesorio: FichaAccesorio };
+
+// Factura de un proveedor con varios productos. Los valores van en pesos y
+// antes de IVA: el costo de cada producto se guarda sin IVA. Las cuentas
+// (subtotales que faltan, costo por unidad, totales) se hacen en código
+// (normalizarFactura.js), no en el modelo.
+const LineaFactura = z.object({
+  descripcion: z.string(),
+  codigo: texto().describe('Referencia o código del producto en la factura'),
+  cantidad: z.number().nullable(),
+  valor_unitario: z.number().nullable().describe('En pesos, antes de IVA'),
+  subtotal: z.number().nullable().describe('Cantidad por valor unitario menos descuentos, antes de IVA'),
+  iva_porcentaje: z.number().nullable().describe('19, 5 o 0'),
+  dudosa: z.boolean().describe('true si algún dato de la línea se leyó con dificultad'),
+});
+
+export const FacturaProveedor = z.object({
+  es_factura_valida: z.boolean().describe('false si no es una factura de compra de un proveedor'),
+  proveedor_nombre: texto(),
+  proveedor_nit: texto().describe('Tal como aparece, con el dígito de verificación si lo trae'),
+  numero: texto().describe('Número de la factura con su prefijo'),
+  fecha: texto().describe('Fecha de expedición, AAAA-MM-DD'),
+  vencimiento: texto().describe('AAAA-MM-DD'),
+  cufe: texto(),
+  lineas: z.array(LineaFactura),
+  subtotal: z.number().nullable().describe('Antes de IVA'),
+  iva: z.number().nullable(),
+  total: z.number().nullable().describe('Total a pagar'),
+  dudosos: z.array(z.string()).describe('Campos del encabezado que se leyeron con duda'),
+  aviso: texto().describe('Problema con la factura o la imagen, en una frase; null si no hay'),
+});

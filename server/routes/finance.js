@@ -179,9 +179,11 @@ financeRouter.get('/purchase-invoices', requireRole('admin'), async (req, res) =
     const { rows } = await query(`
       SELECT pi.id, pi.invoice_number, pi.supplier_invoice_number, pi.invoice_date, pi.due_date,
              pi.state, pi.total_amount, pi.amount_paid, pi.amount_due, pi.notes,
-             u.name AS caficultor_name, u.email AS caficultor_email
+             u.name AS caficultor_name, u.email AS caficultor_email,
+             ps.name AS supplier_name
       FROM purchase_invoices pi
       LEFT JOIN users u ON u.id = pi.caficultor_id
+      LEFT JOIN product_suppliers ps ON ps.id = pi.supplier_id
       ${where} ORDER BY pi.invoice_date DESC LIMIT ? OFFSET ?
     `, params);
     const { rows: countRows } = await query(

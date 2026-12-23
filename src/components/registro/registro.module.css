@@ -1394,3 +1394,46 @@ textarea.textInput {
     transition: none;
   }
 }
+
+/* ── Colores forzados (alto contraste de Windows) ───────────────────────────
+   Sin fondos ni sombras: las superficies llevan borde y lo elegido (opción,
+   atajo, forma de pago, avance) toma los colores de selección del sistema. */
+
+@media (forced-colors: active) {
+  .ticket,
+  .notice,
+  .install,
+  .lotCode,
+  .segment,
+  .progress {
+    border: 1px solid CanvasText;
+  }
+
+  .installBtn {
+    border: 2px solid ButtonText;
+  }
+
+  .foot {
+    border-top: 1px solid CanvasText;
+  }
+
+  .option[data-on] .optionMark,
+  .quickBtn[data-on],
+  .segmentBtn[data-on],
+  .progress span {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+
+  .progress span::after {
+    display: none;
+  }
+
+  .fill span,
+  .taskUrgency i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

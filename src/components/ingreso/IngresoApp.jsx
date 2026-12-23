@@ -21,11 +21,14 @@ import { Selector } from "../pwa/Selectores.jsx";
 import { GranoCargando, IlustracionBolsa, IlustracionFicha, IlustracionGotero, Sello } from "../pwa/Ilustraciones.jsx";
 import { reducirFoto } from "./imagen.js";
 import { SECCIONES, aEnvio, aFormulario, formatoPesos, formularioVacio, margen } from "./campos.js";
+import {
+  Barra, CheckDibujado, Cronometro, ErrorApi, MAX_BYTES, MedidorFotos, Opcion,
+  conPuntos, desplazamiento, enviarJson, llamar, pad2, unidades,
+} from "./comun.jsx";
 import k from "../pwa/pwa.module.css";
 import s from "./ingreso.module.css";
 
 const BORRADOR = "dy-ingreso:borrador";
-const MAX_BYTES = 4 * 1024 * 1024;
 // "Redactar con IA" reescribe los textos; los nombres solo los llena si están vacíos.
 const TEXTOS_IA = ["description", "description_en", "meta_description"];
 const NOMBRES_IA = ["name", "name_en"];
@@ -42,32 +45,6 @@ const OBLIGATORIOS = {
   name: { mensaje: "Escriba el nombre del producto.", corto: "el nombre" },
   price: { mensaje: "Escriba el precio de venta.", corto: "el precio de venta" },
 };
-const pad2 = (n) => String(n).padStart(2, "0");
-
-class ErrorApi extends Error {
-  constructor(message, { sesion = false } = {}) {
-    super(message);
-    this.sesion = sesion;
-  }
-}
-
-async function llamar(path, init = {}) {
-  let res;
-  try {
-    res = await fetchWithSession(`/api/ingreso${path}`, { ...init, headers: { Accept: "application/json", ...init.headers } });
-  } catch {
-    throw new ErrorApi("No hay conexión con el servidor. Revise su internet e intente de nuevo.");
-  }
-  let json = null;
-  try { json = await res.json(); } catch { /* sin cuerpo */ }
-  if (res.status === 401) throw new ErrorApi("Su sesión se cerró. Vuelva a ingresar; lo que lleva escrito se conserva en esta ventana.", { sesion: true });
-  if (!res.ok || json?.success !== true) throw new ErrorApi(json?.error || `El servidor respondió con un error (${res.status}).`);
-  return json.data;
-}
-
-const enviarJson = (path, body) =>
-  llamar(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
 function useSesion() {
   const [estado, setEstado] = useState("cargando");
   useEffect(() => {
@@ -145,47 +122,7 @@ function validar(form) {
   return e;
 }
 
-const unidades = (n) => `${n} ${Number(n) === 1 ? "unidad" : "unidades"}`;
-const conPuntos = (digitos) => (digitos === "" || digitos == null ? "" : Number(String(digitos).replace(/[^\d]/g, "")).toLocaleString("es-CO"));
-
 // ── Piezas ───────────────────────────────────────────────────────────────
-
-function Barra({ titulo, subtitulo, onAtras, extra }) {
-  return (
-    <header className={k.top}>
-      <div className={k.topRow}>
-        {onAtras ? (
-          <button type="button" className={k.iconBtn} onClick={onAtras} aria-label="Atrás">
-            <Icon name="back" />
-          </button>
-        ) : (
-          <span className={k.iconSpacer} />
-        )}
-        <div className={k.topTitle} data-titulo tabIndex={-1}>
-          <span>{titulo}</span>
-          {subtitulo && <small>{subtitulo}</small>}
-        </div>
-        <a className={k.iconBtn} href="/admin/inventario" aria-label="Ir al inventario del panel">
-          <Icon name="grid" size={22} />
-        </a>
-      </div>
-      {extra}
-    </header>
-  );
-}
-
-function Opcion({ icon, label, hint, onClick, disabled }) {
-  return (
-    <button type="button" className={s.row} onClick={onClick} disabled={disabled}>
-      <span className={s.rowIcon}><Icon name={icon} /></span>
-      <span className={s.rowText}>
-        <span className={s.rowLabel}>{label}</span>
-        {hint && <span className={s.rowHint}>{hint}</span>}
-      </span>
-      <Icon name="chevron" size={20} className={s.rowChevron} />
-    </button>
-  );
-}
 
 /** Franja con el estado de la IA y las fotos de hoy. */
 function EstadoIa({ ia, fotos }) {
@@ -210,18 +147,6 @@ function EstadoIa({ ia, fotos }) {
             : "La lectura con IA no está configurada. Puede llenar los productos a mano."}
       </p>
       {ia.simulada && <p className={s.status} data-estado="prueba"><Icon name="info" size={16} /> Modo de prueba: la IA responde con datos de ejemplo, sin costo.</p>}
-    </div>
-  );
-}
-
-/** Fotos con IA de hoy: una marca por foto, las usadas apagadas. */
-function MedidorFotos({ fotos }) {
-  if (!fotos || fotos.limite > 60) return null;
-  return (
-    <div className={s.meter} aria-hidden="true">
-      {Array.from({ length: fotos.limite }, (_, i) => (
-        <span key={i} data-usada={i >= fotos.restantes || undefined} />
-      ))}
     </div>
   );
 }
@@ -500,7 +425,7 @@ function NavSecciones({ secciones, form, dudosos, errores }) {
               aria-current={i === activa ? "true" : undefined}
               onClick={() => {
                 setActiva(i);
-                document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: desplazamiento(), block: "start" });
               }}
             >
               {marca && <span className={s.secDot} data-marca={marca} aria-hidden="true" />}
@@ -511,25 +436,6 @@ function NavSecciones({ secciones, form, dudosos, errores }) {
         })}
       </div>
     </nav>
-  );
-}
-
-function Cronometro() {
-  const [seg, setSeg] = useState(0);
-  useEffect(() => {
-    const t = window.setInterval(() => setSeg((n) => n + 1), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  return <span className={s.elapsed}>{seg} s</span>;
-}
-
-/** Marca de verificación que se dibuja al entrar. */
-function CheckDibujado() {
-  return (
-    <svg className={s.check} viewBox="0 0 52 52" aria-hidden="true" focusable="false">
-      <circle cx="26" cy="26" r="23" />
-      <path d="M15 27l7.5 7.5L38 18.5" />
-    </svg>
   );
 }
 
@@ -793,7 +699,7 @@ function Ingreso() {
   function irAlCampo(campo) {
     const el = document.getElementById(`f-${campo}`);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ behavior: desplazamiento(), block: "center" });
     el.focus({ preventScroll: true });
   }
 

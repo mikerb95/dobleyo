@@ -15,6 +15,10 @@
 // - Además, tope de lecturas con FOTO por día para toda la empresa
 //   (INGRESO_FOTOS_POR_DIA, 30 por defecto). Se cuentan en el mismo registro
 //   de consumo: las llamadas de fotos llevan el id `ingreso:imagen:<huella>`.
+//
+// Las facturas de proveedor (tipo "factura") pasan por el mismo camino: una
+// llamada por factura, misma caché (en su propia tabla), mismos topes. El XML
+// de la factura electrónica (o su .zip) se lee sin IA, en facturaXml.js.
 
 import { createHash } from 'crypto';
 import Anthropic from '@anthropic-ai/sdk';
@@ -25,10 +29,12 @@ import { MODELO, costoUsd, sumarUso, USO_CERO } from '../asistente/costo.js';
 import * as consumo from '../asistente/consumo.js';
 import { hoy } from '../asistente/herramientas/comun.js';
 import * as topes from '../asistente/topes.js';
-import { ESQUEMAS } from './esquemas.js';
-import { SISTEMA, instruccion } from './prompt.js';
+import { ESQUEMAS, FacturaProveedor } from './esquemas.js';
+import { SISTEMA, instruccion, instruccionFactura } from './prompt.js';
 import { lectorFalso } from './falso.js';
 import { borradorDesdeLectura, camposComoTexto } from './normalizar.js';
+import { borradorFactura } from './normalizarFactura.js';
+import { ErrorFacturaXml, facturaDesdeXml, xmlDelZip } from './facturaXml.js';
 
 export class ErrorIngreso extends Error {
   constructor(status, mensaje) {
@@ -39,6 +45,9 @@ export class ErrorIngreso extends Error {
 
 export const TIPOS = ['cafe', 'accesorio'];
 export const IMAGENES = ['image/jpeg', 'image/png', 'image/webp'];
+// Factura electrónica: el XML o el .zip que manda el proveedor (solo facturas).
+export const XMLS = ['application/xml', 'text/xml'];
+export const ZIPS = ['application/zip', 'application/x-zip-compressed'];
 export const MAX_BYTES = 4 * 1024 * 1024; // Vercel corta el cuerpo en 4,5 MB
 const MAX_PAGINAS_ESCANEADAS = 4;
 const MAX_CARACTERES_TEXTO = 24_000;
@@ -103,8 +112,14 @@ function caracteresUtiles(texto) {
 /**
  * Arma los bloques del mensaje a partir de lo que mandó el celular.
  * entrada: { contentType, buffer } (foto o PDF) | { texto } | { campos }
+ * En facturas: foto, PDF, XML o .zip (estos dos sin bloques: se leen sin IA).
  */
 export async function prepararMaterial(tipo, entrada) {
+  const factura = tipo === 'factura';
+  const que = factura ? 'la factura' : 'la ficha';
+  if (factura && (entrada.campos || entrada.texto != null)) {
+    throw new ErrorIngreso(400, 'Suba la foto, el PDF o el XML de la factura.');
+  }
   if (entrada.campos) {
     const texto = camposComoTexto(tipo, entrada.campos);
     if (!texto) throw new ErrorIngreso(422, 'Llene al menos algunos datos antes de pedir los textos.');
@@ -123,6 +138,17 @@ export async function prepararMaterial(tipo, entrada) {
   if (buffer.length > MAX_BYTES) throw new ErrorIngreso(413, 'El archivo pesa más de 4 MB. Tome la foto de nuevo o suba un PDF más liviano.');
   const huella = huellaDe(buffer);
 
+  if (factura && (XMLS.includes(contentType) || ZIPS.includes(contentType))) {
+    let xml;
+    try {
+      xml = ZIPS.includes(contentType) ? xmlDelZip(buffer) : buffer.toString('utf8');
+    } catch (err) {
+      if (err instanceof ErrorFacturaXml) throw new ErrorIngreso(422, err.message);
+      throw err;
+    }
+    return { fuente: 'xml', huella, xml };
+  }
+
   if (IMAGENES.includes(contentType)) {
     return {
       fuente: 'imagen',
@@ -137,16 +163,18 @@ export async function prepararMaterial(tipo, entrada) {
       pdf = await leerPdf(buffer);
     } catch (err) {
       logger.warn({ err: err.message }, '[ingreso] PDF ilegible');
-      throw new ErrorIngreso(422, 'No se pudo abrir el PDF. Pruebe con una foto de la ficha.');
+      throw new ErrorIngreso(422, `No se pudo abrir el PDF. Pruebe con una foto de ${que}.`);
     }
     if (caracteresUtiles(pdf.texto) >= MIN_CARACTERES_PDF) {
       if (pdf.texto.length > MAX_CARACTERES_TEXTO) {
-        throw new ErrorIngreso(422, 'El PDF es muy largo para una ficha. Suba solo la página de la ficha técnica.');
+        throw new ErrorIngreso(422, factura
+          ? 'El PDF es muy largo para una factura. Suba solo las páginas de la factura.'
+          : 'El PDF es muy largo para una ficha. Suba solo la página de la ficha técnica.');
       }
       return { fuente: 'pdf', huella, bloques: [{ type: 'text', text: `<documento>\n${pdf.texto}\n</documento>` }] };
     }
     if (pdf.paginas > MAX_PAGINAS_ESCANEADAS) {
-      throw new ErrorIngreso(422, `El PDF tiene ${pdf.paginas} páginas escaneadas. Suba solo la página de la ficha o tómele una foto.`);
+      throw new ErrorIngreso(422, `El PDF tiene ${pdf.paginas} páginas escaneadas. Suba solo ${factura ? 'las páginas de la factura' : 'la página de la ficha'} o tómele una foto.`);
     }
     return {
       fuente: 'pdf',
@@ -155,20 +183,28 @@ export async function prepararMaterial(tipo, entrada) {
     };
   }
 
-  throw new ErrorIngreso(415, 'Ese tipo de archivo no se puede leer. Use una foto (JPG, PNG o WebP) o un PDF.');
+  throw new ErrorIngreso(415, factura
+    ? 'Ese tipo de archivo no se puede leer. Use una foto, un PDF, el XML de la factura electrónica o su .zip.'
+    : 'Ese tipo de archivo no se puede leer. Use una foto (JPG, PNG o WebP) o un PDF.');
 }
 
 // Formato de salida por tipo (JSON Schema + validación con zod) y versión de
 // lo que se le pide al modelo. Si cambia el prompt, el esquema o el modelo,
 // cambia la versión y las lecturas guardadas dejan de servir.
-const FORMATOS = Object.fromEntries(TIPOS.map((t) => [t, betaZodOutputFormat(ESQUEMAS[t])]));
+const ESQUEMA = { ...ESQUEMAS, factura: FacturaProveedor };
+const LECTURAS = [...TIPOS, 'factura'];
+const FORMATOS = Object.fromEntries(LECTURAS.map((t) => [t, betaZodOutputFormat(ESQUEMA[t])]));
 const VERSIONES = Object.fromEntries(
-  TIPOS.map((t) => [t, huellaDe(JSON.stringify([MODELO, SISTEMA[t], FORMATOS[t].schema]))]),
+  LECTURAS.map((t) => [t, huellaDe(JSON.stringify([MODELO, SISTEMA[t], FORMATOS[t].schema]))]),
 );
+// Las facturas tienen su propia tabla de caché: la de fichas solo acepta café y accesorio.
+const TABLA_CACHE = { cafe: 'ingreso_analisis', accesorio: 'ingreso_analisis', factura: 'ingreso_facturas_analisis' };
+
+const instruccionDe = (tipo, fuente) => (tipo === 'factura' ? instruccionFactura(fuente) : instruccion(fuente));
 
 /** Clave de la caché: versión de las instrucciones + material. */
 export function claveDeCache(tipo, material) {
-  return huellaDe(`${VERSIONES[tipo]}\n${instruccion(material.fuente)}\n${material.huella}`);
+  return huellaDe(`${VERSIONES[tipo]}\n${instruccionDe(tipo, material.fuente)}\n${material.huella}`);
 }
 
 let cliente = null;
@@ -186,7 +222,7 @@ async function llamarModelo(tipo, material, modo) {
     model: MODELO,
     max_tokens: 8000,
     system: [{ type: 'text', text: SISTEMA[tipo], cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: [...material.bloques, { type: 'text', text: instruccion(material.fuente) }] }],
+    messages: [{ role: 'user', content: [...material.bloques, { type: 'text', text: instruccionDe(tipo, material.fuente) }] }],
     // Leer una ficha no pide razonar mucho: esfuerzo bajo, menos tokens.
     thinking: { type: 'adaptive' },
     output_config: { effort: 'low', format: FORMATOS[tipo] },
@@ -200,10 +236,12 @@ async function llamarModelo(tipo, material, modo) {
 
 /** Lectura cruda guardada (validada otra vez con el esquema), o null. */
 async function desdeCache(clave, tipo) {
-  const { rows } = await query('SELECT resultado FROM ingreso_analisis WHERE huella = ? AND tipo = ?', [clave, tipo]);
+  const { rows } = tipo === 'factura'
+    ? await query('SELECT resultado FROM ingreso_facturas_analisis WHERE huella = ?', [clave])
+    : await query('SELECT resultado FROM ingreso_analisis WHERE huella = ? AND tipo = ?', [clave, tipo]);
   if (!rows.length) return null;
   try {
-    const r = ESQUEMAS[tipo].safeParse(JSON.parse(rows[0].resultado));
+    const r = ESQUEMA[tipo].safeParse(JSON.parse(rows[0].resultado));
     return r.success ? r.data : null;
   } catch {
     return null;
@@ -218,19 +256,22 @@ function resultadoDe(tipo, lectura) {
 }
 
 /**
- * Lee la ficha y devuelve el borrador del formulario:
- * { valido, aviso, borrador, dudosos, fuente, desdeCache, costoUsd }
+ * Lectura con el modelo (o desde la caché), con los topes de fotos y de gasto:
+ * { lectura, desdeCache, costo }. La comparten fichas y facturas.
  */
-export async function leerFicha({ usuarioId, tipo, entrada }) {
-  if (!TIPOS.includes(tipo)) throw new ErrorIngreso(400, 'Tipo de producto no válido.');
-  const material = await prepararMaterial(tipo, entrada);
+async function leerConIa(tipo, material, usuarioId) {
   const clave = claveDeCache(tipo, material);
+  const sobre = tipo === 'factura' ? 'escriba los datos en Finanzas' : 'llene el formulario a mano';
 
   const guardada = await desdeCache(clave, tipo);
-  if (guardada) return { ...resultadoDe(tipo, guardada), fuente: material.fuente, desdeCache: true, costoUsd: 0 };
+  if (guardada) return { lectura: guardada, desdeCache: true, costo: 0 };
 
   const modo = modoDelLector();
-  if (!modo) throw new ErrorIngreso(503, 'La lectura con IA no está configurada todavía. Puede llenar el formulario a mano.');
+  if (!modo) {
+    throw new ErrorIngreso(503, tipo === 'factura'
+      ? 'La lectura con IA no está configurada todavía. Suba el XML de la factura electrónica: se lee sin IA.'
+      : 'La lectura con IA no está configurada todavía. Puede llenar el formulario a mano.');
+  }
 
   if (material.fuente === 'imagen') {
     let fotos;
@@ -238,10 +279,14 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
       fotos = await estadoDeFotos();
     } catch (err) {
       logger.error({ err }, '[ingreso] No se pudo contar las fotos de hoy');
-      throw new ErrorIngreso(503, 'No se pudo verificar el límite de fotos de hoy. Intente más tarde, escriba los datos o llene a mano.');
+      throw new ErrorIngreso(503, tipo === 'factura'
+        ? 'No se pudo verificar el límite de fotos de hoy. Intente más tarde o suba el PDF o el XML de la factura.'
+        : 'No se pudo verificar el límite de fotos de hoy. Intente más tarde, escriba los datos o llene a mano.');
     }
     if (fotos.restantes <= 0) {
-      throw new ErrorIngreso(429, `Ya se usaron las ${fotos.limite} fotos con IA de hoy. Puede escribir o dictar los datos, subir un PDF o llenar a mano. Mañana vuelven a estar disponibles.`);
+      throw new ErrorIngreso(429, tipo === 'factura'
+        ? `Ya se usaron las ${fotos.limite} fotos con IA de hoy. Puede subir el PDF o el XML de la factura. Mañana vuelven a estar disponibles.`
+        : `Ya se usaron las ${fotos.limite} fotos con IA de hoy. Puede escribir o dictar los datos, subir un PDF o llenar a mano. Mañana vuelven a estar disponibles.`);
     }
   }
 
@@ -250,9 +295,13 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
     restante = await topes.restante(usuarioId);
   } catch (err) {
     logger.error({ err }, '[ingreso] No se pudo leer el tope de gasto');
-    throw new ErrorIngreso(503, 'No se pudo verificar el tope de gasto de la IA. Intente más tarde o llene a mano.');
+    throw new ErrorIngreso(503, `No se pudo verificar el tope de gasto de la IA. Intente más tarde o ${sobre}.`);
   }
-  if (restante <= 0) throw new ErrorIngreso(429, 'Se alcanzó el tope de gasto de IA de hoy. Puede llenar el formulario a mano.');
+  if (restante <= 0) {
+    throw new ErrorIngreso(429, tipo === 'factura'
+      ? 'Se alcanzó el tope de gasto de IA de hoy. Puede subir el XML de la factura electrónica, que se lee sin IA.'
+      : 'Se alcanzó el tope de gasto de IA de hoy. Puede llenar el formulario a mano.');
+  }
 
   let msg;
   try {
@@ -273,8 +322,12 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
     .catch((err) => logger.error({ err }, '[ingreso] No se pudo registrar el consumo'));
 
   const incompleta = 'La respuesta de la IA llegó incompleta. Intente de nuevo.';
-  if (msg.stop_reason === 'refusal') throw new ErrorIngreso(422, 'La IA no pudo procesar este material. Llene el formulario a mano.');
-  if (msg.stop_reason === 'max_tokens') throw new ErrorIngreso(502, incompleta);
+  if (msg.stop_reason === 'refusal') throw new ErrorIngreso(422, `La IA no pudo procesar este material. ${sobre[0].toUpperCase()}${sobre.slice(1)}.`);
+  if (msg.stop_reason === 'max_tokens') {
+    throw new ErrorIngreso(502, tipo === 'factura'
+      ? 'La factura es muy larga para leerla de una vez. Suba el XML de la factura electrónica o regístrela en Finanzas.'
+      : incompleta);
+  }
 
   let lectura;
   try {
@@ -285,11 +338,61 @@ export async function leerFicha({ usuarioId, tipo, entrada }) {
     throw new ErrorIngreso(502, incompleta);
   }
 
-  await query(
-    `INSERT OR REPLACE INTO ingreso_analisis (huella, tipo, fuente, modelo, resultado, costo_usd, usuario_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [clave, tipo, material.fuente, modelo, JSON.stringify(lectura), costo, usuarioId],
-  ).catch((err) => logger.warn({ err: err.message }, '[ingreso] No se pudo guardar la lectura en caché'));
+  const guardar = tipo === 'factura'
+    ? query(
+      `INSERT OR REPLACE INTO ingreso_facturas_analisis (huella, fuente, modelo, resultado, costo_usd, usuario_id)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [clave, material.fuente, modelo, JSON.stringify(lectura), costo, usuarioId],
+    )
+    : query(
+      `INSERT OR REPLACE INTO ingreso_analisis (huella, tipo, fuente, modelo, resultado, costo_usd, usuario_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [clave, tipo, material.fuente, modelo, JSON.stringify(lectura), costo, usuarioId],
+    );
+  await guardar.catch((err) => logger.warn({ err: err.message }, '[ingreso] No se pudo guardar la lectura en caché'));
 
-  return { ...resultadoDe(tipo, lectura), fuente: material.fuente, desdeCache: false, costoUsd: costo };
+  return { lectura, desdeCache: false, costo };
+}
+
+/**
+ * Lee la ficha y devuelve el borrador del formulario:
+ * { valido, aviso, borrador, dudosos, fuente, desdeCache, costoUsd }
+ */
+export async function leerFicha({ usuarioId, tipo, entrada }) {
+  if (!TIPOS.includes(tipo)) throw new ErrorIngreso(400, 'Tipo de producto no válido.');
+  const material = await prepararMaterial(tipo, entrada);
+  const r = await leerConIa(tipo, material, usuarioId);
+  return { ...resultadoDe(tipo, r.lectura), fuente: material.fuente, desdeCache: r.desdeCache, costoUsd: r.costo };
+}
+
+/** De la lectura de una factura (IA o XML) a lo que recibe el celular. */
+function resultadoFactura(lectura) {
+  if (!lectura.es_factura_valida) {
+    return { valido: false, aviso: lectura.aviso || 'Eso no parece una factura de compra.', factura: null };
+  }
+  const factura = borradorFactura(lectura);
+  if (!factura.lineas.length) {
+    return { valido: false, aviso: 'No se encontraron productos en la factura. Revise que se vea completa.', factura: null };
+  }
+  return { valido: true, aviso: lectura.aviso ?? null, factura };
+}
+
+/**
+ * Lee una factura de proveedor: el XML o el .zip sin IA; la foto o el PDF con
+ * una llamada al modelo. { valido, aviso, factura, fuente, desdeCache, costoUsd }
+ */
+export async function leerFactura({ usuarioId, entrada }) {
+  const material = await prepararMaterial('factura', entrada);
+  if (material.fuente === 'xml') {
+    let lectura;
+    try {
+      lectura = facturaDesdeXml(material.xml);
+    } catch (err) {
+      if (err instanceof ErrorFacturaXml) throw new ErrorIngreso(422, err.message);
+      throw err;
+    }
+    return { ...resultadoFactura(lectura), fuente: 'xml', desdeCache: false, costoUsd: 0 };
+  }
+  const r = await leerConIa('factura', material, usuarioId);
+  return { ...resultadoFactura(r.lectura), fuente: material.fuente, desdeCache: r.desdeCache, costoUsd: r.costo };
 }

@@ -345,20 +345,36 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
   }
 
   /* ── Precio y compra ────────────────────────────────────── */
+  /* Botón debajo del precio, a todo el ancho. Al lado del precio solo desde
+     19rem de card, donde cabe el texto más largo (inglés, con "COP"): así toda
+     la rejilla queda igual. Si aun así un precio no cabe, el botón baja a su
+     renglón (el precio crece 999 veces más: lado a lado, el botón conserva su
+     tamaño y abajo ocupa todo el ancho). */
   .pcard__foot {
     margin-top: auto;
     padding-top: .65rem;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: .6rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
   }
 
   .pcard__price {
     display: flex;
     flex-direction: column;
     gap: .15rem;
-    min-width: 0;
+  }
+
+  @container pcard (min-width: 19rem) {
+    .pcard__foot {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: .55rem .6rem;
+    }
+    .pcard__price { flex: 999 1 auto; }
+    .pcard__buy { flex: 1 0 auto; }
   }
 
   .pcard__amount {
@@ -371,17 +387,22 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
     white-space: nowrap;
   }
 
+  /* Peso y precio por 100 g en dos líneas; en una sola, con punto, solo
+     cuando la card es ancha y siempre cabe (también en inglés, con "COP") */
   .pcard__unit {
     display: flex;
-    flex-wrap: wrap;
-    column-gap: .35rem;
+    flex-direction: column;
     font-size: .72rem;
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
   }
 
   .pcard__per { white-space: nowrap; }
-  .pcard__w + .pcard__per::before { content: "·"; margin-right: .35rem; }
+
+  @container pcard (min-width: 22rem) {
+    .pcard__unit { flex-direction: row; column-gap: .35rem; }
+    .pcard__w + .pcard__per::before { content: "·"; margin-right: .35rem; }
+  }
 
   .pcard__soldout {
     flex-shrink: 0;
@@ -394,7 +415,6 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
   .pcard__buy {
     position: relative;
     z-index: 2;
-    flex-shrink: 0;
     display: grid;
     height: 44px;
     min-width: 7.25rem;
@@ -523,13 +543,27 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
   @container pcard (max-width: 15rem) {
     .pcard__body { padding: .75rem .75rem .8rem; gap: .2rem; }
     .pcard__name { font-size: .92rem; }
-    .pcard__foot { flex-direction: column; align-items: stretch; gap: .55rem; padding-top: .5rem; }
-    .pcard__amount { font-size: 1.08rem; }
-    .pcard__unit { flex-direction: column; }
-    .pcard__w + .pcard__per::before { content: none; }
+    .pcard__foot { padding-top: .5rem; }
+    /* En celulares de 360 px la card mide unos 138 px: "$72,000 COP" no cabe a 1.08rem */
+    .pcard__amount { font-size: clamp(.95rem, 7.4cqi, 1.08rem); }
+    .pcard__per { white-space: normal; }
     .pcard__buy { min-width: 0; }
     .pcard__badge { top: .5rem; left: .5rem; font-size: .68rem; }
     .pcard__fav { top: .3rem; right: .3rem; }
+  }
+
+  /* Foto que vuela al carrito al agregar (la crea productCard.ts en el body,
+     por encima del drawer) */
+  :global(.pcard-fly) {
+    position: fixed;
+    z-index: 1001;
+    margin: 0;
+    object-fit: cover;
+    border-radius: 14px;
+    pointer-events: none;
+    background: var(--linen);
+    box-shadow: 0 26px 50px -18px rgba(var(--espresso-rgb), .5);
+    will-change: transform;
   }
 
   /* ── Hover (solo con mouse) ─────────────────────────────── */

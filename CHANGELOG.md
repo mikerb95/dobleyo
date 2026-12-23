@@ -2,6 +2,49 @@
 
 ---
 
+## 2026-12-23: El empaque crea los productos con nombres legibles y se corrige el café que había quedado con códigos (Agente: Claude)
+
+### Contexto
+Revisando el mostrador de la tienda apareció un café inactivo llamado "Café COL-HUI-1800-BOB-HUM-0885 - 1kg (Grano)", con origen "HUI", proceso "HUM" y tueste "MEDIUM": si se activaba, la bolsa del mostrador mostraba esos códigos. Lo creó el paso de empaque el 2026-07-21 (el inventario verde del lote tiene la nota "Prueba"), que guardaba los códigos del lote tal cual. El usuario pidió corregir el producto y el paso de empaque.
+
+### Cambios
+- **`server/utils/lotLabels.js`** (nuevo): vocabularios de región, variedad, proceso, tueste y molienda (copia de `packages/shared/src/workflow.ts`, que el servidor no puede importar) y `packagedProductFields()`, que arma nombre ("Huila Bourbon"; "Nariño Caturra, molienda media fina" si es molido), origen, proceso y tueste con el vocabulario del catálogo. Un código desconocido se conserva tal cual; sin datos del lote cae a "Café de Colombia" y tueste "Medio".
+- **`server/services/coffeeService.js`**: `createPackaging()` usa `packagedProductFields()` al crear el producto. El id del producto no cambia de formato.
+- **`server/utils/__tests__/lotLabels.test.js`** (nuevo): 7 pruebas.
+- **Datos (Turso)**: el producto `CAFE-COL-HUI-1800-BOB-HUM-0885-1kg-612017` pasa a "Huila Bourbon" (también en inglés), origen Huila, variedad Bourbon, proceso Lavado, tueste Medio, altitud 1.800 m y notas Chocolate y Durazno (Peach en inglés), tomados de la cosecha del lote. Sigue inactivo; precio ($0), stock (14), foto, id y slug sin tocar. Registro en `audit_logs` (id 167, sin usuario, con el antes y el después).
+- **AGENTS.md**: regla en el inventario inicial y el empaque.
+
+### Verificación
+- `npx vitest run` sobre las pruebas nuevas, las de servicios y la integración de costos: 213 de 213.
+- El producto releído después del cambio muestra los valores nuevos y los campos que no se tocaban siguen iguales.
+
+### Pendiente
+- Antes de activarlo: precio, foto y revisar si las 14 bolsas existen de verdad (el lote salió de una prueba del flujo de producción).
+
+---
+
+## 2026-12-23: Apps de celular: movimiento reducido, alto contraste y pruebas de registro (Agente: Claude)
+
+### Contexto
+Pendientes del rediseño de las apps de ingreso y registro que el usuario pidió cerrar: build de producción, pruebas e2e de la app de registro y revisión con movimiento reducido y alto contraste. La revisión encontró dos fallas reales.
+
+### Archivos creados
+- `playwright.registro.config.js` y `tests/e2e/registro/registro.spec.js`: cinco pruebas en celular simulado con la base temporal del asistente (recorrido de llegada con el calendario propio y error junto a la pregunta, aviso con "Reintentar" sin lotes repetidos, modal de sesión vencida que conserva lo respondido, avance guardado y retomado con "Empezar de cero", y aviso con movimiento reducido).
+
+### Archivos modificados
+- `src/components/pwa/Avisos.jsx`: el aviso se cierra con un temporizador que guarda lo que le queda al pausarse, no con el fin de la animación de su barra. Con movimiento reducido, la regla global de `styles.css` (`animation-duration: 0.01ms !important`) hacía que todo aviso, también los de error con "Reintentar", se cerrara apenas salía.
+- `src/components/pwa/pwa.module.css`, `src/components/ingreso/ingreso.module.css` y `src/components/registro/registro.module.css`: bloques de colores forzados. Antes, los botones oscuros ("Guardar producto", "Crear producto", "Redactar con IA") quedaban como texto suelto, y la opción elegida, la forma de pago, el día del calendario y la barra de avance no se distinguían. Sale una regla de movimiento reducido que no tenía efecto.
+- `src/components/ingreso/IngresoApp.jsx`: el salto al campo con error y a cada sección es instantáneo con movimiento reducido.
+- `package.json` (script `test:e2e:registro`) y `playwright.config.js` (ignora la carpeta de registro, que tiene su configuración).
+- `AGENTS.md`: reglas de movimiento reducido, colores forzados y pruebas en 3.16.1.
+
+### Verificación
+- `astro build`: sin errores ni advertencias. Los estilos de las apps solo se cargan en `/admin/ingreso` y `/admin/registrar`.
+- `npm run test:e2e:registro`: 5 de 5. `npm run test:e2e:ingreso`: 6 de 6.
+- Capturas de las dos apps en celular con movimiento reducido y con colores forzados, antes y después de los arreglos.
+
+---
+
 ## 2026-12-22: Apps de ingreso y de registro con la temática del sitio y avisos propios (Agente: Claude)
 
 ### Contexto
@@ -67,8 +110,14 @@ El usuario dijo que la parte de filtros de `/tienda` "es muy genérica y barata,
 
 ### Verificación
 - Recorrido con Playwright en 390, 820 y 1440 px: filtrar por categoría, ordenar con teclado, precio con el deslizador y con los campos, agregar al carrito (pasa a selector y el drawer se abre), recargar con la URL (filtros restaurados), panel inferior con conteos en vivo y botón flotante. Sin errores de consola. Con movimiento reducido filtra igual y sin animar.
-- `/en/shop`, `/cacao` (escritorio y celular), `/accesorios` y la portada EN con la card nueva. Estado vacío con `?f=deal`.
+- `/en/shop` y la portada EN con la card nueva. (El estado vacío, `/cacao`, `/accesorios` y el foco con teclado quedaron tapados por el aviso de idioma en las capturas: se verificaron en la segunda parte.)
 - `vitest run src/lib`: 160 pruebas en verde. `astro check`: ningún error nuevo en los archivos tocados.
+
+### Segunda parte (2026-12-23): vuelo al carrito y pie de la card
+- **Vuelo al carrito** (`src/scripts/productCard.ts`): estaba en la opción de cards que eligió el usuario y había quedado sin hacer. Al tocar "Agregar", la foto de la card se levanta, hace un arco por encima del fondo oscurecido y aterriza en la miniatura de su renglón del drawer, que da un pequeño rebote. El destino se calcula descontando lo que le falta al panel por entrar; si la lista es larga, el drawer baja hasta el renglón nuevo. Sin drawer abierto, vuela al ícono del carrito del header si está en pantalla. Web Animations, sin GSAP (la card se usa en páginas sin motion). Con movimiento reducido no vuela.
+- **Pie de la card** (`ProductCard.astro`): en `/cacao` en celular y en `/en/cacao` (cards de 245 y 282 px) el precio por 100 g quedaba debajo del botón. Ahora el botón va debajo del precio, a todo el ancho, y al lado solo desde 19rem de card (cabe el texto más largo, en inglés con "COP"), así toda la rejilla queda igual; si un precio aun así no cabe, el botón baja a su renglón. Peso y precio por 100 g en una línea con punto solo desde 22rem. En cards de unos 138 px (celulares de 360 px) el precio se achica con `cqi` y el precio por 100 g puede partirse.
+- **Verificación**: medición en `/tienda`, `/en/shop`, `/cacao`, `/en/cacao` y `/en` a 11 anchos (360 a 1920 px): ningún texto choca con el botón ni se sale de la card, y cada rejilla queda en un solo modo. Vuelo con la animación congelada en nueve puntos: arco hacia arriba y aterrizaje en el centro exacto de la miniatura (56 px), en escritorio y celular; con movimiento reducido no se crea la foto. Estado vacío (escritorio y celular), `/cacao`, `/en/cacao`, `/prototipo-navbar` y foco con teclado revisados en capturas. `/accesorios` hoy no tiene productos activos. `astro build` completo y 160 pruebas en verde.
+- **Visto y sin tocar**: en `/cacao` la rejilla queda dentro de dos contenedores con padding (el `main.container` del layout y el `.container` de la página) y en celular suma unos 52 px de margen por lado.
 
 ## 2026-12-22: Rendimiento del sitio público, View Transitions sin congelamientos (Agente: Claude)
 
@@ -144,6 +193,10 @@ El usuario rechazó el banner de `/tienda` (dos siluetas planas de bolsa con una
   - El peso usa el separador decimal del idioma ("2,5 kg" en español, "2.5 kg" en inglés).
   - La sombra de la rama se queda quieta en celular (menos de 768 px): su vaivén repintaba la capa en cada cuadro y con la CPU del celular emulada 4 veces más lenta la escena bajaba de 60 cuadros por segundo. En celular queda el polvo flotando y el brillo de las bolsas; el repintado medido baja de 3 a 1,1 megapíxeles por segundo.
   - El anillo de foco pasa a `--espresso`: el caramelo daba 2,8:1 a 3,1:1 contra la pared y ahora da 6,9:1 a 7,8:1.
+- **Ajustes pedidos por el usuario el 2026-12-23**:
+  - Catálogo más arriba en celular: el encabezado deja su relleno lateral propio por debajo de 768 px (lo da `main.container`), así el texto queda alineado con el catálogo (antes iba 20 px más adentro) y la entradilla cabe en menos renglones; además se aprietan el relleno de arriba, el espacio entre texto y escena y el aire sobre las bolsas. El catálogo arranca unos 60 px más arriba en 360, 390 y 430 px (en 390 px pasa de 756 a 698 px desde arriba). Las bolsas conservan su tamaño. Desde 768 px no cambia nada.
+  - Nombre en la cenefa hasta en dos renglones (`line-clamp: 2`); de ahí en adelante se corta con puntos suspensivos. Todas las cenefas de la repisa toman el alto de la más alta y los nombres quedan alineados arriba. Para eso la repisa ya no se calcula desde abajo con el alto fijo de la cenefa: se ancla al alto del dibujo de la bolsa (`--art-h`, desde `--pad-t`), la sombra de contacto se pega a la celda del dibujo y `--tag-h` pasa a ser el alto mínimo. Con tres bolsas en 1024 px el ancho baja a `clamp(7.75rem, 10.5vw, 10.5rem)` para que quepan sin encogerse (la repisa se calcula con `--bag-w`).
+  - Comprobado con Playwright en 320, 390, 480, 768, 1024, 1280 y 1440 px con dos bolsas (datos reales), tres y una (página temporal ya borrada): la base de cada bolsa sigue en la mitad de la cara de la repisa, la cenefa cuelga del mismo punto del canto y no hay desplazamiento horizontal. `astro check` sin errores nuevos en el componente y `npx astro build` sin errores.
 
 ### Verificación
 - Capturas en 390, 768, 820, 1024, 1280, 1440 y 1920 px (ES) y 390, 1024 y 1440 px (EN); movimiento reducido solo en 390 px (ES). La cenefa no se desborda en ningún ancho (en inglés el precio lleva "COP").

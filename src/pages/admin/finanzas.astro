@@ -767,10 +767,10 @@ async function loadPurchaseInvoices() {
     el.innerHTML = `<div class="adm-table-card">
       <h2 class="adm-table-card__title">Facturas de compra</h2>
       <div class="adm-table-wrap"><table class="erp-table adm-table">
-      <thead><tr><th>Número</th><th>Caficultor</th><th>Fecha</th><th>Vence</th><th>Total</th><th>Por pagar</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Número</th><th>Caficultor o proveedor</th><th>Fecha</th><th>Vence</th><th>Total</th><th>Por pagar</th><th>Estado</th><th></th></tr></thead>
       <tbody>${json.data.map(inv => `<tr>
-        <td class="mono">${esc(inv.invoice_number)}</td>
-        <td>${esc(inv.caficultor_name ?? '-')}</td>
+        <td class="mono">${esc(inv.invoice_number)}${inv.supplier_invoice_number ? `<br><small>${esc(inv.supplier_invoice_number)}</small>` : ''}</td>
+        <td>${esc(inv.caficultor_name ?? inv.supplier_name ?? '-')}</td>
         <td>${fmtDate(inv.invoice_date)}</td>
         <td>${fmtDate(inv.due_date)}</td>
         <td class="num mono">${fmtCOP(inv.total_amount)}</td>

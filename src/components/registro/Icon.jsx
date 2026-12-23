@@ -150,6 +150,19 @@ const PATHS = {
       <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5 11.5V20h14v-8.5M10 20v-5h4v5" />
     </>
   ),
+  // Factura de proveedor: tirilla con borde dentado.
+  receipt: (
+    <>
+      <path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z" />
+      <path d="M9 8h6M9 11.5h6M9 15h3.5" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4.5 7h15M10 7V4.5h4V7" />
+      <path d="M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size = 24, className }) {

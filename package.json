@@ -33,6 +33,7 @@
     "test:e2e": "playwright test",
     "test:e2e:asistente": "playwright test -c playwright.asistente.config.js",
     "test:e2e:ingreso": "playwright test -c playwright.ingreso.config.js",
+    "test:e2e:registro": "playwright test -c playwright.registro.config.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "astro check"
@@ -53,6 +54,7 @@
     "express": "^4.19.2",
     "express-rate-limit": "^8.2.1",
     "express-validator": "^7.3.1",
+    "fast-xml-parser": "^5.12.1",
     "google-auth-library": "^10.6.2",
     "gsap": "^3.15.0",
     "helmet": "^8.1.0",
