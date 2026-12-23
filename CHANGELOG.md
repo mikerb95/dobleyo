@@ -2,6 +2,74 @@
 
 ---
 
+## 2026-12-22: Apps de ingreso y de registro con la temática del sitio y avisos propios (Agente: Claude)
+
+### Contexto
+El usuario dijo que el módulo de ingreso de productos con IA funcionaba bien pero se veía "pobre, barato y fuera de contexto" con el sitio, y pidió la temática de la portada (fondo con grano y ramas de cafeto), botones, efectos y respuestas bien elaborados y que ningún aviso fuera nativo del navegador: todo en modales y avisos de la interfaz. Decisiones en el widget: directo en la app (sin prototipo), selector propio en vez de los `<select>` y también rediseñar la app de registro. La lógica de las dos apps no cambia.
+
+### Archivos creados
+- `src/styles/pwa.css`: tokens `--rg-*` de las dos apps sobre los del sitio, papel en `<html>`, Inter en los títulos y la rama de fondo.
+- `src/components/pwa/AppBackdrop.astro`: rama de cafeto grabada (`Engraving`) fija detrás del contenido.
+- `src/components/pwa/Avisos.jsx`: proveedor de avisos con barra de tiempo que se pausa al pasar el dedo o el foco, acciones ("Deshacer", "Reintentar"), avisos de sin conexión y conexión recuperada; `Modal` sobre `<dialog>` (hoja en celular, tarjeta en escritorio, salida animada, foco inicial y Esc), `Confirmar` y `Girando`.
+- `src/components/pwa/Selectores.jsx`: `Selector` (hoja con lista y buscador sin tildes cuando hay más de 8 opciones, flechas, Inicio y Fin) y `Calendario` (mes en grilla, semana desde el lunes, días futuros apagados, navegación con flechas).
+- `src/components/pwa/Ilustraciones.jsx`: bolsa, gotero, costal de fique, repisa, ficha, grano que gira al cargar y sello de tinta del cierre.
+- `src/components/pwa/pwa.module.css`: botones, barra superior con grano, avisos, modales, selector, calendario e ilustraciones.
+
+### Archivos modificados
+- `src/components/ingreso/IngresoApp.jsx` y `ingreso.module.css`: pantallas rehechas. Inicio con tarjetas ilustradas y "Así funciona"; método con tarjeta de cámara con visor, zona para soltar archivos y medidor de fotos del día; hoja rayada para escribir o dictar; lectura con luz que barre la ficha y lo que la IA busca; revisión por secciones numeradas con navegación pegada, resumen de la lectura, parecidos en banda kraft, precios con `$` y puntos, unidades al final del campo, sugerencias como chips (antes `<datalist>`), selectores propios (antes `<select>`) y medidor de margen; modal "¿Crear este producto?"; cierre con sello "INGRESADO" y chulo que se dibuja. Errores de campo junto al campo, aviso con "Deshacer" tras "Redactar con IA", borrador retomado con aviso y descarte por modal, sesión vencida en modal.
+- `src/components/ingreso/campos.js`: `ancho: "medio"` para poner en dos columnas los campos cortos.
+- `src/components/registro/RegistroApp.jsx`, `Wizard.jsx` y `registro.module.css`: inicio con fecha, saludo, tarjetas ilustradas (costal y repisa), pendientes con punto de urgencia y botón de actualizar, estado vacío "Todo al día" y tarjeta de instalación oscura. Preguntas con opciones de marca redonda, número grande que crece con lo escrito, forma de pago en control segmentado, "Otra fecha" con el calendario propio (antes `<input type="date">`), resumen en ficha con lápiz por dato, cierre con sello "REGISTRADO" y código del lote en etiqueta kraft. Sale la fuente Fraunces de la app.
+- `src/components/registro/Icon.jsx`: íconos nuevos para las dos apps.
+- `src/pages/admin/ingreso.astro` y `src/pages/admin/registrar.astro`: `pwa.css`, `has-paper`, `AppBackdrop` y color de barra; salen los tokens hex en línea.
+- `src/components/Head.astro`: prop `themeColor` (por defecto el de siempre).
+- `public/ingreso.webmanifest`, `public/registrar.webmanifest`, `public/ingreso-sw.js` y `public/registrar-sw.js`: colores de papel y espresso, también en la pantalla sin conexión.
+- `tests/e2e/ingreso/ingreso.spec.js`: el alta pasa por el modal de confirmación, la validación revisa aviso, error del campo y foco, y una prueba nueva cubre el borrador retomado y su descarte.
+- `AGENTS.md`: sección 3.16.1 con las reglas de las apps de celular.
+
+### Decisiones técnicas
+- La rama de fondo va fija (no dentro del contenido) para que el formulario largo nunca muestre papel vacío; las tarjetas son opacas para no perder contraste.
+- Los avisos salen arriba, bajo la barra, para no tapar el botón principal del pie. Con un modal abierto los errores van dentro del modal, porque el `<dialog>` queda por encima de los avisos.
+- La validación del cliente sigue pidiendo solo nombre y precio, igual que el servidor.
+- El selector de archivos, el permiso del micrófono y el aviso de instalación de Android son del sistema y no se pueden reemplazar.
+
+### Verificación
+- `npm run test:e2e:ingreso`: 6 de 6 en celular simulado (Pixel 7) con el modelo simulado.
+- Vitest de `server/services/ingreso`: 20 de 20.
+- Capturas de las dos apps en celular (Pixel 7) y escritorio (1440 px): inicio, método, dictado, lectura, revisión, selector, aviso de "Deshacer", modal de crear, cierre, datos que faltan, sumar unidades, presentaciones, sin fotos; en registro, inicio, opciones, número, fecha, calendario, error, resumen, cierre y avisos de avance guardado y retomado.
+
+---
+
+## 2026-12-22: Catálogo de la tienda rediseñado, filtros laterales y cards nuevas (Agente: Claude)
+
+### Contexto
+El usuario dijo que la parte de filtros de `/tienda` "es muy genérica y barata, parece hecha por la IA de hace 2 años" y pidió algo moderno, con motion y hovers bien construidos, mirando a MercadoLibre, Amazon, eBay y Temu. Con 7 productos activos (5 de cacao y 2 cafés), la barra tenía seis cajas de filtros: Proceso y Tueste con una sola opción y tres de los cuatro chips (Entrega rápida, En oferta, Más vendidos) daban cero resultados. Decisiones del usuario en el widget: barra lateral rediseñada (no barra superior), cards también, chips vacíos visibles pero desactivados y directo en `/tienda` y `/en/shop`.
+
+### Archivos creados
+- `src/components/shop/Catalog.astro`: catálogo compartido ES/EN. Barra lateral con acordeones, categorías como mosaicos con foto, conteo por opción, deslizador de precio con histograma y campos de precio; barra de filtros rápidos con conteo y orden en lista desplegable accesible; total animado, filtros aplicados como píldoras que se quitan, estado vacío y "Mostrar más" (24 por tanda). En celular y tablet la barra lateral es un panel que sube desde abajo (se cierra arrastrando, con Esc o con el fondo) y en celular aparece un botón flotante "Filtrar y ordenar" al bajar.
+- `src/scripts/shop/catalogFilters.ts`: funcionamiento del catálogo. Oculta y reordena las cards del servidor (ya no las repinta), recalcula conteos, guarda el estado en la URL con `replaceState` y avisa al motion con `shop:beforerender` y `shop:render`.
+- `src/lib/catalog.ts` y `src/lib/__tests__/catalog.test.ts`: lógica pura con 22 pruebas (filtros por facetas, conteos, orden, histograma, grupos visibles, lectura y escritura de la URL).
+- `src/scripts/productCard.ts`: "Agregar" de la card pasa a selector de cantidad sincronizado con el carrito (`cart:changed`, otras pestañas y el drawer).
+
+### Archivos modificados
+- `src/components/ProductCard.astro`: card nueva (`.pcard`). Toda la card lleva a la ficha, una sola insignia (Agotado, Últimas N, Oferta, Más vendido o Nuevo), precio con peso y precio por 100 g, selector de cantidad, zoom de la foto y subrayado del nombre al pasar el mouse, consulta de contenedor para columnas angostas. La usan también `/cacao`, `/accesorios`, la portada EN y `/en/cacao`.
+- `src/lib/products.ts`: `unitPrice()` (precio por 100 g o 100 ml).
+- `src/scripts/shop/catalog.ts`: reacomodo con GSAP Flip al filtrar u ordenar, entrada de las cards visibles, luz del cursor y foto que se inclina hacia el puntero.
+- `src/pages/tienda.astro` y `src/pages/en/shop.astro`: usan `Catalog`; salen el marcado y los scripts duplicados de filtros y cards (había tres copias del HTML de la card).
+- `src/components/Icon.astro`: íconos `plus`, `minus`, `trash`, `x`, `sliders`, `sparkles` y `arrow-up-down`.
+- `public/assets/css/styles.css`: sale el CSS del catálogo viejo (`.shop-topbar`, `.shop-sidebar`, `.filter-*`, `.shop-content .card`...). Quedan las piezas que usan otras páginas (`.chip`, `.pager`, `.btn.small`, `.btn.outline`, `.filter-actions`).
+- `public/assets/js/layout.js`: comentario del manejador `[data-add]` (ya solo lo usan los kits de regalos).
+
+### Decisiones técnicas
+- La página se prerenderiza en cada despliegue: el servidor no ve la URL. Los filtros se aplican en el navegador al llegar y quedan en la URL para que sobrevivan al volver desde una ficha. No se pasó la página a render por petición (costo por visita).
+- Los grupos con una sola opción (hoy Proceso y Tueste) y la calificación (ningún producto tiene) se ocultan solos; se decide sobre el catálogo completo para que la barra no salte al filtrar. Aparecen cuando el catálogo los necesite.
+- Ordenar por calificación solo se ofrece si algún producto tiene calificación.
+- En celular la barra de filtros no se pega (serían dos filas fijas). Desde tablet se pega bajo el header y solo es opaca mientras está pegada.
+
+### Verificación
+- Recorrido con Playwright en 390, 820 y 1440 px: filtrar por categoría, ordenar con teclado, precio con el deslizador y con los campos, agregar al carrito (pasa a selector y el drawer se abre), recargar con la URL (filtros restaurados), panel inferior con conteos en vivo y botón flotante. Sin errores de consola. Con movimiento reducido filtra igual y sin animar.
+- `/en/shop`, `/cacao` (escritorio y celular), `/accesorios` y la portada EN con la card nueva. Estado vacío con `?f=deal`.
+- `vitest run src/lib`: 160 pruebas en verde. `astro check`: ningún error nuevo en los archivos tocados.
+
 ## 2026-12-22: Rendimiento del sitio público, View Transitions sin congelamientos (Agente: Claude)
 
 ### Contexto

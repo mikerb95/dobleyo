@@ -6,12 +6,17 @@
 //
 // Navegación: al abrir un flujo se agrega una entrada al historial; el botón
 // atrás del celular retrocede una pregunta y, en la primera, vuelve al inicio.
+//
+// Presentación: la del sitio (papel con grano, rama de cafeto de fondo, Inter).
+// Avisos y modales son de la app (src/components/pwa/), nunca del navegador.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "@fontsource-variable/fraunces";
 import { describeTask, greeting } from "@dobleyo/shared";
 import { useFarms, useLot, useQueue } from "../workflow/data.js";
 import { fetchWithSession, refreshSession, useApi } from "../../lib/api.js";
+import { Avisos } from "../pwa/Avisos.jsx";
+import { GranoCargando, IlustracionCostal, IlustracionRepisa } from "../pwa/Ilustraciones.jsx";
+import k from "../pwa/pwa.module.css";
 import Wizard, { TopBar } from "./Wizard.jsx";
 import { harvestFlow, openingFlow, taskFlow } from "./flows.js";
 import Icon from "./Icon.jsx";
@@ -107,6 +112,14 @@ function useInstall() {
 }
 
 export default function RegistroApp() {
+  return (
+    <Avisos>
+      <Registro />
+    </Avisos>
+  );
+}
+
+function Registro() {
   const user = useSession();
   const [flow, setFlow] = useState(null); // { kind: 'opening' | 'harvest' | 'task', task?, key }
   const wizardRef = useRef(null);
@@ -145,14 +158,24 @@ export default function RegistroApp() {
   }, []);
 
   if (!user) {
-    return <div className={s.boot} aria-busy="true"><span className={s.spinner} /></div>;
+    return (
+      <div className={s.boot}>
+        <GranoCargando etiqueta="Abriendo Registro" />
+        <p className={s.bootText}>Abriendo Registro…</p>
+      </div>
+    );
   }
   if (user.error) {
     return (
       <div className={s.boot}>
-        <div className={s.notice}>
-          <p>No se pudo conectar con el servidor. Revise su conexión.</p>
-          <button type="button" className={s.btnPrimary} onClick={() => window.location.reload()}>Intentar de nuevo</button>
+        <div className={`${s.bootCard} tex-host`} role="alert">
+          <span className="tex tex--grain" aria-hidden="true" />
+          <span className={s.bootIcon}><Icon name="wifiOff" size={30} /></span>
+          <h1 className={s.bootTitle}>No se pudo conectar con el servidor</h1>
+          <p>Revise los datos o el wifi del celular e intente de nuevo.</p>
+          <button type="button" className={k.btnPrimary} onClick={() => window.location.reload()}>
+            <Icon name="refresh" size={20} /> Intentar de nuevo
+          </button>
         </div>
       </div>
     );
@@ -171,6 +194,10 @@ function Home({ user, onOpen }) {
   const install = useInstall();
   const isAdmin = user.role === "admin";
   const tasks = queue.data?.tasks ?? [];
+  const hoy = useMemo(() => {
+    const t = new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }, []);
 
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") queue.refetch(); };
@@ -181,68 +208,96 @@ function Home({ user, onOpen }) {
   return (
     <div className={s.screen}>
       <header className={s.homeTop}>
-        <span className={s.brand}>DobleYo <small>Registro</small></span>
-        <a className={s.iconBtn} href="/admin/produccion" aria-label="Abrir el panel completo">
-          <Icon name="grid" />
+        <a className={k.brand} href="/admin" aria-label="DobleYo, ir al panel">
+          <img className={k.brandLogo} src="/assets/branding/logo.png" alt="" width="38" height="38" />
+          <span className={k.brandText} aria-hidden="true"><strong>DobleYo</strong><small>Registro</small></span>
+        </a>
+        <a className={k.iconBtn} href="/admin/produccion" aria-label="Abrir el panel completo">
+          <Icon name="grid" size={22} />
         </a>
       </header>
 
       <main className={s.main}>
-        <h1 className={s.greeting}>
-          {greeting()}{user.first_name ? `, ${user.first_name}` : ""}
-        </h1>
-        <p className={s.hint}>¿Qué quiere registrar?</p>
+        <div className={s.intro}>
+          <p className={k.eyebrow}><Icon name="calendar" size={15} /> {hoy}</p>
+          <h1 className={s.greeting}>
+            {greeting()}{user.first_name ? `, ${user.first_name}` : ""}
+          </h1>
+          <p className={s.lead}>¿Qué quiere registrar?</p>
+        </div>
 
-        <div className={s.actions}>
+        <div className={s.actions} data-una={!isAdmin || undefined}>
           <button type="button" className={s.action} onClick={() => onOpen({ kind: "harvest" })}>
-            <span className={s.actionIcon}><Icon name="truck" size={28} /></span>
-            <span className={s.optionText}>
+            <span className={s.actionArt} aria-hidden="true"><IlustracionCostal /></span>
+            <span className={s.actionText}>
               <span className={s.actionLabel}>Llegó café de la finca</span>
-              <span className={s.optionHint}>Abre un lote nuevo</span>
+              <span className={s.actionHint}>Abre un lote nuevo</span>
             </span>
-            <Icon name="chevron" size={20} className={s.actionChevron} />
+            <span className={s.actionGo} aria-hidden="true"><Icon name="arrowRight" size={18} /></span>
           </button>
           {isAdmin && (
             <button type="button" className={s.action} onClick={() => onOpen({ kind: "opening" })}>
-              <span className={s.actionIcon}><Icon name="box" size={28} /></span>
-              <span className={s.optionText}>
+              <span className={s.actionArt} aria-hidden="true"><IlustracionRepisa /></span>
+              <span className={s.actionText}>
                 <span className={s.actionLabel}>Café que ya tengo</span>
-                <span className={s.optionHint}>Cargar lo que hay hoy en bodega: verde, tostado o en bolsas</span>
+                <span className={s.actionHint}>Cargar lo que hay hoy en bodega: verde, tostado o en bolsas</span>
               </span>
-              <Icon name="chevron" size={20} className={s.actionChevron} />
+              <span className={s.actionGo} aria-hidden="true"><Icon name="arrowRight" size={18} /></span>
             </button>
           )}
         </div>
 
         <section className={s.pending} aria-labelledby="pendientes">
-          <h2 id="pendientes" className={s.sectionTitle}>
-            Pendientes {tasks.length > 0 && <span className={s.count}>{tasks.length}</span>}
-          </h2>
+          <div className={s.pendingHead}>
+            <h2 id="pendientes" className={s.sectionTitle}>
+              Pendientes {tasks.length > 0 && <span className={s.count}>{tasks.length}</span>}
+            </h2>
+            <button
+              type="button"
+              className={`${k.iconBtn} ${s.refresh}`}
+              onClick={queue.refetch}
+              aria-label="Actualizar pendientes"
+              data-girando={queue.loading || undefined}
+            >
+              <Icon name="refresh" size={20} />
+            </button>
+          </div>
           {queue.loading && !queue.data ? (
-            <div className={s.options}><div className={s.skeleton} /><div className={s.skeleton} /></div>
+            <div className={s.options} aria-busy="true">
+              <div className={s.skeleton} /><div className={s.skeleton} style={{ "--i": 1 }} />
+            </div>
           ) : queue.error ? (
-            <div className={s.notice}>
-              <p>No se pudieron cargar los pendientes: {queue.error.message}</p>
-              <button type="button" className={s.btnGhost} onClick={queue.refetch}>Intentar de nuevo</button>
+            <div className={s.notice} data-tono="error" role="alert">
+              <span className={s.noticeIcon}><Icon name="wifiOff" size={22} /></span>
+              <div>
+                <p><strong>No se pudieron cargar los pendientes.</strong> {queue.error.message}</p>
+                <button type="button" className={k.btnSmall} onClick={queue.refetch}><Icon name="refresh" size={16} /> Intentar de nuevo</button>
+              </div>
             </div>
           ) : tasks.length === 0 ? (
-            <p className={s.empty}>No hay nada pendiente. Cuando registre café, aquí aparecerá lo que sigue con cada lote.</p>
+            <div className={s.empty}>
+              <span className={s.emptyIcon}><Icon name="okCircle" size={26} /></span>
+              <p>
+                <strong>Todo al día</strong>
+                No hay nada pendiente. Cuando registre café, aquí aparecerá lo que sigue con cada lote.
+              </p>
+            </div>
           ) : (
             <ul className={s.taskList}>
-              {tasks.map((t) => {
+              {tasks.map((t, i) => {
                 const copy = describeTask(t);
                 return (
-                  <li key={t.id}>
-                    <button type="button" className={s.task} onClick={() => onOpen({ kind: "task", task: t })}>
-                      <span className={s.taskIcon} data-urgency={t.urgency}>
+                  <li key={t.id} style={{ "--i": Math.min(i, 8) }}>
+                    <button type="button" className={s.task} data-urgency={t.urgency} onClick={() => onOpen({ kind: "task", task: t })}>
+                      <span className={s.taskIcon}>
                         <Icon name={TASK_ICON[t.kind] ?? "bean"} size={22} />
                       </span>
-                      <span className={s.optionText}>
-                        <span className={s.taskUrgency} data-urgency={t.urgency}>{URGENCY_TEXT[t.urgency]}</span>
+                      <span className={s.taskText}>
+                        <span className={s.taskUrgency}><i aria-hidden="true" />{URGENCY_TEXT[t.urgency]}</span>
                         <span className={s.taskTitle}>{copy.title}</span>
-                        <span className={s.optionHint}>{copy.detail}</span>
+                        <span className={s.taskHint}>{copy.detail}</span>
                       </span>
-                      <Icon name="chevron" size={20} className={s.actionChevron} />
+                      <Icon name="chevron" size={20} className={s.taskChevron} />
                     </button>
                   </li>
                 );
@@ -252,13 +307,14 @@ function Home({ user, onOpen }) {
         </section>
 
         {!install.installed && (install.canPrompt || install.ios) && (
-          <aside className={s.install}>
-            <Icon name="download" size={22} />
+          <aside className={`${s.install} tex-host`}>
+            <span className="tex tex--weave" aria-hidden="true" />
+            <span className={s.installIcon}><Icon name="download" size={22} /></span>
             {install.canPrompt ? (
-              <>
-                <p>Instale esta app en el celular para abrirla con un toque, sin buscar la página.</p>
-                <button type="button" className={s.btnGhost} onClick={install.install}>Instalar</button>
-              </>
+              <div>
+                <p><strong>Tenga Registro a un toque.</strong> Instálela en el celular para abrirla sin buscar la página.</p>
+                <button type="button" className={s.installBtn} onClick={install.install}>Instalar</button>
+              </div>
             ) : (
               <p>Para tenerla como app en el iPhone: toque <strong>Compartir</strong> en Safari y luego <strong>Agregar a inicio</strong>.</p>
             )}
@@ -281,8 +337,8 @@ function withPrintLink(result) {
   return {
     ...result,
     extra: (
-      <a className={s.btnGhost} href={`/admin/etiquetas?imprimir=${encodeURIComponent(result.lotId)}`}>
-        Imprimir etiquetas
+      <a className={k.btnGhost} href={`/admin/etiquetas?imprimir=${encodeURIComponent(result.lotId)}`}>
+        <Icon name="tag" size={20} /> Imprimir etiquetas
       </a>
     ),
   };
@@ -327,7 +383,10 @@ function TaskRunner({ task, role, wizardRef, onExit }) {
     return (
       <div className={s.screen}>
         <TopBar title="Cargando el lote…" onBack={onExit} />
-        <main className={s.main}><div className={s.skeleton} /><div className={s.skeleton} /></main>
+        <main className={`${s.main} ${s.loading}`}>
+          <GranoCargando etiqueta="Abriendo el lote" />
+          <p className={s.bootText}>Abriendo el lote…</p>
+        </main>
       </div>
     );
   }
@@ -336,9 +395,14 @@ function TaskRunner({ task, role, wizardRef, onExit }) {
       <div className={s.screen}>
         <TopBar title="Pendiente" onBack={onExit} />
         <main className={s.main}>
-          <div className={s.notice}>
-            <p>{lot.error ? `No se pudo abrir el lote: ${lot.error.message}` : "Este paso se registra en el panel completo."}</p>
-            <a className={s.btnGhost} href={`/admin/produccion?lote=${encodeURIComponent(task.lotId)}`}>Abrir en el panel</a>
+          <div className={s.notice} data-tono={lot.error ? "error" : undefined}>
+            <span className={s.noticeIcon}><Icon name={lot.error ? "wifiOff" : "grid"} size={22} /></span>
+            <div>
+              <p>{lot.error ? <><strong>No se pudo abrir el lote.</strong> {lot.error.message}</> : "Este paso se registra en el panel completo."}</p>
+              <a className={k.btnSmall} href={`/admin/produccion?lote=${encodeURIComponent(task.lotId)}`}>
+                Abrir en el panel <Icon name="arrowRight" size={16} />
+              </a>
+            </div>
           </div>
         </main>
       </div>

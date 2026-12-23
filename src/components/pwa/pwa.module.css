@@ -311,11 +311,14 @@
   pointer-events: none;
 }
 
+/* Ícono, texto y cerrar en una fila; la acción va debajo del texto para no
+   apretarlo en pantallas angostas. */
 .toast {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 12px;
   width: 100%;
   max-width: 460px;
   padding: 14px 8px 14px 14px;
@@ -385,7 +388,8 @@
 
 .toastBody {
   position: relative;
-  flex: 1;
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
   padding-top: 6px;
 }
@@ -406,8 +410,9 @@
 
 .toastAction {
   position: relative;
-  flex: none;
-  align-self: center;
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -429,7 +434,8 @@
 
 .toastClose {
   position: relative;
-  flex: none;
+  grid-column: 3;
+  grid-row: 1;
   display: grid;
   place-items: center;
   width: 36px;

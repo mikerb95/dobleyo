@@ -58,10 +58,19 @@
 
 * { box-sizing: border-box; }
 
+/* El papel va en <html>: si el <body> lleva fondo, tapa el grano y la rama,
+   que están detrás con z-index -1. */
+html {
+  background: var(--rg-bg);
+}
+
+body {
+  background: transparent;
+}
+
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--rg-bg);
   color: var(--rg-text);
   font-family: var(--rg-ui);
   font-size: 16px;
@@ -71,6 +80,9 @@ html, body {
 }
 
 button, input, textarea, select { font-family: inherit; }
+
+/* styles.css pone Fraunces en los títulos del sitio; aquí, sin serifas. */
+h1, h2, h3, h4 { font-family: var(--rg-ui); }
 
 /* Con un modal abierto la página de atrás no se desplaza. */
 html[data-modal] { overflow: hidden; }

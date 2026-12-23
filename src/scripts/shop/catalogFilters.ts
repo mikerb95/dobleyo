@@ -11,7 +11,7 @@
  * la URL). Sin motion todo funciona igual.
  */
 import {
-  CATALOG_PARAMS, FLAGS, GROUPS, activeCount, cloneState, emptyState, facetCounts,
+  CATALOG_PARAMS, FLAGS, GROUPS, activeCount, binHeight, cloneState, emptyState, facetCounts,
   filterItems, flagCount, parseState, priceBins, priceBounds, ratingCounts, sortItems, stateToParams,
   type CatalogItem, type CatalogState, type Flag, type Group, type Sort,
 } from '../../lib/catalog.ts';
@@ -70,7 +70,7 @@ export function initCatalog(): void {
 
   const side = $('[data-side]')!;
   const scrim = $('[data-scrim]')!;
-  const openBtn = $<HTMLButtonElement>('[data-open]');
+  const openBtns = $$<HTMLButtonElement>('[data-open]');
   const bounds = priceBounds(items);
   const priceBox = $('[data-price]');
   const rangeMin = $<HTMLInputElement>('[data-range="min"]');
@@ -86,6 +86,7 @@ export function initCatalog(): void {
   function syncControls(): void {
     for (const input of $$<HTMLInputElement>('.ctlg__input')) {
       if (input.name === 'rating') input.checked = state.rating === Number(input.value);
+      else if (input.name === 'sort') input.checked = input.value === state.sort;
       else if ((GROUPS as readonly string[]).includes(input.name)) {
         input.checked = state.groups[input.name as Group].has(input.value);
       }
@@ -164,7 +165,7 @@ export function initCatalog(): void {
     if (bars.length) {
       const bins = priceBins(items, state, bounds, bars.length);
       const max = Math.max(1, ...bins);
-      bars.forEach((bar, i) => bar.style.setProperty('--h', String(bins[i] ? 0.18 + 0.82 * (bins[i] / max) : 0)));
+      bars.forEach((bar, i) => bar.style.setProperty('--h', String(binHeight(bins[i], max))));
     }
 
     // Cuántos hay marcados por grupo
@@ -183,8 +184,7 @@ export function initCatalog(): void {
     }
 
     const active = activeCount(state);
-    const badge = $('[data-active-count]');
-    if (badge) {
+    for (const badge of $$('[data-active-count]')) {
       badge.hidden = active === 0;
       badge.textContent = String(active);
     }
@@ -293,7 +293,9 @@ export function initCatalog(): void {
   side.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (!t.classList.contains('ctlg__input')) return;
-    if (t.name === 'rating') {
+    if (t.name === 'sort') {
+      commit((s) => (s.sort = t.value as Sort));
+    } else if (t.name === 'rating') {
       commit((s) => (s.rating = t.checked ? Number(t.value) : null));
     } else if ((GROUPS as readonly string[]).includes(t.name)) {
       commit((s) => {
@@ -481,7 +483,7 @@ export function initCatalog(): void {
     side.setAttribute('role', 'dialog');
     side.setAttribute('aria-modal', 'true');
     document.documentElement.classList.add('ctlg-lock');
-    openBtn?.setAttribute('aria-expanded', 'true');
+    openBtns.forEach((b) => b.setAttribute('aria-expanded', 'true'));
     // Un cuadro después para que la transición parta del estado cerrado
     requestAnimationFrame(() => {
       root!.classList.add('is-open');
@@ -495,14 +497,47 @@ export function initCatalog(): void {
     side.removeAttribute('role');
     side.removeAttribute('aria-modal');
     document.documentElement.classList.remove('ctlg-lock');
-    openBtn?.setAttribute('aria-expanded', 'false');
+    openBtns.forEach((b) => b.setAttribute('aria-expanded', 'false'));
     window.setTimeout(() => {
       if (!root!.classList.contains('is-open')) scrim.hidden = true;
     }, 350);
-    if (restore) (lastFocus ?? openBtn)?.focus({ preventScroll: true });
+    if (restore) (lastFocus ?? openBtns[0])?.focus({ preventScroll: true });
   }
 
-  openBtn?.addEventListener('click', openSheet);
+  openBtns.forEach((b) => b.addEventListener('click', openSheet));
+
+  // Barra pegajosa (tablet y escritorio): opaca solo mientras está pegada.
+  // Botón flotante (celular): aparece cuando la barra quedó arriba y la
+  // rejilla sigue en pantalla. Dos observers, sin leer el layout al hacer scroll.
+  const bar = $('[data-bar]');
+  const sentinel = $('[data-sentinel]');
+  const float = $<HTMLButtonElement>('[data-float]');
+  let barAbove = false;
+  let mainInView = false;
+  const paintFloat = () => {
+    const on = barAbove && mainInView;
+    root!.classList.toggle('is-float', on);
+    if (float) float.tabIndex = on ? 0 : -1;
+  };
+  const stickIo = new IntersectionObserver(
+    ([entry]) => {
+      // La barra se pega bajo el header (hasta ~93 px): margen de 100 px
+      const passed = !entry.isIntersecting && entry.boundingClientRect.top < 100;
+      bar?.classList.toggle('is-stuck', passed);
+      barAbove = passed;
+      paintFloat();
+    },
+    { rootMargin: '-100px 0px 0px 0px' },
+  );
+  if (sentinel) stickIo.observe(sentinel);
+  const mainIo = new IntersectionObserver(
+    ([entry]) => {
+      mainInView = entry.isIntersecting;
+      paintFloat();
+    },
+    { rootMargin: '0px 0px -30% 0px' },
+  );
+  mainIo.observe(grid);
   scrim.addEventListener('click', () => closeSheet());
   for (const b of $$('[data-close]')) b.addEventListener('click', () => closeSheet());
   const onMq = () => {
@@ -573,6 +608,8 @@ export function initCatalog(): void {
       document.removeEventListener('pointerdown', onDocDown);
       document.removeEventListener('keydown', onKey);
       desktop.removeEventListener('change', onMq);
+      stickIo.disconnect();
+      mainIo.disconnect();
       document.documentElement.classList.remove('ctlg-lock');
     },
     { once: true },

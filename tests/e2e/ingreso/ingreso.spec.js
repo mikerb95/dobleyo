@@ -55,6 +55,13 @@ test('café: escribe, la IA llena, avisa del parecido y crea el producto', async
 
   await page.getByRole('button', { name: 'Ninguno, es un producto nuevo' }).click();
   await page.getByRole('button', { name: 'Guardar producto' }).click();
+  // Antes de crear, un modal propio de la app (nada de confirm() del navegador).
+  const confirmar = page.getByRole('dialog', { name: '¿Crear este producto?' });
+  await expect(confirmar).toBeVisible();
+  await expect(confirmar).toContainText('Pitalito Sidra Honey');
+  await expect(confirmar).toContainText('$52.000');
+  await captura(page, '4b-confirmar');
+  await confirmar.getByRole('button', { name: 'Crear producto' }).click();
   await expect(page.getByRole('heading', { name: 'Producto creado' })).toBeVisible();
   // Queda oculto: la app no carga la foto, se pone en Productos del panel.
   await expect(page.getByText(/oculto en la tienda/)).toBeVisible();
@@ -139,5 +146,34 @@ test('sin IA a mano: el formulario pide los datos mínimos', async ({ page }) =>
   await page.getByRole('button', { name: /^Accesorio/ }).click();
   await page.getByRole('button', { name: /Llenar a mano/ }).click();
   await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Escriba el nombre del producto.');
+  // Aviso de la app arriba, error junto a cada campo y el foco en el primero.
+  await expect(page.getByRole('alert').filter({ hasText: 'Faltan 2 datos para guardar' })).toBeVisible();
+  await expect(page.getByText('Escriba el nombre del producto.')).toBeVisible();
+  await expect(page.getByLabel(/^Nombre en la tienda/)).toBeFocused();
+  await expect(page.getByLabel(/^Nombre en la tienda/)).toHaveAttribute('aria-invalid', 'true');
+  await captura(page, '9-faltan-datos');
+});
+
+test('borrador retomado tras recargar: aviso propio y descarte con modal de la app', async ({ page }) => {
+  await page.goto('/admin/ingreso');
+  await page.getByRole('button', { name: /^Accesorio/ }).click();
+  await page.getByRole('button', { name: /Llenar a mano/ }).click();
+  await page.getByLabel(/^Nombre en la tienda/).fill('Molino manual de prueba');
+
+  await page.reload();
+  await expect(page.getByRole('status').filter({ hasText: 'Retomamos su borrador' })).toBeVisible();
+  await expect(page.getByLabel(/^Nombre en la tienda/)).toHaveValue('Molino manual de prueba');
+
+  // Sin pantallas atrás, la flecha pide confirmar en un modal (no en confirm()).
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  const descartar = page.getByRole('dialog', { name: '¿Descartar este borrador?' });
+  await expect(descartar).toBeVisible();
+  await descartar.getByRole('button', { name: 'Seguir revisando' }).click();
+  await expect(descartar).toBeHidden();
+  await expect(page.getByLabel(/^Nombre en la tienda/)).toHaveValue('Molino manual de prueba');
+
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await descartar.getByRole('button', { name: 'Descartar borrador' }).click();
+  await expect(page.getByRole('heading', { name: '¿Qué va a ingresar a la tienda?' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Borrador descartado' })).toBeVisible();
 });

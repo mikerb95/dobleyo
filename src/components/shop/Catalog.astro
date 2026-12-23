@@ -24,7 +24,7 @@ import { formatCop } from "../../lib/money.ts";
 import type { Lang } from "../../i18n/index.ts";
 import {
   FLAGS, RATING_STEPS, emptyState, facetCounts, flagCount, groupValues, hasRatings,
-  priceBins, priceBounds, ratingCounts, visibleGroups,
+  binHeight, priceBins, priceBounds, ratingCounts, visibleGroups,
   type CatalogItem, type Flag, type Group,
 } from "../../lib/catalog.ts";
 
@@ -37,7 +37,7 @@ interface Props {
 const { lang, products } = Astro.props;
 const en = lang === "en";
 const PAGE_SIZE = 24;
-const BINS = 18;
+const BINS = 14;
 
 const T = en
   ? {
@@ -154,6 +154,27 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
       </div>
 
       <div class="ctlg__side-scroll" data-side-scroll>
+        <section class="ctlg__group ctlg__group--sort" data-group="sort">
+          <h4 class="ctlg__group-title">
+            <button type="button" class="ctlg__group-head" aria-expanded="true" aria-controls="ctlg-g-sort">
+              <span>{T.sortBy}</span>
+              <Icon name="chevron-down" size={18} class="ctlg__chev" />
+            </button>
+          </h4>
+          <div class="ctlg__group-body" id="ctlg-g-sort">
+            <div class="ctlg__group-inner">
+              <div class="ctlg__sortopts" role="radiogroup" aria-label={T.sortBy}>
+                {sorts.map(([k, label]) => (
+                  <label class="ctlg__sortopt">
+                    <input type="radio" name="sort" value={k} class="ctlg__input" checked={k === "relevance"} />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
         {visible.groups.includes("cat") && (
           <section class="ctlg__group" data-group="cat">
             <h4 class="ctlg__group-title">
@@ -250,7 +271,7 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
                       <span
                         class="ctlg__hbar"
                         data-in=""
-                        style={`--h:${n ? 0.18 + 0.82 * (n / binMax) : 0}`}
+                        style={`--h:${binHeight(n, binMax)}`}
                       ></span>
                     ))}
                   </div>
@@ -335,7 +356,8 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
     </aside>
 
     <div class="ctlg__main">
-      <div class="ctlg__bar">
+      <span class="ctlg__sentinel" data-sentinel aria-hidden="true"></span>
+      <div class="ctlg__bar" data-bar>
         <button type="button" class="ctlg__filters-btn" data-open aria-controls="ctlgSide" aria-expanded="false">
           <Icon name="sliders" size={18} />
           <span>{T.filters}</span>
@@ -393,6 +415,12 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
         <button type="button" class="ctlg__primary" data-clear-empty>{T.clearAll}</button>
       </div>
 
+      <button type="button" class="ctlg__float" data-open data-float aria-controls="ctlgSide" aria-expanded="false" tabindex="-1">
+        <Icon name="sliders" size={18} />
+        <span>{T.filterSort}</span>
+        <span class="ctlg__badge" data-active-count hidden>0</span>
+      </button>
+
       <div class="ctlg__pager" data-pager hidden>
         <p class="ctlg__pager-text" data-pager-text></p>
         <span class="ctlg__pager-bar" aria-hidden="true"><span data-pager-fill></span></span>
@@ -428,17 +456,20 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
   .ctlg__main { min-width: 0; }
 
   /* ── Barra superior: filtros rápidos y orden ─────────────────────────── */
+  /* En celular la barra no se pega (serían dos filas fijas): al bajar aparece
+     el botón flotante "Filtrar y ordenar". Desde tablet se pega bajo el header
+     y solo es opaca mientras está pegada (.is-stuck), para no tapar el papel. */
+  .ctlg__sentinel { display: block; height: 0; }
+
   .ctlg__bar {
-    position: sticky;
-    top: var(--nav-offset);
-    transition: top var(--nav-dur) var(--ease), box-shadow .3s var(--ease);
+    position: relative;
     z-index: 39;
     display: flex;
     align-items: center;
     gap: .6rem;
     padding: .7rem 0;
-    background: var(--bg);
     flex-wrap: wrap;
+    transition: top var(--nav-dur) var(--ease), background-color .25s var(--ease), box-shadow .3s var(--ease);
   }
 
   .ctlg__bar::after {
@@ -621,6 +652,7 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
 
   .ctlg__total {
     margin: 0;
+    line-height: 32px;
     font-size: .92rem;
     font-weight: 700;
     color: var(--espresso);
@@ -903,6 +935,64 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
     gap: .6rem;
     padding: .85rem 1.25rem calc(.85rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--ctlg-line);
+  }
+
+  /* Orden dentro del panel (celular) */
+  .ctlg__sortopts { display: flex; flex-wrap: wrap; gap: .45rem; }
+
+  .ctlg__sortopt {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 .95rem;
+    border: 1px solid var(--ctlg-line);
+    border-radius: 999px;
+    font-size: .86rem;
+    font-weight: 600;
+    color: var(--espresso);
+    cursor: pointer;
+    transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), transform .2s var(--ease);
+  }
+
+  .ctlg__sortopt:has(.ctlg__input:checked) { background: var(--espresso); border-color: var(--espresso); color: var(--cream); }
+  .ctlg__sortopt:has(.ctlg__input:focus-visible) { outline: 2px solid var(--caramel); outline-offset: 2px; }
+  .ctlg__sortopt:active { transform: scale(.96); }
+
+  .ctlg__float {
+    position: fixed;
+    left: 50%;
+    bottom: calc(1.1rem + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    height: 48px;
+    padding: 0 1.2rem 0 1rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--espresso);
+    color: var(--cream);
+    font-family: var(--font-body);
+    font-size: .9rem;
+    font-weight: 650;
+    box-shadow: 0 14px 32px -12px rgba(var(--espresso-rgb), .6);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 140%);
+    transition: transform .45s var(--ctlg-ease), opacity .3s var(--ease), visibility 0s linear .45s;
+  }
+
+  .ctlg__float svg { color: var(--mucilage); }
+  .ctlg__float:active { transform: translate(-50%, 0) scale(.96); }
+  .ctlg__float:focus-visible { outline: 2px solid var(--caramel); outline-offset: 3px; }
+
+  .ctlg.is-float:not(.is-open) .ctlg__float {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition: transform .45s var(--ctlg-ease), opacity .3s var(--ease), visibility 0s;
   }
 
   /* Grupos */
@@ -1321,6 +1411,20 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
 
   /* ── Tablet ──────────────────────────────────────────────────────────── */
   @media (min-width: 768px) {
+    .ctlg__float,
+    .ctlg__group--sort { display: none !important; }
+    .ctlg__group--sort + .ctlg__group { border-top: 0; }
+
+    .ctlg__bar {
+      position: sticky;
+      top: var(--nav-offset);
+    }
+
+    .ctlg__bar.is-stuck {
+      background: var(--bg);
+      box-shadow: 0 14px 22px -22px rgba(var(--espresso-rgb), .55);
+    }
+
     .ctlg__grid {
       grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
       gap: 1rem;
@@ -1330,8 +1434,9 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
       order: 2;
       flex: 1 1 auto;
       margin: 0;
-      padding: .1rem 0;
-      mask-image: none;
+      padding: .1rem 1.5rem .1rem 0;
+      scroll-padding-inline: 0;
+      mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
     }
 
     .ctlg__sort { order: 3; margin-left: 0; }
@@ -1392,6 +1497,8 @@ const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
       grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
       gap: 1.25rem;
     }
+
+    .ctlg__chips { padding-right: 0; mask-image: none; }
   }
 
   @media (min-width: 1400px) {

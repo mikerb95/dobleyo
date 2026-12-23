@@ -29,6 +29,8 @@ export interface Props {
   articlePublishedTime?: string;
   /** Manifest propio de una app instalable del panel (p. ej. /registrar.webmanifest) */
   manifest?: string;
+  /** Color de la barra del navegador. Las apps de celular del panel usan el papel del sitio. */
+  themeColor?: string;
 }
 
 // Origen canónico del sitio, tomado de `site` en astro.config.mjs (fallback por si corre sin configurar)
@@ -53,6 +55,7 @@ const {
   ogType = "website",
   articlePublishedTime,
   manifest,
+  themeColor = "#251a14",
 } = Astro.props;
 
 const resolvedOgImage = ogImage.startsWith("http")
@@ -104,7 +107,7 @@ const organizationSchema = {
     />
   )
 }
-<meta name="theme-color" content="#251a14" />
+<meta name="theme-color" content={themeColor} />
 
 {/* Canonical URL */}
 {canonical && <link rel="canonical" href={canonical} />}
