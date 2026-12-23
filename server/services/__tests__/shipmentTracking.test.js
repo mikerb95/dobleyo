@@ -13,7 +13,7 @@ vi.mock('../interrapidisimo.js', () => ({ trackingUrlForGuide: (g) => `https://i
 
 import { query } from '../../db.js';
 import { sendOrderDeliveredEmail } from '../email.js';
-import { handleShipmentDelivered, retryDeliveredEmails, shipmentSummariesForOrders } from '../shipmentTracking.js';
+import { handleShipmentDelivered, retryDeliveredEmails, shipmentSummariesForOrders, refreshStaleShipmentsForOrders } from '../shipmentTracking.js';
 
 const deliveredRow = {
     guide_number: '240041234567',
@@ -146,5 +146,49 @@ describe('shipmentSummariesForOrders', () => {
             canConfirm: true,
             canReport: false,
         });
+    });
+});
+
+describe('refreshStaleShipmentsForOrders (Mi cuenta)', () => {
+    const stale = { shipment_id: 31, status: 'in_transit', mp_code: null, provider: 'envia', guide_number: '9001' };
+
+    function mockRefreshDb({ candidates = [stale], claimed = true } = {}) {
+        query.mockImplementation(async (sql) => {
+            if (/SELECT id AS shipment_id/.test(sql)) return { rows: candidates };
+            if (/SET tracking_updated_at = datetime\('now'\)/.test(sql)) return { rows: claimed ? [{ id: 31 }] : [] };
+            return { rows: [] };
+        });
+    }
+
+    beforeEach(() => { query.mockReset(); });
+
+    it('consulta a la transportadora los envíos en curso con el dato viejo', async () => {
+        mockRefreshDb();
+        const refresh = vi.fn().mockResolvedValue({ status: 'in_transit' });
+        expect(await refreshStaleShipmentsForOrders([5, 6], refresh)).toBe(1);
+        expect(refresh).toHaveBeenCalledWith(31, 'poll');
+        const [sql, params] = query.mock.calls[0];
+        expect(sql).toMatch(/order_id IN \(\?, \?\)/);
+        expect(sql).toMatch(/LIMIT 3/);
+        expect(params).toEqual([5, 6, 'created', 'pickup_requested', 'in_transit', '-10 minutes']);
+    });
+
+    it('no repite la consulta si otra visita ya la reclamó', async () => {
+        mockRefreshDb({ claimed: false });
+        const refresh = vi.fn();
+        expect(await refreshStaleShipmentsForOrders([5], refresh)).toBe(0);
+        expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('sin pedidos no consulta nada', async () => {
+        const refresh = vi.fn();
+        expect(await refreshStaleShipmentsForOrders([], refresh)).toBe(0);
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    it('si la transportadora falla, Mi cuenta sale igual', async () => {
+        mockRefreshDb();
+        const refresh = vi.fn().mockRejectedValue(new Error('Envia caído'));
+        expect(await refreshStaleShipmentsForOrders([5], refresh)).toBe(0);
     });
 });

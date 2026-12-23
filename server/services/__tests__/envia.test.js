@@ -127,3 +127,20 @@ describe('quoteEnvia', () => {
         })).rejects.toBeInstanceOf(envia.EnviaError);
     });
 });
+
+describe('enviaHealthCheck', () => {
+    beforeEach(() => { vi.restoreAllMocks(); });
+
+    it('informa el modo de la cuenta (ENVIA_ENV no se puede leer en Vercel)', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: [] }), { status: 200 }));
+        expect(envia.enviaEnvironment()).toBe('sandbox');
+        expect(await envia.enviaHealthCheck()).toEqual({ ok: true, environment: 'sandbox' });
+    });
+
+    it('también informa el modo cuando no hay conexión', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 }));
+        const r = await envia.enviaHealthCheck();
+        expect(r.ok).toBe(false);
+        expect(r.environment).toBe('sandbox');
+    });
+});
