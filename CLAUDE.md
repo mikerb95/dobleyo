@@ -77,6 +77,7 @@
 | `server/utils/paymentProvider.js` | `activePaymentProvider()`: pasarela activa (`PAYMENT_PROVIDER=epayco\|wompi`). Lo importan servidor y frontmatter |
 | `server/services/orderPayments.js` | Pago e inventario de pedidos: `applyPaymentTransaction()` (webhooks de Wompi y ePayco, conciliación), descuento/reposición de stock atómicos, correo de confirmación, `reconcilePendingPayments()` |
 | `server/utils/background.js` | `runInBackground()`: tareas posteriores a la respuesta con `waitUntil` |
+| `server/services/guestOrders.js` | `claimGuestOrders()`: pasa a la cuenta verificada los pedidos hechos como invitado con el mismo correo (Mi cuenta y menú de la cuenta). `hasAccountSql()` para los correos de pedido. Reglas en AGENTS.md 3.20 |
 | `server/services/audit.js` | Logging de auditoría a tabla `audit_logs` |
 | `server/services/costService.js` | Costeo del pipeline: registro de costos, costo/kg por etapa, insumos de empaque |
 | `server/services/accountingService.js` | Asientos de partida doble (borrador) de los costos de producción |

@@ -26,19 +26,80 @@ export class ApiError extends Error {
   }
 }
 
-/** Llamada a la API con la sesión del panel; lanza ApiError con el mensaje del servidor. */
+const TZ = "America/Bogota";
+
+export const MSG_OFFLINE = "No hay conexión con el servidor. Revise la red e intente de nuevo.";
+export const MSG_SESSION = "Su sesión venció. Recargue la página para entrar de nuevo.";
+export const MSG_FORBIDDEN = "Su usuario no tiene permiso para esta acción.";
+
+/**
+ * Llamada a la API con la sesión del panel; lanza ApiError con un mensaje en
+ * español para mostrar tal cual. Un 401 ya pasó por auth-refresh.js (renueva
+ * la sesión y repite una vez), así que aquí significa que la sesión venció.
+ */
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      ...options,
+    });
+  } catch {
+    throw new ApiError(MSG_OFFLINE, 0);
+  }
+  if (res.status === 401) throw new ApiError(MSG_SESSION, 401);
+  if (res.status === 403) throw new ApiError(MSG_FORBIDDEN, 403);
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.success === false) {
     const msg = json.error || json.errors?.[0]?.msg || "No se pudo completar la solicitud.";
     throw new ApiError(typeof msg === "string" ? msg : "No se pudo completar la solicitud.", res.status);
   }
   return json as T;
+}
+
+/** Mensaje de un error para mostrarlo al usuario. */
+export const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : "Error inesperado.");
+
+/**
+ * Guarda contra respuestas fuera de orden: cada llamada a la función que
+ * devuelve abre un turno, y solo el último turno pinta. Al escribir rápido en
+ * un buscador, una respuesta vieja que llega tarde no pisa la nueva.
+ */
+export function latestOnly() {
+  let turn = 0;
+  return () => {
+    const mine = ++turn;
+    return () => mine === turn;
+  };
+}
+
+/** Marca una tabla como cargando (se atenúa) o lista. */
+export function setBusy(el: Element | null, on: boolean) {
+  if (!el) return;
+  if (on) el.setAttribute("aria-busy", "true");
+  else el.removeAttribute("aria-busy");
+}
+
+/**
+ * Botón "Actualizar": se bloquea con "Actualizando…" mientras carga y deja en
+ * stampEl la hora de la última actualización, o el aviso de que falló.
+ */
+export async function refreshWith(btn: HTMLButtonElement, stampEl: HTMLElement, fn: () => Promise<boolean>) {
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Actualizando…";
+  try {
+    const ok = await fn();
+    stampEl.textContent = ok
+      ? `Actualizado a las ${new Intl.DateTimeFormat("es-CO", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date())}`
+      : "No se pudo actualizar todo";
+    stampEl.classList.toggle("mm-stamp--error", !ok);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
 }
 
 /** Arma ?a=1&b=2 sin los valores vacíos. */
@@ -64,7 +125,7 @@ export const fmtNum = (n: unknown, unit: string) =>
   unit === "kg" ? kgFmt.format(Number(n) || 0) : intFmt.format(Number(n) || 0);
 
 const dateTimeFmt = new Intl.DateTimeFormat("es-CO", {
-  timeZone: "America/Bogota",
+  timeZone: TZ,
   day: "2-digit",
   month: "short",
   year: "numeric",
@@ -72,7 +133,7 @@ const dateTimeFmt = new Intl.DateTimeFormat("es-CO", {
   minute: "2-digit",
 });
 const dateFmt = new Intl.DateTimeFormat("es-CO", {
-  timeZone: "America/Bogota",
+  timeZone: TZ,
   day: "2-digit",
   month: "short",
   year: "numeric",
@@ -90,7 +151,7 @@ export function fmtDate(db: string | null | undefined): string {
 
 /** Hoy en Colombia como YYYY-MM-DD (para los filtros de fecha). */
 export function todayBogota(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 }
 
 export const stateLabel = (s: string) => (STOCK_STATE_LABEL as Record<string, string>)[s] ?? s;

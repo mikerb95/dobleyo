@@ -109,7 +109,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
 
 <script>
   import {
-    api, esc, fmtQty, fmtDateTime, stateLabel, materialLabel,
+    api, esc, fmtQty, fmtDateTime, stateLabel, materialLabel, errorText,
     movementItem, movementPlaces, movementQty, movementReasonCell, type MovementRow,
   } from "../../scripts/materiales/comun";
   import { WRITE_OFF_REASONS, writeOffProblems, writeOffLabel } from "../../../server/utils/materials.js";
@@ -239,7 +239,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
       if (prefill?.key && list.some((o) => o.key === prefill.key)) item.value = prefill.key;
     } catch (err) {
       item.innerHTML = `<option value="">No se pudo cargar la lista</option>`;
-      message("error", esc(err instanceof Error ? err.message : "Error inesperado"));
+      message("error", `<strong>No se pudo cargar la lista.</strong> ${esc(errorText(err))}`);
     }
     onItem(prefill?.variant);
   }
@@ -357,7 +357,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
       loadRecent();
     } catch (err) {
       hideConfirm();
-      message("error", `<strong>No se registró la baja.</strong> ${esc(err instanceof Error ? err.message : "Error inesperado")}`);
+      message("error", `<strong>No se registró la baja.</strong> ${esc(errorText(err))}`);
     }
   }
 
@@ -378,7 +378,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
           </tr>`).join("")
         : `<tr><td colspan="7" class="empty-state">Todavía no hay bajas registradas.</td></tr>`;
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No se pudo cargar: ${esc(err instanceof Error ? err.message : "")}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No se pudo cargar. ${esc(errorText(err))}</td></tr>`;
     }
   }
 

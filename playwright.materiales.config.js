@@ -1,5 +1,5 @@
 // Playwright de Material Management (Existencias, Traslados, Pérdidas y
-// averías, Movimientos) en escritorio y en un celular simulado.
+// averías, Movimientos) en escritorio, tableta y celular simulados.
 // Sin IA ni servicios de fuera: la misma base SQLite temporal de las pruebas
 // del asistente, nunca Turso ni MercadoLibre.
 //
@@ -39,6 +39,11 @@ export default defineConfig({
   },
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } } },
+    // Tableta en vertical (entre 768 y 1023 px): el panel sin barra lateral fija.
+    {
+      name: 'tableta',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+    },
     { name: 'celular', use: { ...devices['Pixel 7'] } },
   ],
   webServer: [

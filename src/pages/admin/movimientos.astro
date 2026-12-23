@@ -16,6 +16,7 @@ import "../../styles/materiales.css";
         </p>
       </div>
       <div class="page-header-actions">
+        <span class="mm-stamp" id="mmStamp" aria-live="polite"></span>
         <button type="button" class="btn btn-secondary" id="mmRefresh">Actualizar</button>
       </div>
     </div>
@@ -43,10 +44,10 @@ import "../../styles/materiales.css";
         </select>
       </label>
       <label class="ff"><span>Desde</span>
-        <input class="mm-f" type="date" name="from" />
+        <input class="mm-f" type="date" name="from" aria-describedby="fDateErr" />
       </label>
       <label class="ff"><span>Hasta</span>
-        <input class="mm-f" type="date" name="to" />
+        <input class="mm-f" type="date" name="to" aria-describedby="fDateErr" />
       </label>
       <label class="ff ff--grow"><span>Buscar</span>
         <input class="mm-f" type="search" name="q" placeholder="Lote, producto, ubicación o nota" autocomplete="off" />
@@ -55,6 +56,7 @@ import "../../styles/materiales.css";
         <button type="button" class="btn btn-secondary" id="mmClear">Limpiar</button>
         <button type="submit" class="btn btn-primary">Filtrar</button>
       </div>
+      <p class="mm-field-error mm-filter-error" id="fDateErr" role="alert" hidden></p>
     </form>
 
     <div class="panel">
@@ -88,7 +90,7 @@ import "../../styles/materiales.css";
 
 <script>
   import {
-    api, qs, esc, fmtDateTime, kindBadge, materialLabel,
+    api, qs, esc, fmtDateTime, kindBadge, materialLabel, errorText, latestOnly, setBusy, refreshWith,
     movementItem, movementPlaces, movementQty, movementReasonCell, type MovementRow,
   } from "../../scripts/materiales/comun";
 
@@ -114,12 +116,39 @@ import "../../styles/materiales.css";
     );
   }
 
-  async function load() {
+  const turn = latestOnly();
+  const table = $("bMov").closest("table");
+  const prev = $("pagePrev") as HTMLButtonElement;
+  const next = $("pageNext") as HTMLButtonElement;
+  const fromEl = form.elements.namedItem("from") as HTMLInputElement;
+  const toEl = form.elements.namedItem("to") as HTMLInputElement;
+
+  /** Las fechas en AAAA-MM-DD se comparan como texto. */
+  function datesOk(): boolean {
+    const bad = Boolean(fromEl.value && toEl.value && fromEl.value > toEl.value);
+    const err = $("fDateErr");
+    err.hidden = !bad;
+    err.textContent = bad ? "La fecha \"Desde\" es posterior a \"Hasta\". Corrija el rango." : "";
+    for (const el of [fromEl, toEl]) {
+      if (bad) el.setAttribute("aria-invalid", "true");
+      else el.removeAttribute("aria-invalid");
+    }
+    return !bad;
+  }
+
+  async function load(): Promise<boolean> {
+    if (!datesOk()) return false;
     const tbody = $("bMov");
     const f = filters();
+    const isLatest = turn();
     history.replaceState(null, "", `${location.pathname}${qs({ ...f, offset: offset || "" })}`);
+    // El paginador se bloquea mientras carga: dos clics seguidos no saltan dos páginas.
+    prev.disabled = true;
+    next.disabled = true;
+    setBusy(table, true);
     try {
       const res = await api(`/api/materials/movements${qs({ ...f, limit: LIMIT, offset })}`);
+      if (!isLatest()) return true;
       const rows: MovementRow[] = res.data;
       tbody.innerHTML = rows.length
         ? rows.map((m) => `<tr>
@@ -139,21 +168,36 @@ import "../../styles/materiales.css";
       $("pagerInfo").textContent = res.total
         ? `${num.format(first)} a ${num.format(last)} de ${num.format(res.total)} movimientos`
         : "";
-      ($("pagePrev") as HTMLButtonElement).disabled = res.offset === 0;
-      ($("pageNext") as HTMLButtonElement).disabled = last >= res.total;
+      prev.disabled = res.offset === 0;
+      next.disabled = last >= res.total;
+      return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Error inesperado";
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No se pudo cargar: ${esc(msg)}</td></tr>`;
+      if (!isLatest()) return true;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No se pudo cargar. ${esc(errorText(err))}</td></tr>`;
       $("pagerInfo").textContent = "";
+      prev.disabled = offset === 0;
+      next.disabled = true;
+      return false;
+    } finally {
+      if (isLatest()) setBusy(table, false);
     }
   }
 
-  form.addEventListener("submit", (e) => { e.preventDefault(); offset = 0; load(); });
-  form.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => { offset = 0; load(); }));
-  $("mmClear").addEventListener("click", () => { form.reset(); offset = 0; load(); });
-  $("mmRefresh").addEventListener("click", () => load());
-  $("pagePrev").addEventListener("click", () => { offset = Math.max(0, offset - LIMIT); load(); });
-  $("pageNext").addEventListener("click", () => { offset += LIMIT; load(); });
+  let searchTimer: number | undefined;
+  const reload = () => { clearTimeout(searchTimer); offset = 0; load(); };
+  form.addEventListener("submit", (e) => { e.preventDefault(); reload(); });
+  form.querySelectorAll("select").forEach((el) => el.addEventListener("change", reload));
+  for (const el of [fromEl, toEl]) el.addEventListener("change", reload);
+  (form.elements.namedItem("q") as HTMLInputElement).addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => { offset = 0; load(); }, 300);
+  });
+  $("mmClear").addEventListener("click", () => { form.reset(); reload(); });
+  $("mmRefresh").addEventListener("click", () => {
+    refreshWith($("mmRefresh") as HTMLButtonElement, $("mmStamp"), load);
+  });
+  prev.addEventListener("click", () => { offset = Math.max(0, offset - LIMIT); load(); });
+  next.addEventListener("click", () => { offset += LIMIT; load(); });
 
   load();
 </script>

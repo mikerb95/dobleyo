@@ -1487,6 +1487,9 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
     });
 
     // ── Init ────────────────────────────────────────────────────────
+    // ?buscar= llega desde Existencias (botón Editar): abre la lista filtrada.
+    const buscar = new URLSearchParams(location.search).get("buscar");
+    if (buscar) ($("searchInput") as HTMLInputElement).value = buscar;
     loadProducts();
   </script>
 </AdminLayout>

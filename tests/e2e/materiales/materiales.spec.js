@@ -1,71 +1,16 @@
-// Material Management en escritorio y en un celular simulado, con la base
+// Material Management en escritorio, tableta y celular simulados, con la base
 // SQLite temporal de las pruebas del asistente (nunca Turso). La sesión se
 // arma firmando el mismo JWT que emite el login.
 //
 // Cada prueba siembra su propio lote por la API real (inventario inicial y
-// envío a tostión), así las dos vistas no dependen una de la otra.
+// envío a tostión), así las pruebas no dependen unas de otras.
 //
 // Con CAPTURAS=<carpeta> guarda una captura de cada pantalla para revisarlas.
 
 import { test, expect } from '@playwright/test';
-import jwt from 'jsonwebtoken';
-import { join } from 'path';
-import { createClient } from '@libsql/client';
-import { DB_E2E, JWT_E2E } from '../asistente/entorno.js';
+import { db, fila, captura, prepararSesion, sembrarLote, sinDesborde, elegirOpcion } from './ayudas.js';
 
-const db = createClient({ url: `file:${DB_E2E}` });
-const fila = async (sql, args = []) => (await db.execute({ sql, args })).rows[0];
-
-async function captura(page, nombre, info) {
-  if (process.env.CAPTURAS) {
-    await page.screenshot({ path: join(process.env.CAPTURAS, `materiales-${info.project.name}-${nombre}.png`), fullPage: true });
-  }
-}
-
-const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
-
-test.beforeEach(async ({ context }) => {
-  const token = jwt.sign({ id: 1, role: 'admin' }, JWT_E2E, { expiresIn: '15m' });
-  await context.addCookies([{ name: 'auth_token', value: token, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
-  await context.addInitScript(`document.addEventListener('DOMContentLoaded', () => {
-    const st = document.createElement('style');
-    st.textContent = 'astro-dev-toolbar{display:none!important}';
-    document.head.append(st);
-  });`);
-});
-
-/** Lote verde de 120 kg en GREEN-A-01, con 40 kg enviados a la tostadora. */
-async function sembrarLote(page) {
-  const res = await page.request.post('/api/coffee/opening-stock', {
-    data: {
-      stage: 'green', farm: 'finca-rosa', variety: 'CAT', process: 'HUM', climate: 'TEMP',
-      kg: 120, location: 'GREEN-A-01', storageDate: hoy,
-    },
-  });
-  expect(res.status()).toBe(201);
-  const { lotId } = await res.json();
-  const envio = await page.request.post('/api/coffee/send-roasting', { data: { lotId, quantitySent: 40 } });
-  expect(envio.status()).toBe(201);
-  return lotId;
-}
-
-/**
- * En el celular nada se sale del ancho de la pantalla: las tablas se desplazan
- * dentro de su contenedor. Chrome ensancha la página entera (y achica la letra)
- * si algo, aunque sea un texto oculto para lectores de pantalla, escapa del
- * recorte de la tabla.
- */
-async function sinDesborde(page, info) {
-  if (info.project.name !== 'celular') return;
-  const ancho = await page.evaluate(() => ({ vw: window.innerWidth, doc: document.documentElement.scrollWidth }));
-  expect(ancho).toEqual({ vw: 412, doc: 412 });
-}
-
-async function elegirOpcion(select, texto) {
-  const value = await select.locator('option', { hasText: texto }).first().getAttribute('value');
-  expect(value, `opción "${texto}"`).toBeTruthy();
-  await select.selectOption(value);
-}
+test.beforeEach(async ({ context }) => { await prepararSesion(context); });
 
 test('Existencias: café a granel, en proceso, productos e insumos', async ({ page }, info) => {
   const lotId = await sembrarLote(page);
@@ -78,7 +23,7 @@ test('Existencias: café a granel, en proceso, productos e insumos', async ({ pa
   await expect(filaLote).toContainText('80');
   await expect(filaLote).toContainText('Finca Rosa');
   await expect(page.getByText('En tostión', { exact: true })).toBeVisible();
-  await sinDesborde(page, info);
+  await sinDesborde(page);
   await captura(page, '1-granel', info);
 
   await page.getByRole('button', { name: /En proceso/ }).click();
@@ -86,12 +31,12 @@ test('Existencias: café a granel, en proceso, productos e insumos', async ({ pa
   const enTostadora = page.getByRole('row').filter({ hasText: lotId });
   await expect(enTostadora).toContainText('40');
   await expect(enTostadora).toContainText('GREEN-A-01');
-  await sinDesborde(page, info);
+  await sinDesborde(page);
   await captura(page, '2-proceso', info);
 
   await page.getByRole('button', { name: 'Productos de tienda' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Café Huila 500 g' }).first()).toBeVisible();
-  await sinDesborde(page, info);
+  await sinDesborde(page);
   await captura(page, '3-productos', info);
 
   await page.getByRole('button', { name: 'Insumos de empaque' }).click();
@@ -139,7 +84,7 @@ test('Traslado entre ubicaciones y su rastro en Movimientos', async ({ page }, i
   // Entrada del inventario inicial, salida a la tostadora y el traslado.
   await expect(page.locator('#bMov tr')).toHaveCount(3);
   await expect(page.locator('#bMov')).toContainText('Envío a tostión');
-  await sinDesborde(page, info);
+  await sinDesborde(page);
   await captura(page, '6-movimientos', info);
 });
 
@@ -196,7 +141,7 @@ test('Pérdidas y averías: café a granel y producto con presentaciones', async
   await expect(page.getByText('La tienda y MercadoLibre')).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar baja' }).click();
   await expect(page.getByText('Baja registrada.')).toBeVisible();
-  await sinDesborde(page, info);
+  await sinDesborde(page);
   await captura(page, '8-baja-producto', info);
 
   const v = await fila('SELECT stock_quantity FROM product_variants WHERE product_id = ?', [productId]);

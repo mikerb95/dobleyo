@@ -104,9 +104,12 @@ function notifyDelivered(shipmentId) {
     notifyShipmentDelivered(shipmentId);
 }
 
+// Idioma del pedido (customer_orders.lang): el de sus correos y del enlace de
+// seguimiento. Los pedidos en USD, anteriores a esa columna, vienen del sitio en inglés.
+const orderLang = (order) => (order.lang === 'en' || order.currency === 'USD' ? 'en' : 'es');
+
 // Página de seguimiento del pedido con la clave para confirmar el recibido.
-// Los pedidos en USD vienen del sitio en inglés.
-const trackingPageFor = (order) => trackingPageUrl(order.reference, { lang: order.currency === 'USD' ? 'en' : 'es' });
+const trackingPageFor = (order) => trackingPageUrl(order.reference, { lang: orderLang(order) });
 
 function handleMipaqueteError(res, err, fallbackMsg) {
     if (err instanceof MipaqueteConfigError || err instanceof InterConfigError || err instanceof EnviaConfigError) {
@@ -143,7 +146,7 @@ async function getOrderWithItems(orderId) {
                 customer_document_type, customer_document_number,
                 shipping_address, shipping_city, shipping_department, shipping_dane_code, subtotal_cop, payment_method,
                 shipping_neighborhood, shipping_reference, shipping_notes,
-                quoted_carrier_id, quoted_carrier_name, quoted_eta_days, quoted_shipping_cost_cop
+                quoted_carrier_id, quoted_carrier_name, quoted_eta_days, quoted_shipping_cost_cop, lang
          FROM customer_orders WHERE id = ?`,
         [orderId]
     );
@@ -252,6 +255,7 @@ shippingRouter.post('/:orderId/dispatch-manual',
                 guideNumber,
                 deliveryCompanyName: carrierName,
                 trackingUrl: trackingUrl || trackingPageFor(order),
+                lang: orderLang(order),
                 isCod: false,
                 collectionValue: 0,
             }), 'el correo de despacho manual');
@@ -667,6 +671,7 @@ shippingRouter.post('/create',
                     guideNumber,
                     deliveryCompanyName: req.body.deliveryCompanyName || '',
                     trackingUrl: trackingPageFor(order),
+                    lang: orderLang(order),
                     isCod: paymentMode === 'cod',
                     collectionValue: paymentMode === 'cod' ? declaredValueCop : 0,
                 }), 'el correo de despacho');
@@ -758,6 +763,7 @@ async function createInterShipment(req, res, { order, shipmentId, collectionValu
         guideNumber,
         deliveryCompanyName: 'Interrapidísimo',
         trackingUrl: trackingPageFor(order),
+        lang: orderLang(order),
         isCod: paymentMode === 'cod',
         collectionValue: collectionValueCop,
     }), 'el correo de despacho (Inter)');
@@ -844,6 +850,7 @@ async function createEnviaShipment(req, res, { order, shipmentId, collectionValu
         guideNumber: label.trackingNumber,
         deliveryCompanyName,
         trackingUrl: trackingPageFor(order),
+        lang: orderLang(order),
         isCod: paymentMode === 'cod',
         collectionValue: collectionValueCop,
     }), 'el correo de despacho (Envia)');
@@ -1116,19 +1123,22 @@ function handleShippingIssue(shipment, ev, { guideNumber, deliveryCompanyName, n
         addressWithDetails(shipment),
         [shipment.shipping_city, shipment.shipping_department].filter(Boolean).join(', '),
     ].filter(Boolean).join(' · ');
-    sendShippingIssueEmail(shipment.customer_email, shipment.customer_name, {
+    // runInBackground: el refresco del webhook ya corre después de responder y
+    // una promesa suelta puede quedar a medias al pausarse la instancia (AGENTS.md 3.13).
+    runInBackground(sendShippingIssueEmail(shipment.customer_email, shipment.customer_name, {
         reference: shipment.reference,
         guideNumber,
         deliveryCompanyName,
         issue: String(ev.updateState || '').replace(/^Novedad:\s*/i, '') || ev.description,
         address,
-    }).catch((err) => logger.error({ err, reference: shipment.reference }, '[Shipping] Error enviando correo de novedad'));
+        lang: orderLang(shipment),
+    }), `el correo de novedad del pedido ${shipment.reference}`);
 }
 
 // Exportada para la consulta pública de /api/tracking (refresco si el dato está viejo).
 export async function refreshShipment(shipmentId, source) {
     const shipmentResult = await query(
-        `SELECT s.*, o.reference, o.currency, o.customer_name, o.customer_email,
+        `SELECT s.*, o.reference, o.currency, o.lang, o.customer_name, o.customer_email,
                 o.shipping_address, o.shipping_city, o.shipping_department,
                 o.shipping_neighborhood, o.shipping_reference
          FROM shipments s JOIN customer_orders o ON o.id = s.order_id
@@ -1200,6 +1210,7 @@ export async function refreshShipment(shipmentId, source) {
             guideNumber,
             deliveryCompanyName: deliveryCompanyName || '',
             trackingUrl: trackingPageFor(shipment),
+            lang: orderLang(shipment),
             isCod: shipment.payment_mode === 'cod',
             collectionValue: shipment.collection_value_cop,
         }), 'el correo de despacho');

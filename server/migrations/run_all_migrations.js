@@ -106,6 +106,8 @@ const steps = [
   { name: 'Facturas de proveedor en el ingreso', run: () => runFn('add_factura_proveedor.js', 'addFacturaProveedor') },
   // Seguimiento de despachos: fecha de entrega, correo de entregado y recibido del cliente.
   { name: 'Entrega y recibido en shipments', run: () => runFn('add_shipment_receipt.js', 'addShipmentReceipt') },
+  // Idioma del pedido: los correos del pedido salen en el idioma del sitio donde se compró.
+  { name: 'Idioma del pedido en customer_orders', run: () => runFn('add_order_lang.js', 'addOrderLang') },
 ];
 
 async function runAll() {

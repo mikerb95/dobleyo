@@ -18,6 +18,7 @@ import { notifyReceiptProblem } from './alerts.js';
 import { trackingUrlForGuide } from './interrapidisimo.js';
 import { runInBackground } from '../utils/background.js';
 import { verifyReceiptToken } from '../utils/trackingLink.js';
+import { hasAccountSql } from './guestOrders.js';
 import {
     TRACKABLE_SHIPMENT_STATUSES,
     custodyOf,
@@ -246,7 +247,8 @@ async function sendDeliveredEmailOnce(shipmentId) {
 
     const result = await query(
         `SELECT s.guide_number, s.delivery_company_name, s.delivered_at,
-                o.reference, o.customer_name, o.customer_email, o.status AS order_status
+                o.reference, o.customer_name, o.customer_email, o.status AS order_status,
+                o.lang, ${hasAccountSql('o')} AS has_account
          FROM shipments s JOIN customer_orders o ON o.id = s.order_id
          WHERE s.id = ?`,
         [shipmentId]
@@ -262,6 +264,8 @@ async function sendDeliveredEmailOnce(shipmentId) {
         guideNumber: row.guide_number,
         deliveryCompanyName: row.delivery_company_name,
         deliveredAt: row.delivered_at,
+        lang: row.lang,
+        hasAccount: Boolean(Number(row.has_account)),
     });
     // Destinatario bloqueado por un rebote o una queja previa: reintentar no
     // cambia nada, así que la marca se queda.

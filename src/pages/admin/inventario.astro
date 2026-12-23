@@ -17,6 +17,7 @@ import "../../styles/materiales.css";
       <div class="page-header-actions">
         <a class="btn btn-secondary" href="/admin/traslados">Trasladar</a>
         <a class="btn btn-secondary" href="/admin/perdidas">Registrar pérdida</a>
+        <span class="mm-stamp" id="mmStamp" aria-live="polite"></span>
         <button type="button" class="btn btn-secondary" id="mmRefresh">Actualizar</button>
       </div>
     </div>
@@ -251,7 +252,7 @@ import "../../styles/materiales.css";
 
 <script>
   import {
-    api, qs, esc, fmtKg, fmtUnits, fmtDate, stateLabel,
+    api, qs, esc, fmtKg, fmtDate, stateLabel, errorText, latestOnly, setBusy, refreshWith,
   } from "../../scripts/materiales/comun";
   import { PRODUCT_CATEGORY_LABEL, SUPPLY_TYPE_LABEL } from "../../../server/utils/materials.js";
 
@@ -267,9 +268,11 @@ import "../../styles/materiales.css";
   const typeLabel = (t: string) => (SUPPLY_TYPE_LABEL as Record<string, string>)[t] ?? t;
 
   function failRow(tbody: HTMLElement, cols: number, err: unknown) {
-    const msg = err instanceof Error ? err.message : "Error inesperado";
-    tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">No se pudo cargar: ${esc(msg)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">No se pudo cargar. ${esc(errorText(err))}</td></tr>`;
   }
+  // Un turno por tabla: al filtrar rápido, solo pinta la última respuesta.
+  const turn = { granel: latestOnly(), proceso: latestOnly(), productos: latestOnly(), insumos: latestOnly() };
+  const tableOf = (tbodyId: string) => $(tbodyId).closest("table");
   const emptyRow = (cols: number, text: string) =>
     `<tr><td colspan="${cols}" class="empty-state">${esc(text)}</td></tr>`;
 
@@ -278,21 +281,29 @@ import "../../styles/materiales.css";
   }
 
   // ── Resumen ────────────────────────────────────────────────────────────────
-  async function loadOverview() {
+  // La unidad va aparte y en letra pequeña: "1.280 unidades" en la letra del
+  // número no cabe en una celda angosta y se cortaba con puntos suspensivos.
+  function kpi(id: string, n: number, unit: "kg" | "u") {
+    const value = unit === "kg" ? kgNum.format(Number(n) || 0) : uNum.format(Number(n) || 0);
+    const label = unit === "kg" ? "kg" : Math.abs(Number(n)) === 1 ? "unidad" : "unidades";
+    $(id).innerHTML = `${esc(value)}<span class="mm-kpi-unit">${label}</span>`;
+  }
+
+  async function loadOverview(): Promise<boolean> {
     try {
       const { data } = await api("/api/materials/overview");
-      $("kGreen").textContent = fmtKg(data.bulk.green.kg);
+      kpi("kGreen", data.bulk.green.kg, "kg");
       $("kGreenSub").textContent = `${data.bulk.green.lots} ${data.bulk.green.lots === 1 ? "lote" : "lotes"}`;
-      $("kRoasting").textContent = fmtKg(data.in_process.at_roaster_kg);
+      kpi("kRoasting", data.in_process.at_roaster_kg, "kg");
       const n = data.in_process.at_roaster_batches;
       $("kRoastingSub").textContent = n ? `${n} ${n === 1 ? "envío en la tostadora" : "envíos en la tostadora"}` : "Nada en la tostadora";
-      $("kRoasted").textContent = fmtKg(data.bulk.roasted.kg);
+      kpi("kRoasted", data.bulk.roasted.kg, "kg");
       $("kRoastedSub").textContent = data.in_process.received_unplaced_kg > 0
         ? `${fmtKg(data.in_process.received_unplaced_kg)} recibidos sin ubicar`
         : `${data.bulk.roasted.lots} ${data.bulk.roasted.lots === 1 ? "lote" : "lotes"}`;
-      $("kProducts").textContent = fmtUnits(data.products.units);
+      kpi("kProducts", data.products.units, "u");
       $("kProductsSub").textContent = `${data.products.with_stock} ${data.products.with_stock === 1 ? "producto con existencia" : "productos con existencia"}`;
-      $("kSupplies").textContent = fmtUnits(data.supplies.units);
+      kpi("kSupplies", data.supplies.units, "u");
       $("kSuppliesSub").textContent = data.supplies.attention
         ? `${data.supplies.attention} por reponer`
         : "Ninguno bajo el mínimo";
@@ -302,9 +313,11 @@ import "../../styles/materiales.css";
       const cnt = $("cntProceso");
       cnt.hidden = pending === 0;
       cnt.textContent = String(pending);
+      return true;
     } catch {
       for (const id of ["kGreen", "kRoasting", "kRoasted", "kProducts", "kSupplies"]) $(id).textContent = "-";
       $("kGreenSub").textContent = "No se pudo cargar el resumen";
+      return false;
     }
   }
 
@@ -320,15 +333,18 @@ import "../../styles/materiales.css";
     } catch { /* el filtro queda en "Todas" */ }
   }
 
-  async function loadBulk() {
+  async function loadBulk(): Promise<boolean> {
     const tbody = $("bGranel");
     const foot = $("ftGranel");
+    const isLatest = turn.granel();
+    setBusy(tableOf("bGranel"), true);
     try {
       const res = await api(`/api/materials/stock/bulk${qs(formParams($("fGranel") as HTMLFormElement))}`);
+      if (!isLatest()) return true;
       if (!res.data.length) {
         tbody.innerHTML = emptyRow(8, "No hay café a granel con estos filtros.");
         foot.hidden = true;
-        return;
+        return true;
       }
       tbody.innerHTML = res.data.map((r: any) => {
         const coffee = r.coffee ? [r.coffee.farm, r.coffee.variety].filter(Boolean).join(" · ") : "-";
@@ -353,9 +369,14 @@ import "../../styles/materiales.css";
       $("ftGranelLabel").textContent = `Total · ${res.lots} ${res.lots === 1 ? "lote" : "lotes"}`;
       $("ftGranelKg").textContent = kgNum.format(res.totals.all);
       foot.hidden = false;
+      return true;
     } catch (err) {
+      if (!isLatest()) return true;
       failRow(tbody, 8, err);
       foot.hidden = true;
+      return false;
+    } finally {
+      if (isLatest()) setBusy(tableOf("bGranel"), false);
     }
   }
 
@@ -366,9 +387,13 @@ import "../../styles/materiales.css";
       : `<span class="status status--ok">${esc(okText)}</span>`;
   }
 
-  async function loadProcess() {
+  async function loadProcess(): Promise<boolean> {
+    const isLatest = turn.proceso();
+    const tables = [tableOf("bRoaster"), tableOf("bUnplaced")];
+    tables.forEach((t) => setBusy(t, true));
     try {
       const { data } = await api("/api/materials/stock/in-process");
+      if (!isLatest()) return true;
       const coffee = (c: any) => (c ? [c.farm, c.variety].filter(Boolean).join(" · ") : "-");
 
       $("bRoaster").innerHTML = data.at_roaster.length
@@ -402,9 +427,16 @@ import "../../styles/materiales.css";
       const t = data.thresholds;
       $("procesoNota").textContent =
         `"Atrasado" usa los mismos plazos de Qué sigue: más de ${t.maquila_late_days} días en la tostadora o más de ${t.unplaced_late_days} días sin ubicar.`;
+      return true;
     } catch (err) {
+      if (!isLatest()) return true;
       failRow($("bRoaster"), 7, err);
-      $("bUnplaced").innerHTML = "";
+      failRow($("bUnplaced"), 7, err);
+      $("ftRoaster").hidden = true;
+      $("ftUnplaced").hidden = true;
+      return false;
+    } finally {
+      if (isLatest()) tables.forEach((t) => setBusy(t, false));
     }
   }
 
@@ -415,14 +447,17 @@ import "../../styles/materiales.css";
     return "-";
   }
 
-  async function loadProducts() {
+  async function loadProducts(): Promise<boolean> {
     const tbody = $("bProductos");
+    const isLatest = turn.productos();
+    setBusy(tableOf("bProductos"), true);
     try {
       const res = await api(`/api/materials/stock/products${qs(formParams($("fProductos") as HTMLFormElement))}`);
+      if (!isLatest()) return true;
       if (!res.data.length) {
         tbody.innerHTML = emptyRow(7, "No hay productos con estos filtros.");
         $("ftProductos").hidden = true;
-        return;
+        return true;
       }
       tbody.innerHTML = res.data.map((p: any) => {
         const shop = p.is_active
@@ -439,7 +474,7 @@ import "../../styles/materiales.css";
           <td>${productAttention(p)}</td>
           <td><div class="mm-actions">
             ${p.variants.length || p.units <= 0 ? "" : `<a class="btn btn-sm" href="${esc(baja)}">Baja</a>`}
-            <a class="btn btn-sm" href="/admin/productos">Editar</a>
+            <a class="btn btn-sm" href="/admin/productos?buscar=${encodeURIComponent(p.sku || p.name)}">Editar</a>
           </div></td>
         </tr>`;
         const variants = p.variants.map((v: any) => `<tr class="mm-variant">
@@ -456,20 +491,28 @@ import "../../styles/materiales.css";
       $("ftProductosLabel").textContent = `Total · ${res.totals.products} ${res.totals.products === 1 ? "producto" : "productos"}`;
       $("ftProductosU").textContent = uNum.format(res.totals.units);
       $("ftProductos").hidden = false;
+      return true;
     } catch (err) {
+      if (!isLatest()) return true;
       failRow(tbody, 7, err);
       $("ftProductos").hidden = true;
+      return false;
+    } finally {
+      if (isLatest()) setBusy(tableOf("bProductos"), false);
     }
   }
 
   // ── Insumos de empaque ─────────────────────────────────────────────────────
-  async function loadSupplies() {
+  async function loadSupplies(): Promise<boolean> {
     const tbody = $("bInsumos");
+    const isLatest = turn.insumos();
+    setBusy(tableOf("bInsumos"), true);
     try {
       const res = await api(`/api/materials/stock/supplies${qs(formParams($("fInsumos") as HTMLFormElement))}`);
+      if (!isLatest()) return true;
       if (!res.data.length) {
         tbody.innerHTML = emptyRow(7, "No hay insumos activos con estos filtros.");
-        return;
+        return true;
       }
       tbody.innerHTML = res.data.map((s: any) => {
         const att = s.short
@@ -485,13 +528,18 @@ import "../../styles/materiales.css";
           <td><div class="mm-actions">${s.units > 0 ? `<a class="btn btn-sm" href="/admin/perdidas?material=supply&insumo=${esc(s.id)}">Baja</a>` : ""}</div></td>
         </tr>`;
       }).join("");
+      return true;
     } catch (err) {
+      if (!isLatest()) return true;
       failRow(tbody, 7, err);
+      return false;
+    } finally {
+      if (isLatest()) setBusy(tableOf("bInsumos"), false);
     }
   }
 
   // ── Vistas y filtros ───────────────────────────────────────────────────────
-  const LOADERS: Record<View, () => Promise<void>> = {
+  const LOADERS: Record<View, () => Promise<boolean>> = {
     granel: loadBulk, proceso: loadProcess, productos: loadProducts, insumos: loadSupplies,
   };
 
@@ -514,10 +562,10 @@ import "../../styles/materiales.css";
     b.addEventListener("click", () => setView(b.dataset.view as View));
   });
 
-  function wireFilters(formId: string, load: () => Promise<void>) {
+  function wireFilters(formId: string, load: () => Promise<boolean>) {
     const form = $(formId) as HTMLFormElement;
     let t: number | undefined;
-    form.addEventListener("submit", (e) => { e.preventDefault(); load(); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(t); load(); });
     form.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => load()));
     form.querySelectorAll('input[type="search"]').forEach((i) =>
       i.addEventListener("input", () => { clearTimeout(t); t = window.setTimeout(load, 300); })
@@ -528,10 +576,19 @@ import "../../styles/materiales.css";
   wireFilters("fInsumos", loadSupplies);
 
   $("mmRefresh").addEventListener("click", () => {
-    loaded.clear();
-    loaded.add(current);
-    loadOverview();
-    LOADERS[current]();
+    refreshWith($("mmRefresh") as HTMLButtonElement, $("mmStamp"), async () => {
+      // Las demás vistas se vuelven a pedir cuando se abran.
+      loaded.clear();
+      loaded.add(current);
+      const done = await Promise.all([loadOverview(), LOADERS[current]()]);
+      return done.every(Boolean);
+    });
+  });
+
+  // Un enlace a #proceso (o editar el #) cambia de vista sin recargar.
+  window.addEventListener("hashchange", () => {
+    const h = location.hash.slice(1) as View;
+    if (VIEWS.includes(h) && h !== current) setView(h);
   });
 
   const fromHash = location.hash.slice(1) as View;

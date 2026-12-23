@@ -5,6 +5,7 @@ import { query } from '../db.js';
 import { authenticateToken } from '../auth.js';
 import { comparePassword } from '../auth.js';
 import { logAudit } from '../services/audit.js';
+import { claimGuestOrders } from '../services/guestOrders.js';
 
 export const accountRouter = Router();
 
@@ -238,6 +239,9 @@ const DEFAULT_PREFS = { newsletter: 1, order_updates: 1, promotions: 1, language
 accountRouter.get('/nav-summary', authenticateToken, async (req, res) => {
   try {
     const uid = req.user.id;
+    // Compras hechas como invitado con el mismo correo (cuenta verificada):
+    // el último pedido del menú debe incluirlas.
+    await claimGuestOrders(uid);
     const [user, order, sub, favs] = await Promise.all([
       query('SELECT first_name FROM users WHERE id = ?', [uid]),
       query(

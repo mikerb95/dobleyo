@@ -25,6 +25,7 @@ import {
 import { handleSubscriptionTransaction } from './subscriptions.js';
 import { runInBackground } from '../utils/background.js';
 import { shipmentSummariesForOrders } from '../services/shipmentTracking.js';
+import { claimGuestOrders, hasAccountSql } from '../services/guestOrders.js';
 
 export const ordersRouter = Router();
 
@@ -416,8 +417,12 @@ ordersRouter.post('/',
             // lo que permite confirmar pagos en USD correctamente.
             const expectedAmountCents = isCod ? null : total * 100;
 
+            // Idioma del pedido: el del sitio donde se compró. Decide el idioma de
+            // sus correos y a qué sitio llevan sus enlaces.
+            const orderLang = (lang === 'en' || isUSD) ? 'en' : 'es';
+
             // Página a la que vuelve el cliente después de pagar, según idioma.
-            const redirectUrl = (lang === 'en' || isUSD)
+            const redirectUrl = orderLang === 'en'
                 ? `https://en.dobleyo.cafe/confirmation?ref=${ref}`
                 : `${SITE_URL}/confirmacion?ref=${ref}`;
 
@@ -462,8 +467,8 @@ ordersRouter.post('/',
                 subtotal_cop, shipping_cop, discount_amount_cop, total_cop, currency,
                 discount_code, notes, user_id, payment_method, expected_amount_cents,
                 shipping_neighborhood, shipping_reference, shipping_notes,
-                quoted_carrier_id, quoted_carrier_name, quoted_eta_days, quoted_shipping_cost_cop)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                quoted_carrier_id, quoted_carrier_name, quoted_eta_days, quoted_shipping_cost_cop, lang)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              RETURNING id, reference`,
                     [ref, initialStatus, customerName, customerEmail, customerPhone || null,
                         customerDocumentNumber ? (customerDocumentType || 'CC') : null,
@@ -474,7 +479,9 @@ ordersRouter.post('/',
                         req.user?.id || null, isCod ? 'cod' : null, expectedAmountCents,
                         shippingNeighborhood || null, shippingReference || null, shippingNotes || null,
                         shippingQuote?.carrierId || null, shippingQuote?.carrierName || null,
-                        shippingQuote?.etaDays || null, shippingQuote?.cost ?? null]
+                        shippingQuote?.etaDays || null, shippingQuote?.cost ?? null,
+                        // Idioma de los correos del pedido (sitio donde se compró).
+                        orderLang]
                 );
 
                 const { id, reference: createdRef } = orderResult.rows[0];
@@ -555,6 +562,9 @@ ordersRouter.post('/',
 
 ordersRouter.get('/mine', authenticateToken, async (req, res) => {
     try {
+        // Compras hechas como invitado con el mismo correo (cuenta verificada).
+        await claimGuestOrders(req.user.id);
+
         const ordersResult = await query(
             `SELECT id, reference, status, shipping_city, shipping_department,
                     subtotal_cop, shipping_cop, total_cop, currency,
@@ -747,7 +757,12 @@ ordersRouter.patch('/:ref/status',
             const refundReference = typeof req.body.refundReference === 'string' ? req.body.refundReference.trim() : '';
             const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
 
-            const before = await query(`SELECT id, status, customer_email, customer_name, total_cop FROM customer_orders WHERE reference = ?`, [ref]);
+            const before = await query(
+                `SELECT o.id, o.status, o.customer_email, o.customer_name, o.total_cop, o.lang,
+                        ${hasAccountSql('o')} AS has_account
+                 FROM customer_orders o WHERE o.reference = ?`,
+                [ref]
+            );
             if (!before.rows.length) {
                 return res.status(404).json({ success: false, error: 'Orden no encontrada' });
             }
@@ -799,11 +814,13 @@ ordersRouter.patch('/:ref/status',
             // Con un envío vigente, el correo de entregado lo manda el seguimiento
             // (pide confirmar el recibido) cuando la transportadora o Envíos lo dan
             // por entregado: aquí no se manda otro igual (AGENTS.md 3.20).
-            const { customer_email, customer_name, total_cop } = before.rows[0];
+            const { customer_email, customer_name, total_cop, lang, has_account } = before.rows[0];
             const deliveredByShipment = status === 'delivered' && await orderHasLiveShipment(result.rows[0].id);
             if (status !== previousStatus && ['delivered', 'cancelled', 'refunded'].includes(status) && customer_email && req.body.notify !== false && !deliveredByShipment) {
                 runInBackground(
-                    sendOrderStatusEmail(customer_email, customer_name, { reference: ref, status, total: total_cop }),
+                    sendOrderStatusEmail(customer_email, customer_name, {
+                        reference: ref, status, total: total_cop, lang, hasAccount: Boolean(Number(has_account)),
+                    }),
                     `correo de estado ${status} del pedido ${ref}`
                 );
             }

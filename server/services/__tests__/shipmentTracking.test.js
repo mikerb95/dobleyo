@@ -58,8 +58,20 @@ describe('handleShipmentDelivered', () => {
             guideNumber: '240041234567',
             deliveryCompanyName: 'Interrapidísimo',
             deliveredAt: '2026-12-22 15:00:00',
+            lang: undefined,
+            hasAccount: false,
         });
         expect(released()).toBe(false);
+    });
+
+    it('pasa el idioma del pedido y si el cliente tiene cuenta', async () => {
+        mockDb({ row: { ...deliveredRow, lang: 'en', has_account: 1 } });
+        await handleShipmentDelivered(11);
+        const [, , data] = sendOrderDeliveredEmail.mock.calls.at(-1);
+        expect(data).toMatchObject({ lang: 'en', hasAccount: true });
+        const select = query.mock.calls.find(([sql]) => /SELECT s\.guide_number/.test(sql))[0];
+        expect(select).toMatch(/o\.lang/);
+        expect(select).toMatch(/AS has_account/);
     });
 
     it('si otro proceso ya lo reclamó (webhook y sondeo a la vez), no lo repite', async () => {

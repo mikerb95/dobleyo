@@ -5,7 +5,7 @@ export default defineConfig({
         // Entorno Node.js — correcto para tests de Express/servicios del servidor
         environment: 'node',
         // Tests unitarios del servidor y de la lógica pura del front (src/lib)
-        include: ['server/**/*.test.js', 'server/**/__tests__/**/*.test.js', 'src/lib/**/__tests__/**/*.test.ts'],
+        include: ['server/**/*.test.js', 'server/**/__tests__/**/*.test.js', 'src/lib/**/__tests__/**/*.test.ts', 'src/scripts/**/__tests__/**/*.test.ts'],
         // Excluir tests E2E (se ejecutan con Playwright)
         exclude: ['tests/e2e/**', 'node_modules/**', 'dist/**'],
         // Globals para no importar describe/it/expect en cada archivo

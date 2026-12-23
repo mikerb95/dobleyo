@@ -7,26 +7,30 @@
 
 import { z } from 'zod';
 import { query } from '../../../db.js';
-import { logger } from '../../../logger.js';
 import { logAudit } from '../../audit.js';
 import { sendOrderStatusEmail, sendShippingNotificationEmail } from '../../email.js';
 import { orderHasLiveShipment } from '../../shipmentTracking.js';
+import { hasAccountSql } from '../../guestOrders.js';
+import { trackingPageUrl } from '../../../utils/trackingLink.js';
+import { runInBackground } from '../../../utils/background.js';
 import { ESTADO_PEDIDO } from '../herramientas/comun.js';
 import { vistaCambio, propuesta, hecho, noSe, opcion } from './cambio.js';
-
-const SITE_URL = process.env.SITE_BASE_URL || 'https://dobleyo.cafe';
 
 /** Siguiente estado permitido desde cada estado. */
 const AVANCES = { paid: ['processing'], processing: ['shipped'], shipped: ['delivered'] };
 
 async function pedidoPorReferencia(referencia) {
   const { rows } = await query(
-    `SELECT id, reference, status, customer_name, customer_email, total_cop, currency
-       FROM customer_orders WHERE reference = ?`,
+    `SELECT o.id, o.reference, o.status, o.customer_name, o.customer_email, o.total_cop, o.currency,
+            o.lang, ${hasAccountSql('o')} AS has_account
+       FROM customer_orders o WHERE o.reference = ?`,
     [String(referencia).trim()],
   );
   return rows[0] ?? null;
 }
+
+/** Idioma de los correos del pedido (el del sitio donde se compró). */
+const idiomaPedido = (p) => (p.lang === 'en' || p.currency === 'USD' ? 'en' : 'es');
 
 const OPCION_AVISAR = (texto) => ({ id: 'avisar_cliente', etiqueta: texto, valor: true });
 
@@ -87,8 +91,13 @@ export const cambiarEstadoPedido = {
     let correo = false;
     if (entrada.estado === 'delivered' && p.customer_email && opcion(ctx, prep.vista, 'avisar_cliente')) {
       correo = true;
-      sendOrderStatusEmail(p.customer_email, p.customer_name, { reference: p.reference, status: 'delivered', total: p.total_cop })
-        .catch((err) => logger.error({ err, ref: p.reference }, '[asistente] Error enviando correo de estado'));
+      runInBackground(
+        sendOrderStatusEmail(p.customer_email, p.customer_name, {
+          reference: p.reference, status: 'delivered', total: p.total_cop,
+          lang: idiomaPedido(p), hasAccount: Boolean(Number(p.has_account)),
+        }),
+        `correo de estado delivered del pedido ${p.reference} (asistente)`,
+      );
     }
     return hecho(
       `Pedido ${p.reference} pasó a "${ESTADO_PEDIDO[entrada.estado]}".${correo ? ' Se envió el correo al cliente.' : ''}`,
@@ -167,17 +176,21 @@ export const registrarGuiaManual = {
     let correo = false;
     if (p.customer_email && opcion(ctx, prep.vista, 'avisar_cliente')) {
       correo = true;
-      const confirmUrl = p.currency === 'USD'
-        ? `https://en.dobleyo.cafe/confirmation?ref=${p.reference}`
-        : `${SITE_URL}/confirmacion?ref=${p.reference}`;
-      sendShippingNotificationEmail(p.customer_email, p.customer_name, {
-        reference: p.reference,
-        guideNumber: guia,
-        deliveryCompanyName: transportadora,
-        trackingUrl: entrada.url_rastreo || confirmUrl,
-        isCod: false,
-        collectionValue: 0,
-      }).catch((err) => logger.error({ err }, '[asistente] Error enviando correo de despacho manual'));
+      // Igual que el despacho manual de /admin/envios: el botón lleva a la página
+      // de seguimiento con la clave para confirmar el recibido.
+      const lang = idiomaPedido(p);
+      runInBackground(
+        sendShippingNotificationEmail(p.customer_email, p.customer_name, {
+          reference: p.reference,
+          guideNumber: guia,
+          deliveryCompanyName: transportadora,
+          trackingUrl: entrada.url_rastreo || trackingPageUrl(p.reference, { lang }),
+          isCod: false,
+          collectionValue: 0,
+          lang,
+        }),
+        `correo de despacho manual del pedido ${p.reference} (asistente)`,
+      );
     }
     return hecho(
       `Pedido ${p.reference} despachado con ${transportadora}, guía ${guia}.${correo ? ' Se envió el correo al cliente.' : ''}`,

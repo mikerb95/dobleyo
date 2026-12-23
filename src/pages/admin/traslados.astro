@@ -61,8 +61,9 @@ import "../../styles/materiales.css";
 
           <div class="form-group">
             <label for="trBags">Bultos que se mueven <span class="mm-muted">(opcional)</span></label>
-            <input id="trBags" name="bags" type="number" inputmode="numeric" min="0" step="1" aria-describedby="trBagsHint" />
+            <input id="trBags" name="bags" type="number" inputmode="numeric" min="0" step="1" aria-describedby="trBagsHint trBagsErr" />
             <span class="form-hint" id="trBagsHint">&nbsp;</span>
+            <span class="mm-field-error" id="trBagsErr" hidden></span>
           </div>
 
           <div class="form-group mm-span">
@@ -106,7 +107,7 @@ import "../../styles/materiales.css";
 
 <script>
   import {
-    api, esc, fmtKg, fmtDateTime, stateLabel, movementItem, movementPlaces, movementQty,
+    api, esc, fmtKg, fmtDateTime, stateLabel, movementItem, movementPlaces, movementQty, errorText,
     type MovementRow,
   } from "../../scripts/materiales/comun";
 
@@ -158,12 +159,13 @@ import "../../styles/materiales.css";
       }
     } catch (err) {
       origin.innerHTML = `<option value="">No se pudieron cargar las existencias</option>`;
-      message("error", esc(err instanceof Error ? err.message : "Error inesperado"));
+      message("error", `<strong>No se pudieron cargar las existencias.</strong> ${esc(errorText(err))}`);
     }
   }
 
   async function onOrigin() {
     setError("trOriginErr", origin, null);
+    setError("trBagsErr", bags, null);
     const row = selected();
     dest.innerHTML = `<option value="">${row ? "Cargando ubicaciones…" : "Primero elija qué se mueve"}</option>`;
     dest.disabled = true;
@@ -171,7 +173,9 @@ import "../../styles/materiales.css";
     qty.max = row ? String(row.qty_kg) : "";
     $("trQtyHint").textContent = row ? `Hay ${fmtKg(row.qty_kg)} en ${row.location.code}.` : " ";
     bags.max = row ? String(row.container_count || "") : "";
-    $("trBagsHint").textContent = row && row.container_count ? `Hay ${row.container_count} bultos registrados ahí.` : " ";
+    $("trBagsHint").textContent = row
+      ? row.container_count ? `Hay ${row.container_count} bultos registrados ahí.` : "Ahí no hay bultos registrados."
+      : " ";
     if (!row) return;
     try {
       const { data } = await api(`/api/storage/locations?state=${encodeURIComponent(row.stock_state)}&include_blocked=0`);
@@ -184,6 +188,7 @@ import "../../styles/materiales.css";
       dest.disabled = !options.length;
     } catch (err) {
       dest.innerHTML = `<option value="">No se pudieron cargar las ubicaciones</option>`;
+      setError("trDestErr", dest, errorText(err));
     }
   }
 
@@ -203,7 +208,7 @@ import "../../styles/materiales.css";
           </tr>`).join("")
         : `<tr><td colspan="6" class="empty-state">Todavía no hay traslados.</td></tr>`;
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No se pudo cargar: ${esc(err instanceof Error ? err.message : "")}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No se pudo cargar. ${esc(errorText(err))}</td></tr>`;
     }
   }
 
@@ -220,6 +225,20 @@ import "../../styles/materiales.css";
     else if (row && n > row.qty_kg + 0.0001) qErr = `No puede trasladar más de ${fmtKg(row.qty_kg)}.`;
     setError("trQtyErr", qty, qErr);
     if (qErr) ok = false;
+    // Bultos: entero, y no más de los registrados en el origen (el libro no
+    // deja la ubicación con bultos negativos y el destino quedaría inflado).
+    let bErr: string | null = null;
+    if (bags.value !== "") {
+      const b = Number(bags.value);
+      if (!Number.isInteger(b) || b < 0) bErr = "Los bultos van en números enteros.";
+      else if (row && b > (row.container_count || 0)) {
+        bErr = row.container_count
+          ? `En ${row.location.code} hay ${row.container_count} bultos registrados.`
+          : `En ${row.location.code} no hay bultos registrados; deje el campo vacío.`;
+      }
+    }
+    setError("trBagsErr", bags, bErr);
+    if (bErr) ok = false;
     if (!ok) (form.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus();
     return ok;
   }
@@ -227,12 +246,18 @@ import "../../styles/materiales.css";
   origin.addEventListener("change", onOrigin);
   dest.addEventListener("change", () => setError("trDestErr", dest, null));
   qty.addEventListener("input", () => setError("trQtyErr", qty, null));
+  bags.addEventListener("input", () => setError("trBagsErr", bags, null));
   $("trAll").addEventListener("click", () => {
     const row = selected();
     if (row) { qty.value = String(row.qty_kg); setError("trQtyErr", qty, null); }
   });
   form.addEventListener("reset", () => {
-    setTimeout(() => { onOrigin(); $("trMsg").innerHTML = ""; }, 0);
+    setTimeout(() => {
+      setError("trQtyErr", qty, null);
+      setError("trDestErr", dest, null);
+      onOrigin();
+      $("trMsg").innerHTML = "";
+    }, 0);
   });
 
   form.addEventListener("submit", async (e) => {
@@ -259,11 +284,11 @@ import "../../styles/materiales.css";
       opId = crypto.randomUUID();
       qty.value = ""; bags.value = ""; notes.value = "";
       await loadStock();
-      dest.innerHTML = `<option value="">Primero elija qué se mueve</option>`;
-      dest.disabled = true;
+      // Sin origen elegido: se limpian destino, "Todo" y las ayudas del lote anterior.
+      await onOrigin();
       loadRecent();
     } catch (err) {
-      message("error", `<strong>No se registró el traslado.</strong> ${esc(err instanceof Error ? err.message : "Error inesperado")}`);
+      message("error", `<strong>No se registró el traslado.</strong> ${esc(errorText(err))}`);
     } finally {
       btn.disabled = false;
       btn.textContent = "Registrar traslado";

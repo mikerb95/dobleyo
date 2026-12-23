@@ -190,7 +190,7 @@ export async function sendConfirmationEmailForOrder(orderId) {
     try {
         const orderRes = await query(
             `SELECT id, reference, customer_name, customer_email, subtotal_cop, shipping_cop,
-                    discount_amount_cop, total_cop, shipping_address, shipping_city, payment_method
+                    discount_amount_cop, total_cop, shipping_address, shipping_city, payment_method, lang
                FROM customer_orders
               WHERE id = ? AND confirmation_email_sent_at IS NULL`,
             [orderId]
@@ -212,6 +212,7 @@ export async function sendConfirmationEmailForOrder(orderId) {
             total: order.total_cop,
             shippingAddress: `${order.shipping_address}, ${order.shipping_city}`,
             paymentMethod: order.payment_method,
+            lang: order.lang,
         });
         if (!r?.success) throw r?.error ?? new Error('Envío rechazado');
         await query(`UPDATE customer_orders SET confirmation_email_sent_at = datetime('now') WHERE id = ?`, [orderId]);

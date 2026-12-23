@@ -17,6 +17,8 @@ const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'noreply@dobleyo.cafe';
 const FROM_NAME = process.env.RESEND_FROM_NAME || 'DobleYo Café';
 const REPLY_TO = process.env.RESEND_REPLY_TO || process.env.ADMIN_EMAIL || undefined;
 const SITE_URL = (process.env.SITE_BASE_URL || 'https://dobleyo.cafe').replace(/\/$/, '');
+// Sitio en inglés (mismo dominio que usan la redirección del pago y el seguimiento).
+const EN_SITE_URL = 'https://en.dobleyo.cafe';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@dobleyo.cafe';
 
 // Resend admite hasta 100 correos por llamada de batch.
@@ -58,9 +60,22 @@ const escMultiline = (value) => esc(value).replace(/\r?\n/g, '<br>');
 
 const cop = (v) => `$${Number(v ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`;
 
+// Idioma de un correo de pedido: el que guardó el pedido al comprarse
+// (customer_orders.lang). Cualquier otro valor, o ninguno, es español.
+const isEn = (lang) => lang === 'en';
+
+/** Pesos en el idioma del correo. En inglés lleva "COP", como el sitio (src/lib/money.ts). */
+const money = (v, lang) => (isEn(lang)
+  ? `$${Number(v ?? 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} COP`
+  : cop(v));
+
 const firstNameOf = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 
-const greeting = (name) => (firstNameOf(name) ? `Hola ${esc(firstNameOf(name))},` : 'Hola,');
+const greeting = (name, lang = 'es') => {
+  const first = firstNameOf(name);
+  if (isEn(lang)) return first ? `Hi ${esc(first)},` : 'Hi,';
+  return first ? `Hola ${esc(first)},` : 'Hola,';
+};
 
 /** Versión de texto plano a partir del HTML (la parte text/plain del correo). */
 function htmlToText(html) {
@@ -139,11 +154,14 @@ const fallbackLink = (url) =>
  * @param {string} o.heading     Título principal (ya escapado si trae datos de usuario).
  * @param {string} o.body        HTML del cuerpo.
  * @param {string} [o.footer]    HTML extra del pie (p. ej. enlace para darse de baja).
+ * @param {string} [o.lang]      'en' para los correos de pedidos hechos en el sitio en inglés.
  */
-function layout({ preheader = '', heading, body, footer = '' }) {
+function layout({ preheader = '', heading, body, footer = '', lang = 'es' }) {
   const year = new Date().getFullYear();
+  const en = isEn(lang);
+  const home = en ? EN_SITE_URL : SITE_URL;
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="${en ? 'en' : 'es'}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -157,7 +175,7 @@ function layout({ preheader = '', heading, body, footer = '' }) {
     <tr><td align="center" style="padding:32px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
         <tr><td align="center" style="padding:0 0 24px;">
-          <a href="${SITE_URL}" style="font-family:${FONT_DISPLAY};font-size:26px;font-weight:700;color:${C.espresso};text-decoration:none;">DobleYo <span style="color:${C.caramel};">Café</span></a>
+          <a href="${home}" style="font-family:${FONT_DISPLAY};font-size:26px;font-weight:700;color:${C.espresso};text-decoration:none;">DobleYo <span style="color:${C.caramel};">Café</span></a>
         </td></tr>
         <tr><td style="background:${C.white};border-radius:16px;padding:36px 32px;font-family:${FONT_BODY};">
           <h1 style="margin:0 0 20px;font-family:${FONT_DISPLAY};font-size:24px;line-height:1.3;color:${C.espresso};">${heading}</h1>
@@ -165,8 +183,8 @@ function layout({ preheader = '', heading, body, footer = '' }) {
         </td></tr>
         <tr><td align="center" style="padding:24px 8px 0;font-family:${FONT_BODY};font-size:12px;line-height:1.6;color:${C.muted};">
           ${footer ? `${footer}<br><br>` : ''}
-          DobleYo Café · Café de especialidad colombiano<br>
-          <a href="${SITE_URL}" style="color:${C.muted};">dobleyo.cafe</a> · © ${year}
+          ${en ? 'DobleYo Café · Specialty coffee from Colombia' : 'DobleYo Café · Café de especialidad colombiano'}<br>
+          <a href="${home}" style="color:${C.muted};">${en ? 'en.dobleyo.cafe' : 'dobleyo.cafe'}</a> · © ${year}
         </td></tr>
       </table>
     </td></tr>
@@ -362,14 +380,26 @@ export const sendCaficultorDecisionEmail = async (email, name, { approved, reaso
   });
 
 // ─── Pedidos ─────────────────────────────────────────────────────────────────
+//
+// Los correos de un pedido salen en el idioma con el que se compró
+// (customer_orders.lang): 'en' para el sitio en inglés, español en cualquier
+// otro caso. Los enlaces llevan al sitio de ese idioma. `hasAccount` dice si el
+// cliente tiene cuenta con ese correo: a quien compró como invitado no se le
+// invita a entrar a "su cuenta".
 
-function itemsTable(items) {
+/** Fecha larga en hora de Colombia ("1 de octubre de 2026" / "October 1, 2026"). */
+function longDate(raw, lang) {
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw || '') ? `${raw}T12:00:00` : (raw || Date.now()));
+  return d.toLocaleDateString(isEn(lang) ? 'en-US' : 'es-CO', { timeZone: 'America/Bogota', dateStyle: 'long' });
+}
+
+function itemsTable(items, lang = 'es') {
   const rows = items
     .map((item) => `
       <tr>
         <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.espresso};">${esc(item.name)}</td>
         <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.muted};text-align:center;white-space:nowrap;">× ${esc(item.quantity)}</td>
-        <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.espresso};text-align:right;white-space:nowrap;">${cop(item.price * item.quantity)}</td>
+        <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.espresso};text-align:right;white-space:nowrap;">${money(item.price * item.quantity, lang)}</td>
       </tr>`)
     .join('');
   return `
@@ -378,7 +408,8 @@ function itemsTable(items) {
     </table>`;
 }
 
-function totalsTable({ subtotal, shipping, discount, total }) {
+function totalsTable({ subtotal, shipping, discount, total }, lang = 'es') {
+  const en = isEn(lang);
   const line = (label, value, strong = false) => `
     <tr>
       <td style="padding:4px 0;font-size:${strong ? 16 : 14}px;color:${strong ? C.espresso : C.muted};${strong ? 'font-weight:700;' : ''}">${label}</td>
@@ -386,43 +417,56 @@ function totalsTable({ subtotal, shipping, discount, total }) {
     </tr>`;
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 20px;">
-      ${line('Subtotal', cop(subtotal))}
-      ${discount ? line('Descuento', `−${cop(discount)}`) : ''}
-      ${line('Envío', Number(shipping) ? cop(shipping) : 'Gratis')}
-      ${line('Total', cop(total), true)}
+      ${line('Subtotal', money(subtotal, lang))}
+      ${discount ? line(en ? 'Discount' : 'Descuento', `−${money(discount, lang)}`) : ''}
+      ${line(en ? 'Shipping' : 'Envío', Number(shipping) ? money(shipping, lang) : (en ? 'Free' : 'Gratis'))}
+      ${line('Total', money(total, lang), true)}
     </table>`;
 }
 
 /**
  * Confirmación de pedido pagado (o contraentrega confirmado).
- * orderData: { orderId (referencia), date, items[{name, quantity, price}], subtotal, shipping, discount?, total, shippingAddress, paymentMethod? }
+ * orderData: { orderId (referencia), date, items[{name, quantity, price}], subtotal, shipping, discount?, total, shippingAddress, paymentMethod?, lang? }
  */
 export const sendOrderConfirmationEmail = async (email, customerName, orderData) => {
-  const trackUrl = `${SITE_URL}/confirmacion?ref=${encodeURIComponent(orderData.orderId)}`;
+  const { lang } = orderData;
+  const en = isEn(lang);
+  const ref = encodeURIComponent(orderData.orderId);
+  const trackUrl = en ? `${EN_SITE_URL}/confirmation?ref=${ref}` : `${SITE_URL}/confirmacion?ref=${ref}`;
   const isCod = orderData.paymentMethod === 'cod';
+  const total = money(orderData.total, lang);
   return sendEmail({
     to: email,
-    subject: `Pedido ${orderData.orderId} confirmado`,
+    subject: en ? `Order ${orderData.orderId} confirmed` : `Pedido ${orderData.orderId} confirmado`,
     category: 'order_confirmation',
     idempotencyKey: `order-confirmation/${orderData.orderId}`,
     html: layout({
-      preheader: `Recibimos su pedido por ${cop(orderData.total)}. Le avisaremos cuando salga.`,
-      heading: '¡Gracias por su compra!',
+      lang,
+      preheader: en
+        ? `We received your order for ${total}. We will let you know when it ships.`
+        : `Recibimos su pedido por ${total}. Le avisaremos cuando salga.`,
+      heading: en ? 'Thank you for your order!' : '¡Gracias por su compra!',
       body: `
-        ${p(greeting(customerName))}
-        ${p('Su pedido quedó confirmado. Lo estamos preparando y le escribiremos de nuevo con el número de guía apenas salga.')}
+        ${p(greeting(customerName, lang))}
+        ${p(en
+          ? 'Your order is confirmed. We are preparing it and will email you again with the tracking number as soon as it ships.'
+          : 'Su pedido quedó confirmado. Lo estamos preparando y le escribiremos de nuevo con el número de guía apenas salga.')}
         ${infoBox([
-          ['Pedido', esc(orderData.orderId)],
-          ['Fecha', esc(new Date(/^\d{4}-\d{2}-\d{2}$/.test(orderData.date || '') ? `${orderData.date}T12:00:00` : (orderData.date || Date.now())).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long' }))],
-          ['Pago', isCod ? 'Contraentrega' : 'Aprobado'],
-          ['Envío a', esc(orderData.shippingAddress)],
+          [en ? 'Order' : 'Pedido', esc(orderData.orderId)],
+          [en ? 'Date' : 'Fecha', esc(longDate(orderData.date, lang))],
+          [en ? 'Payment' : 'Pago', isCod ? (en ? 'Cash on delivery' : 'Contraentrega') : (en ? 'Approved' : 'Aprobado')],
+          [en ? 'Ship to' : 'Envío a', esc(orderData.shippingAddress)],
         ])}
-        <h2 style="margin:24px 0 0;font-family:${FONT_DISPLAY};font-size:18px;color:${C.espresso};">Resumen</h2>
-        ${itemsTable(orderData.items || [])}
-        ${totalsTable(orderData)}
-        ${isCod ? note(`Recuerde tener disponibles <strong>${cop(orderData.total)}</strong> al recibir el pedido.`) : ''}
-        ${button(trackUrl, 'Ver mi pedido')}
-        ${small('¿Algo no está bien con su pedido? Responda este correo y le ayudamos.')}
+        <h2 style="margin:24px 0 0;font-family:${FONT_DISPLAY};font-size:18px;color:${C.espresso};">${en ? 'Summary' : 'Resumen'}</h2>
+        ${itemsTable(orderData.items || [], lang)}
+        ${totalsTable(orderData, lang)}
+        ${isCod ? note(en
+          ? `Please have <strong>${total}</strong> ready when your order arrives.`
+          : `Recuerde tener disponibles <strong>${total}</strong> al recibir el pedido.`) : ''}
+        ${button(trackUrl, en ? 'View my order' : 'Ver mi pedido')}
+        ${small(en
+          ? 'Something wrong with your order? Reply to this email and we will help.'
+          : '¿Algo no está bien con su pedido? Responda este correo y le ayudamos.')}
       `,
     }),
   });
@@ -430,26 +474,36 @@ export const sendOrderConfirmationEmail = async (email, customerName, orderData)
 
 // Notificación de despacho (número de guía, transportadora, tracking)
 export const sendShippingNotificationEmail = async (email, customerName, shipmentData) => {
-  const { reference, guideNumber, deliveryCompanyName, trackingUrl, isCod, collectionValue } = shipmentData;
+  const { reference, guideNumber, deliveryCompanyName, trackingUrl, isCod, collectionValue, lang } = shipmentData;
+  const en = isEn(lang);
   return sendEmail({
     to: email,
-    subject: `Su pedido ${reference} va en camino`,
+    subject: en ? `Your order ${reference} is on its way` : `Su pedido ${reference} va en camino`,
     category: 'order_shipped',
     idempotencyKey: `order-shipped/${reference}/${guideNumber || 'sin-guia'}`,
     html: layout({
-      preheader: `Transportadora: ${deliveryCompanyName || 'por confirmar'}. Guía: ${guideNumber || 'pendiente'}.`,
-      heading: 'Su pedido va en camino',
+      lang,
+      preheader: en
+        ? `Carrier: ${deliveryCompanyName || 'to be confirmed'}. Tracking number: ${guideNumber || 'pending'}.`
+        : `Transportadora: ${deliveryCompanyName || 'por confirmar'}. Guía: ${guideNumber || 'pendiente'}.`,
+      heading: en ? 'Your order is on its way' : 'Su pedido va en camino',
       body: `
-        ${p(greeting(customerName))}
-        ${p('Entregamos su pedido a la transportadora. Con estos datos puede seguir el envío:')}
+        ${p(greeting(customerName, lang))}
+        ${p(en
+          ? 'We handed your order to the carrier. Use these details to follow it:'
+          : 'Entregamos su pedido a la transportadora. Con estos datos puede seguir el envío:')}
         ${infoBox([
-          ['Pedido', esc(reference)],
-          ['Transportadora', esc(deliveryCompanyName || 'Por confirmar')],
-          ['Número de guía', esc(guideNumber || 'Pendiente')],
+          [en ? 'Order' : 'Pedido', esc(reference)],
+          [en ? 'Carrier' : 'Transportadora', esc(deliveryCompanyName || (en ? 'To be confirmed' : 'Por confirmar'))],
+          [en ? 'Tracking number' : 'Número de guía', esc(guideNumber || (en ? 'Pending' : 'Pendiente'))],
         ])}
-        ${isCod ? note(`<strong>Pago contraentrega:</strong> tenga disponibles ${cop(collectionValue)} al recibir su pedido.`) : ''}
-        ${button(trackingUrl || trackingPageUrl(reference), 'Seguir mi pedido')}
-        ${small('Si tiene preguntas sobre su envío, responda este correo.')}
+        ${isCod ? note(en
+          ? `<strong>Cash on delivery:</strong> please have ${money(collectionValue, lang)} ready when your order arrives.`
+          : `<strong>Pago contraentrega:</strong> tenga disponibles ${cop(collectionValue)} al recibir su pedido.`) : ''}
+        ${button(trackingUrl || trackingPageUrl(reference, { lang }), en ? 'Track my order' : 'Seguir mi pedido')}
+        ${small(en
+          ? 'Questions about your delivery? Reply to this email.'
+          : 'Si tiene preguntas sobre su envío, responda este correo.')}
       `,
     }),
   });
@@ -462,42 +516,53 @@ const WHATSAPP_URL = process.env.WHATSAPP_URL || 'https://wa.me/573204981580';
  * Novedad en la entrega (intento fallido, dirección con error, no entregable).
  * Le muestra al cliente la dirección registrada para que la confirme o la
  * corrija antes de que el paquete se devuelva. Un correo por novedad distinta.
+ * La novedad llega en el texto de la transportadora (en español).
  */
-export const sendShippingIssueEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, issue, address }) => {
-  const trackUrl = trackingPageUrl(reference);
+export const sendShippingIssueEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, issue, address, lang }) => {
+  const en = isEn(lang);
+  const trackUrl = trackingPageUrl(reference, { lang });
   return sendEmail({
     to: email,
-    subject: `Novedad en la entrega de su pedido ${reference}`,
+    subject: en ? `Delivery issue with your order ${reference}` : `Novedad en la entrega de su pedido ${reference}`,
     category: 'order_shipping_issue',
     idempotencyKey: `order-issue/${reference}/${String(issue || 'novedad').slice(0, 60)}`,
     html: layout({
-      preheader: 'La transportadora no pudo entregar su pedido. Ayúdenos a confirmar los datos.',
-      heading: 'Necesitamos confirmar su entrega',
+      lang,
+      preheader: en
+        ? 'The carrier could not deliver your order. Help us confirm your details.'
+        : 'La transportadora no pudo entregar su pedido. Ayúdenos a confirmar los datos.',
+      heading: en ? 'We need to confirm your delivery' : 'Necesitamos confirmar su entrega',
       body: `
-        ${p(greeting(customerName))}
-        ${p('La transportadora reportó una novedad al intentar entregar su pedido. Para que no se devuelva, revise que la dirección esté completa y que podamos comunicarnos con usted.')}
+        ${p(greeting(customerName, lang))}
+        ${p(en
+          ? 'The carrier reported an issue while trying to deliver your order. To keep it from being sent back, please check that the address is complete and that we can reach you.'
+          : 'La transportadora reportó una novedad al intentar entregar su pedido. Para que no se devuelva, revise que la dirección esté completa y que podamos comunicarnos con usted.')}
         ${infoBox([
-          ['Pedido', esc(reference)],
-          ['Novedad', esc(issue || 'Entrega no realizada')],
-          ...(deliveryCompanyName ? [['Transportadora', esc(deliveryCompanyName)]] : []),
-          ...(guideNumber ? [['Número de guía', esc(guideNumber)]] : []),
-          ['Dirección registrada', esc(address || '')],
+          [en ? 'Order' : 'Pedido', esc(reference)],
+          [en ? 'Issue' : 'Novedad', esc(issue || (en ? 'Delivery not completed' : 'Entrega no realizada'))],
+          ...(deliveryCompanyName ? [[en ? 'Carrier' : 'Transportadora', esc(deliveryCompanyName)]] : []),
+          ...(guideNumber ? [[en ? 'Tracking number' : 'Número de guía', esc(guideNumber)]] : []),
+          [en ? 'Address on file' : 'Dirección registrada', esc(address || '')],
         ], 'danger')}
-        ${p('Si algún dato está mal o falta una indicación (apartamento, torre, barrio o punto de referencia), escríbanos por WhatsApp o responda este correo y lo gestionamos con la transportadora.')}
-        ${button(WHATSAPP_URL, 'Escribir por WhatsApp')}
-        ${small(`También puede seguir su pedido en <a href="${trackUrl}" style="color:${C.caramel};">esta página</a>.`)}
+        ${p(en
+          ? 'If anything is wrong or missing (apartment, tower, neighborhood or a landmark), message us on WhatsApp or reply to this email and we will sort it out with the carrier.'
+          : 'Si algún dato está mal o falta una indicación (apartamento, torre, barrio o punto de referencia), escríbanos por WhatsApp o responda este correo y lo gestionamos con la transportadora.')}
+        ${button(WHATSAPP_URL, en ? 'Message us on WhatsApp' : 'Escribir por WhatsApp')}
+        ${small(en
+          ? `You can also track your order on <a href="${esc(trackUrl)}" style="color:${C.caramel};">this page</a>.`
+          : `También puede seguir su pedido en <a href="${esc(trackUrl)}" style="color:${C.caramel};">esta página</a>.`)}
       `,
     }),
   });
 };
 
-/** Fecha corta en hora de Colombia ("22 de diciembre"). Acepta fechas de SQLite (UTC). */
-function deliveryDate(raw) {
+/** Fecha corta en hora de Colombia ("22 de diciembre" / "December 22"). Acepta fechas de SQLite (UTC). */
+function deliveryDate(raw, lang = 'es') {
   if (!raw) return '';
   const text = String(raw);
   const d = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(text) ? `${text.replace(' ', 'T')}Z` : text);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long' });
+  return d.toLocaleDateString(isEn(lang) ? 'en-US' : 'es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long' });
 }
 
 /**
@@ -505,90 +570,159 @@ function deliveryDate(raw) {
  * confirme el recibido con un clic (enlace firmado, sin iniciar sesión) o que
  * avise si no le llegó. Un solo correo por pedido.
  */
-export const sendOrderDeliveredEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, deliveredAt }) => {
-  const confirmUrl = trackingPageUrl(reference);
-  const hasKey = confirmUrl.includes('clave=');
-  const carrier = deliveryCompanyName || 'La transportadora';
-  const date = deliveryDate(deliveredAt);
+export const sendOrderDeliveredEmail = async (email, customerName, { reference, guideNumber, deliveryCompanyName, deliveredAt, lang, hasAccount = true }) => {
+  const en = isEn(lang);
+  const confirmUrl = trackingPageUrl(reference, { lang });
+  const hasKey = /[?&](clave|key)=/.test(confirmUrl);
+  const carrier = deliveryCompanyName || (en ? 'The carrier' : 'La transportadora');
+  const date = deliveryDate(deliveredAt, lang);
+  const accountUrl = en ? `${EN_SITE_URL}/account#orders` : `${SITE_URL}/cuenta#pedidos`;
+  const link = (href, label) => `<a href="${esc(href)}" style="color:${C.caramel};">${label}</a>`;
+
+  const closing = en
+    ? (hasAccount
+      ? `We hope you enjoy every cup. Once you have tried it, tell us what you think in ${link(accountUrl, 'your account')}.`
+      : 'We hope you enjoy every cup. Once you have tried it, reply to this email and tell us what you think.')
+    : (hasAccount
+      ? `Esperamos que disfrute cada taza. Cuando lo pruebe, cuéntenos qué le pareció en ${link(accountUrl, 'su cuenta')}.`
+      : 'Esperamos que disfrute cada taza. Cuando lo pruebe, responda este correo y cuéntenos qué le pareció.');
+
   return sendEmail({
     to: email,
-    subject: `Su pedido ${reference} fue entregado`,
+    subject: en ? `Your order ${reference} was delivered` : `Su pedido ${reference} fue entregado`,
     category: 'order_delivered',
     idempotencyKey: `order-delivered/${reference}`,
     html: layout({
-      preheader: 'Confírmenos con un clic si ya lo tiene en sus manos.',
-      heading: 'Su pedido fue entregado',
+      lang,
+      preheader: en ? 'Confirm with one click that you have it.' : 'Confírmenos con un clic si ya lo tiene en sus manos.',
+      heading: en ? 'Your order was delivered' : 'Su pedido fue entregado',
       body: `
-        ${p(greeting(customerName))}
-        ${p(`${esc(carrier)} reporta su pedido como entregado${date ? ` el ${esc(date)}` : ''}.`)}
+        ${p(greeting(customerName, lang))}
+        ${p(en
+          ? `${esc(carrier)} reports your order as delivered${date ? ` on ${esc(date)}` : ''}.`
+          : `${esc(carrier)} reporta su pedido como entregado${date ? ` el ${esc(date)}` : ''}.`)}
         ${infoBox([
-          ['Pedido', esc(reference)],
-          ...(deliveryCompanyName ? [['Transportadora', esc(deliveryCompanyName)]] : []),
-          ...(guideNumber ? [['Número de guía', esc(guideNumber)]] : []),
+          [en ? 'Order' : 'Pedido', esc(reference)],
+          ...(deliveryCompanyName ? [[en ? 'Carrier' : 'Transportadora', esc(deliveryCompanyName)]] : []),
+          ...(guideNumber ? [[en ? 'Tracking number' : 'Número de guía', esc(guideNumber)]] : []),
         ], 'success')}
         ${hasKey
-          ? p('¿Ya lo tiene en sus manos? Confírmelo con un clic. Si no le llegó, avísenos desde el mismo enlace y lo resolvemos con la transportadora.')
-          : p('Si no le llegó, avísenos y lo resolvemos con la transportadora.')}
-        ${button(confirmUrl, hasKey ? 'Confirmar que lo recibí' : 'Ver mi pedido')}
-        ${small(`¿No lo ha recibido? Escríbanos por <a href="${WHATSAPP_URL}" style="color:${C.caramel};">WhatsApp</a> o responda este correo.`)}
-        ${small(`Esperamos que disfrute cada taza. Cuando lo pruebe, cuéntenos qué le pareció en <a href="${SITE_URL}/cuenta#pedidos" style="color:${C.caramel};">su cuenta</a>.`)}
+          ? p(en
+            ? 'Do you have it? Confirm with one click. If it did not arrive, let us know from the same link and we will sort it out with the carrier.'
+            : '¿Ya lo tiene en sus manos? Confírmelo con un clic. Si no le llegó, avísenos desde el mismo enlace y lo resolvemos con la transportadora.')
+          : p(en
+            ? 'If it did not arrive, let us know and we will sort it out with the carrier.'
+            : 'Si no le llegó, avísenos y lo resolvemos con la transportadora.')}
+        ${button(confirmUrl, hasKey ? (en ? 'Confirm I received it' : 'Confirmar que lo recibí') : (en ? 'View my order' : 'Ver mi pedido'))}
+        ${small(en
+          ? `Still waiting for it? Message us on ${link(WHATSAPP_URL, 'WhatsApp')} or reply to this email.`
+          : `¿No lo ha recibido? Escríbanos por ${link(WHATSAPP_URL, 'WhatsApp')} o responda este correo.`)}
+        ${small(closing)}
       `,
     }),
   });
 };
 
+// Textos de los cambios de estado. `hasAccount`: el cliente tiene cuenta con
+// ese correo; si compró como invitado no se le manda a "su cuenta" a reseñar.
 const ORDER_STATUS_COPY = {
-  delivered: {
-    subject: (ref) => `Su pedido ${ref} fue entregado`,
-    heading: 'Pedido entregado',
-    preheader: 'Esperamos que disfrute su café.',
-    tone: 'success',
-    body: () => `
-      ${p('La transportadora reporta su pedido como entregado. Esperamos que disfrute cada taza.')}
-      ${p('Si tiene un minuto, cuéntenos qué le pareció: su reseña ayuda a otros a elegir.')}
-    `,
-    cta: (ref) => [`${SITE_URL}/cuenta`, 'Dejar una reseña'],
+  es: {
+    delivered: {
+      subject: (ref) => `Su pedido ${ref} fue entregado`,
+      heading: 'Pedido entregado',
+      preheader: 'Esperamos que disfrute su café.',
+      tone: 'success',
+      body: ({ hasAccount }) => `
+        ${p('La transportadora reporta su pedido como entregado. Esperamos que disfrute cada taza.')}
+        ${p(hasAccount
+          ? 'Si tiene un minuto, cuéntenos qué le pareció: su reseña ayuda a otros a elegir.'
+          : 'Si tiene un minuto, responda este correo y cuéntenos qué le pareció.')}
+      `,
+      cta: ({ hasAccount }) => (hasAccount
+        ? [`${SITE_URL}/cuenta#pedidos`, 'Dejar una reseña']
+        : [`${SITE_URL}/tienda`, 'Volver a la tienda']),
+    },
+    cancelled: {
+      subject: (ref) => `Su pedido ${ref} fue cancelado`,
+      heading: 'Pedido cancelado',
+      preheader: 'Le contamos qué sigue.',
+      tone: 'danger',
+      body: () => `
+        ${p('Su pedido fue cancelado. Si ya se había realizado un cobro, el reembolso se procesa por el mismo medio de pago; el tiempo en verse reflejado depende de su banco.')}
+        ${p('Si usted no pidió la cancelación o tiene dudas, responda este correo.')}
+      `,
+      cta: () => [`${SITE_URL}/tienda`, 'Volver a la tienda'],
+    },
+    refunded: {
+      subject: (ref) => `Reembolso del pedido ${ref}`,
+      heading: 'Reembolso procesado',
+      preheader: 'Su dinero va de regreso.',
+      tone: 'neutral',
+      body: () => `
+        ${p('Procesamos el reembolso de su pedido por el mismo medio de pago que usó. Según su banco, puede tardar entre 5 y 15 días hábiles en verse reflejado.')}
+      `,
+      cta: () => null,
+    },
   },
-  cancelled: {
-    subject: (ref) => `Su pedido ${ref} fue cancelado`,
-    heading: 'Pedido cancelado',
-    preheader: 'Le contamos qué sigue.',
-    tone: 'danger',
-    body: () => `
-      ${p('Su pedido fue cancelado. Si ya se había realizado un cobro, el reembolso se procesa por el mismo medio de pago; el tiempo en verse reflejado depende de su banco.')}
-      ${p('Si usted no pidió la cancelación o tiene dudas, responda este correo.')}
-    `,
-    cta: () => [`${SITE_URL}/tienda`, 'Volver a la tienda'],
-  },
-  refunded: {
-    subject: (ref) => `Reembolso del pedido ${ref}`,
-    heading: 'Reembolso procesado',
-    preheader: 'Su dinero va de regreso.',
-    tone: 'neutral',
-    body: () => `
-      ${p('Procesamos el reembolso de su pedido por el mismo medio de pago que usó. Según su banco, puede tardar entre 5 y 15 días hábiles en verse reflejado.')}
-    `,
-    cta: () => null,
+  en: {
+    delivered: {
+      subject: (ref) => `Your order ${ref} was delivered`,
+      heading: 'Order delivered',
+      preheader: 'We hope you enjoy your coffee.',
+      tone: 'success',
+      body: ({ hasAccount }) => `
+        ${p('The carrier reports your order as delivered. We hope you enjoy every cup.')}
+        ${p(hasAccount
+          ? 'If you have a minute, tell us what you think: your review helps others choose.'
+          : 'If you have a minute, reply to this email and tell us what you think.')}
+      `,
+      cta: ({ hasAccount }) => (hasAccount
+        ? [`${EN_SITE_URL}/account#orders`, 'Leave a review']
+        : [`${EN_SITE_URL}/shop`, 'Back to the shop']),
+    },
+    cancelled: {
+      subject: (ref) => `Your order ${ref} was cancelled`,
+      heading: 'Order cancelled',
+      preheader: 'Here is what happens next.',
+      tone: 'danger',
+      body: () => `
+        ${p('Your order was cancelled. If you were already charged, the refund goes back to the same payment method; how long it takes to show depends on your bank.')}
+        ${p('If you did not ask for the cancellation or have questions, reply to this email.')}
+      `,
+      cta: () => [`${EN_SITE_URL}/shop`, 'Back to the shop'],
+    },
+    refunded: {
+      subject: (ref) => `Refund for order ${ref}`,
+      heading: 'Refund processed',
+      preheader: 'Your money is on its way back.',
+      tone: 'neutral',
+      body: () => `
+        ${p('We refunded your order to the same payment method you used. Depending on your bank, it can take 5 to 15 business days to show.')}
+      `,
+      cta: () => null,
+    },
   },
 };
 
 /** Cambio de estado del pedido. Solo aplica para 'delivered', 'cancelled' y 'refunded'. */
-export const sendOrderStatusEmail = async (email, customerName, { reference, status, total }) => {
-  const copy = ORDER_STATUS_COPY[status];
+export const sendOrderStatusEmail = async (email, customerName, { reference, status, total, lang, hasAccount = true }) => {
+  const en = isEn(lang);
+  const copy = ORDER_STATUS_COPY[en ? 'en' : 'es'][status];
   if (!copy) return { success: false, skipped: true, error: `Estado sin correo: ${status}` };
-  const cta = copy.cta(reference);
+  const cta = copy.cta({ hasAccount });
   return sendEmail({
     to: email,
     subject: copy.subject(reference),
     category: `order_${status}`,
     idempotencyKey: `order-status/${reference}/${status}`,
     html: layout({
+      lang,
       preheader: copy.preheader,
       heading: copy.heading,
       body: `
-        ${p(greeting(customerName))}
-        ${infoBox([['Pedido', esc(reference)], ...(total ? [['Total', cop(total)]] : [])], copy.tone)}
-        ${copy.body()}
+        ${p(greeting(customerName, lang))}
+        ${infoBox([[en ? 'Order' : 'Pedido', esc(reference)], ...(total ? [['Total', money(total, lang)]] : [])], copy.tone)}
+        ${copy.body({ hasAccount })}
         ${cta ? button(cta[0], cta[1]) : ''}
       `,
     }),

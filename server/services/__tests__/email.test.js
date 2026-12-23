@@ -86,6 +86,85 @@ describe('plantillas', () => {
         expect(payload.html).toContain('Hola Carla,');
     });
 
+    it('la confirmación de un pedido del sitio en inglés sale en inglés y lleva al sitio en inglés', async () => {
+        await email.sendOrderConfirmationEmail('c@test.com', 'Carla Gómez', {
+            orderId: 'DY-123', date: '2026-10-01', items: [{ name: 'Café', quantity: 2, price: 30000 }],
+            subtotal: 60000, shipping: 0, total: 60000, shippingAddress: 'Calle 1, Bogotá', lang: 'en',
+        });
+
+        const [payload, options] = mocks.send.mock.calls[0];
+        expect(options.idempotencyKey).toBe('order-confirmation/DY-123');
+        expect(payload.subject).toBe('Order DY-123 confirmed');
+        expect(payload.html).toContain('<html lang="en">');
+        expect(payload.html).toContain('Hi Carla,');
+        expect(payload.html).toContain('https://en.dobleyo.cafe/confirmation?ref=DY-123');
+        expect(payload.html).toContain('$60,000 COP');
+        expect(payload.html).toContain('Free');
+        expect(payload.html).not.toContain('Gracias');
+    });
+
+    it('sin idioma, los correos del pedido siguen en español', async () => {
+        await email.sendShippingNotificationEmail('c@test.com', 'Carla', {
+            reference: 'DY-1-ABCD', guideNumber: '123', deliveryCompanyName: 'Coordinadora',
+        });
+        const [payload] = mocks.send.mock.calls[0];
+        expect(payload.subject).toBe('Su pedido DY-1-ABCD va en camino');
+        expect(payload.html).toContain('<html lang="es">');
+        expect(payload.html).toContain('/rastrea-tu-envio?numero=DY-1-ABCD');
+    });
+
+    it('el despacho en inglés enlaza al seguimiento en inglés', async () => {
+        await email.sendShippingNotificationEmail('c@test.com', 'Carla', {
+            reference: 'DY-1-ABCD', guideNumber: '123', deliveryCompanyName: 'Coordinadora', lang: 'en',
+        });
+        const [payload] = mocks.send.mock.calls[0];
+        expect(payload.subject).toBe('Your order DY-1-ABCD is on its way');
+        expect(payload.html).toContain('https://en.dobleyo.cafe/track?number=DY-1-ABCD');
+        expect(payload.html).toContain('Track my order');
+    });
+
+    it('el correo de entregado no manda a "su cuenta" a quien compró como invitado', async () => {
+        const data = { reference: 'DY-1-ABCD', guideNumber: '123', deliveryCompanyName: 'Coordinadora', deliveredAt: '2026-12-22 15:00:00' };
+
+        await email.sendOrderDeliveredEmail('c@test.com', 'Carla', { ...data, hasAccount: true });
+        expect(mocks.send.mock.calls[0][0].html).toContain('/cuenta#pedidos');
+
+        await email.sendOrderDeliveredEmail('c@test.com', 'Carla', { ...data, hasAccount: false });
+        const guest = mocks.send.mock.calls[1][0].html;
+        expect(guest).not.toContain('/cuenta');
+        expect(guest).toContain('responda este correo y cuéntenos qué le pareció');
+    });
+
+    it('el correo de entregado en inglés reconoce la clave del enlace en inglés', async () => {
+        const before = process.env.RECEIPT_LINK_SECRET;
+        process.env.RECEIPT_LINK_SECRET = 'secreto-de-prueba';
+        try {
+            await email.sendOrderDeliveredEmail('c@test.com', 'Carla', {
+                reference: 'DY-1-ABCD', deliveryCompanyName: 'Coordinadora', deliveredAt: '2026-12-22 15:00:00', lang: 'en',
+            });
+        } finally {
+            if (before === undefined) delete process.env.RECEIPT_LINK_SECRET; else process.env.RECEIPT_LINK_SECRET = before;
+        }
+        const [payload] = mocks.send.mock.calls[0];
+        expect(payload.subject).toBe('Your order DY-1-ABCD was delivered');
+        expect(payload.html).toMatch(/en\.dobleyo\.cafe\/track\?number=DY-1-ABCD&amp;key=/);
+        expect(payload.html).toContain('Confirm I received it');
+        expect(payload.html).toContain('December 22');
+    });
+
+    it('el cambio de estado sale en el idioma del pedido y sin reseña para invitados', async () => {
+        await email.sendOrderStatusEmail('c@test.com', 'Carla', { reference: 'DY-1-ABCD', status: 'cancelled', total: 50000, lang: 'en' });
+        const en = mocks.send.mock.calls[0][0];
+        expect(en.subject).toBe('Your order DY-1-ABCD was cancelled');
+        expect(en.html).toContain('$50,000 COP');
+        expect(en.html).toContain('https://en.dobleyo.cafe/shop');
+
+        await email.sendOrderStatusEmail('c@test.com', 'Carla', { reference: 'DY-1-ABCD', status: 'delivered', hasAccount: false });
+        const guest = mocks.send.mock.calls[1][0].html;
+        expect(guest).not.toContain('Dejar una reseña');
+        expect(guest).toContain('/tienda');
+    });
+
     it('el boletín lleva cabeceras List-Unsubscribe de un clic', async () => {
         await email.sendNewsletterWelcomeEmail('s@test.com', 'tok123');
 
@@ -99,6 +178,19 @@ describe('plantillas', () => {
         await email.sendPasswordResetEmail('a@test.com', 'Ana', 't');
         await email.sendPasswordChangedEmail('a@test.com', 'Ana');
         await email.sendWelcomeEmail('a@test.com', 'Ana');
+        const order = {
+            orderId: 'DY-1', reference: 'DY-1', items: [{ name: 'Café', quantity: 1, price: 1000 }],
+            subtotal: 1000, shipping: 0, total: 1000, shippingAddress: 'Calle 1', guideNumber: '9', issue: 'Dirección errada',
+        };
+        for (const lang of ['es', 'en']) {
+            await email.sendOrderConfirmationEmail('a@test.com', 'Ana', { ...order, lang });
+            await email.sendShippingNotificationEmail('a@test.com', 'Ana', { ...order, lang });
+            await email.sendShippingIssueEmail('a@test.com', 'Ana', { ...order, lang });
+            await email.sendOrderDeliveredEmail('a@test.com', 'Ana', { ...order, lang, hasAccount: false });
+            for (const status of ['delivered', 'cancelled', 'refunded']) {
+                await email.sendOrderStatusEmail('a@test.com', 'Ana', { ...order, status, lang });
+            }
+        }
         for (const [{ html, subject }] of mocks.send.mock.calls) {
             expect(html + subject).not.toMatch(/—/);
             expect(html).not.toMatch(/\b(ingresá|hacé|probá|tenés|querés)\b/i);

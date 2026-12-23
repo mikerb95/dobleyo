@@ -22,6 +22,32 @@
 .mm .mm-muted { color: var(--muted); }
 
 /* ── Barra con el control segmentado ───────────────────────────────── */
+/* Un botón deshabilitado no reacciona al pasar el mouse: el panel le deja el
+   hover de .btn y styles.css (sitio público, también cargado aquí) le suma
+   una sombra. */
+.mm .btn:disabled,
+.mm .btn:disabled:hover { background: var(--paper); color: var(--color-text); border-color: var(--rule-2); box-shadow: none; }
+.mm .btn-primary:disabled,
+.mm .btn-primary:disabled:hover { background: var(--shell-dark); color: var(--shell-dark-text); border-color: var(--shell-dark); }
+.mm .btn-danger:disabled,
+.mm .btn-danger:disabled:hover { background: var(--danger); color: white; border-color: var(--danger); }
+
+/* Indicadores de Existencias: dos por fila en el celular y celdas de al menos
+   200 px desde 480 (el panel admite 150 px y la cifra se cortaba). */
+.mm .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 480px) {
+  .mm .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+}
+.mm .mm-kpi-unit {
+  margin-left: 5px;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 400; letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* "Actualizado a las 12:31 p. m." junto al botón Actualizar */
+.mm-stamp { font-size: 12px; color: var(--muted); }
+.mm-stamp--error { color: var(--danger); }
+
 .mm .mm-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 8px 12px;
@@ -64,6 +90,16 @@
   display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;
 }
 .mm .erp-table tr.mm-variant td { background: var(--subtle); }
+.mm .erp-table tbody tr.mm-variant:hover td { background: var(--hover); }
+/* Las filas de aviso ("Cargando…", "No hay…") no son filas de datos: sin hover. */
+.mm .erp-table tbody tr:hover td.empty-state { background: transparent; }
+
+/* Mientras llega la respuesta, la tabla se atenúa en lugar de vaciarse. */
+.mm table[aria-busy="true"] tbody { opacity: .5; }
+.mm table tbody { transition: opacity .15s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .mm table tbody { transition: none; }
+}
 .mm .erp-table tr.mm-variant td:first-child { padding-left: 32px; }
 .mm .erp-table a.mm-link {
   color: inherit; text-decoration: underline;
@@ -115,6 +151,7 @@
 .mm .mm-field-error {
   font-size: 12px; color: var(--danger);
 }
+.mm .mm-filter-error { flex: 1 0 100%; margin: 0; }
 .mm [aria-invalid="true"] { border-color: var(--danger) !important; }
 
 .mm .mm-form-actions {

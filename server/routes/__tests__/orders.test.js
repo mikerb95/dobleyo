@@ -129,6 +129,25 @@ describe('POST /api/orders', () => {
         expect(res.body.data.total).toBeGreaterThan(0);
     });
 
+    it('guarda el idioma del sitio donde se compró (decide el idioma de los correos)', async () => {
+        const insertParams = async (payload) => {
+            query.mockReset();
+            query.mockResolvedValueOnce({
+                rows: [{ id: 'cf-sierra', name: 'Sierra Nevada', price: 42000, image_url: '/img/si.webp' }],
+            });
+            query.mockResolvedValueOnce({ rows: [{ id: 1, reference: 'DY-1234567-ABCD' }] });
+            query.mockResolvedValue({ rows: [] });
+            const res = await request(app).post('/api/orders').send(payload);
+            expect(res.status).toBe(201);
+            const [sql, params] = query.mock.calls.find(([q]) => q.includes('INSERT INTO customer_orders'));
+            expect(sql).toMatch(/quoted_shipping_cost_cop, lang\)/);
+            return params;
+        };
+
+        expect((await insertParams({ ...validOrderPayload, lang: 'en' })).at(-1)).toBe('en');
+        expect((await insertParams(validOrderPayload)).at(-1)).toBe('es');
+    });
+
     it('debería calcular envío gratis cuando el subtotal supera $120.000 COP', async () => {
         query.mockResolvedValueOnce({
             rows: [{ id: 'cf-premium', name: 'Premium', price: 65000, image_url: '/img/premium.webp' }],

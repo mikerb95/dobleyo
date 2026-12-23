@@ -2,6 +2,42 @@
 
 ---
 
+## 2026-12-23: Compras de invitado en Mi cuenta y correos de pedido en el idioma de la compra (Agente: Claude)
+
+### Contexto
+El usuario pidió verificar si el flujo de compra está integrado (correo de compra, pedido en Mi cuenta, seguimiento del envío, estado y entregado). El código cubre el flujo completo, pero la revisión encontró que las compras hechas sin sesión no aparecían en Mi cuenta, que quien compra en el sitio en inglés recibía todos los correos en español y dos detalles menores. El usuario eligió corregir los tres.
+
+### Archivos creados
+- `server/services/guestOrders.js`: `claimGuestOrders(userId)` pasa a la cuenta los pedidos confirmados hechos como invitado con el mismo correo, solo si la cuenta tiene el correo verificado. `hasAccountSql()` dice en una consulta si el cliente del pedido tiene cuenta.
+- `server/migrations/add_order_lang.js`: columna `customer_orders.lang` (`es`/`en`; NULL = español en los pedidos anteriores).
+- `server/services/__tests__/guestOrders.test.js` (6 pruebas).
+
+### Archivos modificados
+- `server/routes/orders.js`: `POST /api/orders` guarda el idioma de la compra; `GET /api/orders/mine` asocia antes los pedidos de invitado; el correo de cambio de estado sale en el idioma del pedido y sin invitar a reseñar en la cuenta a quien no tiene una.
+- `server/routes/account.js`: `GET /api/account/nav-summary` también asocia los pedidos de invitado (el último pedido del menú de la cuenta los incluye).
+- `server/services/email.js`: confirmación, despacho, novedad, entregado y cambios de estado en español o inglés según `lang` (asunto, textos, fechas, pesos con "COP", enlaces a en.dobleyo.cafe y pie). El correo de entregado reconoce la clave del enlace en inglés (`key=`) y, sin cuenta, pide la opinión respondiendo el correo.
+- `server/services/orderPayments.js`, `server/services/shipmentTracking.js`, `server/routes/shipping.js` y `server/services/asistente/escrituras/pedidos.js`: pasan el idioma del pedido a sus correos. El enlace de seguimiento usa `lang` (antes se decidía por moneda USD, que está apagada).
+- `server/routes/shipping.js`: el correo de novedad en la entrega sale con `runInBackground()` (era una promesa suelta que Vercel podía cortar).
+- `server/services/asistente/escrituras/pedidos.js`: sus correos salen con `runInBackground()` y el despacho manual enlaza a la página de seguimiento con la clave de recibido, como `/admin/envios`.
+- `server/migrations/run_all_migrations.js`, pruebas de `email`, `orders` y `shipmentTracking`, `AGENTS.md` (3.11 y 3.20) y `CLAUDE.md`.
+
+### Decisiones técnicas
+- **La asociación se hace al leer**, en `GET /api/orders/mine` y `nav-summary`, no al iniciar sesión: cubre todos los métodos de ingreso y el caso de quien compra en otro navegador con la sesión vencida. Primero se lee; solo se escribe si hay algo que asociar.
+- **Solo cuentas verificadas y pedidos confirmados** (`paid`, `processing`, `shipped`, `delivered`, `refunded`). Una cuenta antigua sin verificar pudo registrarse con un correo ajeno; un pago abandonado no se trae a la cuenta.
+- **Sin cambio en la página de cuenta**: Mi cuenta (ES y EN) ya pintaba lo que devuelve `/orders/mine`, con el seguimiento y la confirmación de recibido, que ahora también sirven para esos pedidos.
+
+### Verificación
+- `npx vitest run server`: 52 archivos, 645 pruebas.
+- `npx vitest run` completo: 813 pruebas; dos archivos fallan solo por tiempo de espera con la carga en paralelo (`costs.integration.test.js` y `engraving.test.ts`) y pasan solos.
+- `eslint` sin errores en los archivos tocados. Textos de los correos en inglés revisados en su versión de texto plano.
+
+### Pendiente (del diagnóstico, sin cambio de código)
+- Ninguna venta real ha pasado por el flujo: en producción hay 0 envíos y 0 eventos de seguimiento; los pedidos pagados son datos demo. Falta una compra real de prueba.
+- Confirmar que `ENVIA_ENV=production` en Vercel, registrar el webhook de Envia desde `/admin/envios` y validar la respuesta de seguimiento de Envia (DEBT-019).
+- El mantenimiento de GitHub Actions corre de 2 a 5 veces al día aunque está programado cada 30 minutos.
+
+---
+
 ## 2026-12-23: Material Management en el panel (Agente: Claude)
 
 ### Contexto
@@ -31,11 +67,22 @@ El usuario pidió que la app de ingreso con IA quede dentro de un apartado "Dobl
 - **Solo cifras de los libros**: kg, unidades, bultos, fechas y días. "Atrasado" reutiliza los plazos de Qué sigue y "bajo el mínimo" el `min_stock` guardado. La reserva no se muestra porque nada la escribe.
 - **Celular**: los textos `.sr-only` de las celdas escapaban del recorte de la tabla y Chrome ensanchaba toda la página (y achicaba la letra). Se corrigió con `position: relative` en `.table-wrapper` del apartado; la prueba e2e lo comprueba en cada vista.
 
+### Revisión de interacciones (mismo día)
+El usuario pidió confirmar que todo funcionara en escritorio, tableta y celular, con botones, eventos, hover y respuesta en cada acción. La revisión encontró y corrigió:
+- Búsquedas: una respuesta vieja que llegaba tarde pisaba la nueva. Ahora solo pinta la última (`latestOnly()` en `comun.ts`) y la tabla se atenúa mientras carga.
+- "Actualizar" (Existencias y Movimientos) no daba señal: se bloquea con "Actualizando…" y deja "Actualizado a las …" o "No se pudo actualizar todo".
+- Sin conexión el aviso decía "Failed to fetch": `api()` da mensajes en español para red caída, sesión vencida y falta de permiso.
+- Movimientos: un doble clic en "Siguiente" saltaba dos páginas (el paginador se bloquea mientras carga); un rango de fechas al revés no avisaba; fechas y búsqueda ahora filtran solas.
+- Traslados: después de registrar quedaban las ayudas y el botón "Todo" del lote anterior; los bultos no se validaban (más de los registrados en el origen inflaba el destino). "Limpiar" no borraba todos los errores.
+- Existencias: los indicadores cortaban la cifra en tableta ("280 unid…"); la unidad va en letra pequeña y la grilla usa celdas de 200 px. "Editar" de un producto abre Productos filtrado (`?buscar=`, leído en `productos.astro`). Un enlace a `#proceso` cambia de vista sin recargar.
+- Hover: los botones deshabilitados recibían la sombra de `.btn:hover` de `styles.css`; las filas de presentaciones no se resaltaban.
+- Archivos nuevos: `tests/e2e/materiales/interacciones.spec.js` (6 pruebas por tamaño), `tests/e2e/materiales/ayudas.js` y `src/scripts/materiales/__tests__/comun.test.ts` (8). `vitest.config.js` incluye `src/scripts/**/__tests__`. `playwright.materiales.config.js` suma la tableta (820 px).
+
 ### Verificación
-- `npx vitest run`: 65 archivos, 791 pruebas.
-- `npm run test:e2e:materiales`: 6 de 6 (escritorio y celular).
-- `astro check` sin errores en los archivos nuevos y `astro build` sin errores (en una copia aparte).
-- Capturas en escritorio y celular de las cuatro vistas de Existencias, Traslados, Movimientos y Pérdidas y averías.
+- `npx vitest run`: 67 archivos, todos en verde (813 pruebas).
+- `npm run test:e2e:materiales`: 25 de 25 en escritorio, tableta y celular, más 2 omitidas a propósito (el hover no aplica en táctil).
+- `astro check` sin errores en los archivos del apartado y `astro build` sin errores (en una copia aparte).
+- Capturas revisadas en los tres tamaños de las cuatro vistas de Existencias, Traslados (con errores), Movimientos (con fechas al revés) y Pérdidas y averías (revisión, sin red y registrada).
 
 ---
 
