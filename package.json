@@ -34,6 +34,7 @@
     "test:e2e:asistente": "playwright test -c playwright.asistente.config.js",
     "test:e2e:ingreso": "playwright test -c playwright.ingreso.config.js",
     "test:e2e:registro": "playwright test -c playwright.registro.config.js",
+    "test:e2e:materiales": "playwright test -c playwright.materiales.config.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "astro check"

@@ -6,7 +6,10 @@
  * panel; sin hex, sin franjas laterales de color.
  */
 
-.mm { display: grid; gap: 16px; }
+/* minmax(0, 1fr): sin esto la grilla se ensancha con la tabla más ancha y la
+   página entera se desborda en el celular, en vez de desplazar la tabla. */
+.mm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.mm > * { min-width: 0; }
 .mm[hidden], .mm [hidden] { display: none !important; }
 
 .mm .mono { font-family: var(--font-mono); font-size: 12.5px; }
