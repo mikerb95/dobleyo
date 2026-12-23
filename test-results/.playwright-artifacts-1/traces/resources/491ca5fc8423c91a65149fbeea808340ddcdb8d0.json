@@ -1,1 +1,0 @@
-{"success":true,"message":"Traslado registrado correctamente","data":{"movementId":13,"movementUid":"2f0014c3-8adc-44ac-82c1-d30ca9267b30","idempotent":false,"from":"GREEN-A-01","to":"GREEN-B-01","qtyKg":30}}

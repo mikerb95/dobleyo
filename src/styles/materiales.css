@@ -92,10 +92,13 @@
   .mm .mm-form-grid { grid-template-columns: 1fr 1fr; }
   .mm .mm-form-grid .mm-span { grid-column: 1 / -1; }
 }
-.mm .form-group { margin-bottom: 14px; }
+/* align-content: start: .form-group es una grilla y, si el campo vecino es más
+   alto, repartía el espacio sobrante entre etiqueta y campo y los descuadraba. */
+.mm .form-group { margin-bottom: 14px; align-content: start; }
 .mm .form-group > label { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .mm .mm-qty { display: flex; gap: 8px; align-items: stretch; }
 .mm .mm-qty input { flex: 1 1 auto; min-width: 0; }
+.mm .mm-qty > .btn { height: auto; align-self: stretch; }
 
 /* Las flechas de <select> las quita .form-group (appearance: none). */
 .mm .mm-select { position: relative; display: block; }
