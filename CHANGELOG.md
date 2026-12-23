@@ -2,6 +2,43 @@
 
 ---
 
+## 2026-12-23: Material Management en el panel (Agente: Claude)
+
+### Contexto
+El usuario pidió que la app de ingreso con IA quede dentro de un apartado "DobleYo Material Management" donde se configure y se vea el inventario, los movimientos, los traslados y las pérdidas y averías, con navegación por ubicaciones, cantidades disponibles y lo que está en proceso (tostión). Que sea funcionalidad y no lo más destacado, y sin cifras inventadas. Decisiones suyas: un grupo del menú en el lugar de "Inventario y bodega"; los tres materiales (café a granel por lote, productos de tienda e insumos de empaque); los productos siguen sin ubicación (traslados solo para café a granel); las pérdidas son una baja directa con motivo de una lista cerrada y nota.
+
+### Archivos creados
+- `server/utils/materials.js`: reglas puras compartidas con las páginas. Motivos de baja (`WRITE_OFF_REASONS`), `writeOffProblems()` y `validateWriteOff()`, tipos de movimiento y su `KIND_SQL` por libro, etiquetas de estado, categoría y presentación.
+- `server/services/materialService.js`: existencias de café a granel por lote y ubicación (con finca, variedad y proceso legibles), en proceso (en la tostadora y recibido sin ubicar, con los plazos de Qué sigue), productos e insumos con su mínimo, resumen, movimientos de los tres libros en una consulta y `writeOff()`.
+- `server/routes/materials.js`: `/api/materials` (`/overview`, `/stock/bulk`, `/stock/in-process`, `/stock/products`, `/stock/supplies`, `/movements`, `POST /write-offs`). Solo admin, con idempotencia.
+- `src/pages/admin/movimientos.astro`, `traslados.astro` y `perdidas.astro`: Movimientos con filtros en la URL y paginación; Traslados con origen y destino leídos de la API; Pérdidas y averías con revisión antes de confirmar.
+- `src/scripts/materiales/comun.ts` y `src/styles/materiales.css`: cliente de la API, formatos en hora de Bogotá y celdas de movimientos; estilos acotados a `.mm`.
+- Pruebas: `server/utils/__tests__/materials.test.js` (11), `server/routes/__tests__/materials.integration.test.js` (13), `tests/e2e/materiales/materiales.spec.js` (3 en escritorio y 3 en celular) y `playwright.materiales.config.js`.
+
+### Archivos modificados
+- `src/pages/admin/inventario.astro`: ahora es Existencias. Lee los libros reales (`storage_quants`, stock de productos y presentaciones, insumos) en cuatro vistas: café a granel, en proceso, productos de tienda e insumos de empaque. Cada fila lleva a Trasladar o Baja con el material ya elegido.
+- `src/layouts/AdminLayout.astro`: grupo "Material Management" con Existencias, Movimientos, Traslados, Pérdidas y averías, Conteo cíclico, Ubicaciones, Lotes, Productos e Ingreso de productos.
+- `server/index.js` y `api/index.js`: montan `/api/materials`.
+- `src/pages/admin/ubicaciones.astro`, `conteos.astro`, `lotes.astro` y `productos.astro`: miga de pan "Material Management".
+- `package.json`: `npm run test:e2e:materiales`.
+- `AGENTS.md` (3.12 y nueva 3.22) y `CLAUDE.md`.
+
+### Archivos eliminados
+- `src/components/InventarioApp.jsx`: la página anterior de inventario leía la tabla `lots` con umbrales propios. Las rutas `/api/inventory/summary`, `/items` y `/feed` siguen en el servidor sin pantalla.
+
+### Decisiones técnicas
+- **Ningún libro nuevo**: cada baja va al libro de su material. Granel: `postMovement()` `issue` con `writeoff:<motivo>`. Producto: `merma` con `BAJA:<motivo>`, descuento guardado contra carreras y aviso a MercadoLibre. Insumo: `salida` con `source_table` `material_writeoff`. Nada se borra ni se edita.
+- **Solo cifras de los libros**: kg, unidades, bultos, fechas y días. "Atrasado" reutiliza los plazos de Qué sigue y "bajo el mínimo" el `min_stock` guardado. La reserva no se muestra porque nada la escribe.
+- **Celular**: los textos `.sr-only` de las celdas escapaban del recorte de la tabla y Chrome ensanchaba toda la página (y achicaba la letra). Se corrigió con `position: relative` en `.table-wrapper` del apartado; la prueba e2e lo comprueba en cada vista.
+
+### Verificación
+- `npx vitest run`: 65 archivos, 791 pruebas.
+- `npm run test:e2e:materiales`: 6 de 6 (escritorio y celular).
+- `astro check` sin errores en los archivos nuevos y `astro build` sin errores (en una copia aparte).
+- Capturas en escritorio y celular de las cuatro vistas de Existencias, Traslados, Movimientos y Pérdidas y averías.
+
+---
+
 ## 2026-12-23: Facturas de proveedor en la app de ingreso (Agente: Claude)
 
 ### Contexto

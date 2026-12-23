@@ -88,6 +88,9 @@
 | `server/routes/ingreso.js` | API de la app de ingreso (`/api/ingreso`): leer la ficha o la factura con IA, productos parecidos, crear producto (siempre oculto sin foto), sumar unidades y registrar facturas de proveedor (`/factura`). Solo admin |
 | `server/services/ingreso/` | Lector de fichas y facturas (una llamada a Claude con salida JSON fija, gasto registrado antes de validar, caché versionada), normalización compartida con el celular y productos parecidos. Reglas en AGENTS.md 3.16 |
 | `server/services/ingreso/facturaXml.js`, `normalizarFactura.js`, `facturas.js` | Factura de proveedor: lectura del XML o .zip de la DIAN sin IA, reglas puras compartidas con el celular y registro en una transacción (inventario, costo sin IVA y factura por pagar en Finanzas). Reglas en AGENTS.md 3.16.2 |
+| `server/routes/materials.js` | API de Material Management (`/api/materials`): resumen, existencias por material, en proceso, movimientos unidos y bajas (`POST /write-offs`). Solo admin |
+| `server/services/materialService.js` | Lecturas de los tres libros de inventario (granel, productos, insumos), `MOVEMENT_SQL` y `writeOff()`. Reglas en AGENTS.md 3.22 |
+| `server/utils/materials.js` | Reglas puras compartidas con las páginas: motivos de baja, tipos de movimiento (`KIND_SQL`), etiquetas y `validateWriteOff()` |
 
 ### Frontend — Páginas Públicas
 | Archivo | Propósito |
@@ -111,7 +114,10 @@
 | Archivo | Propósito |
 |---|---|
 | `src/pages/admin/index.astro` | Resumen: caja del asistente con IA (`src/components/asistente/`) sobre el dashboard |
-| `src/pages/admin/inventario.astro` | Gestión de inventario |
+| `src/pages/admin/inventario.astro` | **Existencias** (Material Management): café a granel por lote y ubicación, en proceso (en la tostadora y recibido sin ubicar), productos de tienda e insumos de empaque. Reglas en AGENTS.md 3.22 |
+| `src/pages/admin/movimientos.astro` | Movimientos de los tres libros de inventario con filtros por material, tipo, fechas y búsqueda |
+| `src/pages/admin/traslados.astro` | Traslado de café a granel entre ubicaciones (`POST /api/storage/transfers`) |
+| `src/pages/admin/perdidas.astro` | Pérdidas y averías: baja con motivo de café a granel, productos o insumos, con revisión antes de confirmar |
 | `src/pages/admin/lotes.astro` | Gestión de lotes |
 | `src/pages/admin/sales-map.astro` | Mapa de calor de ventas (React + Leaflet) |
 | `src/pages/admin/usuarios.astro` | Gestión de usuarios |
