@@ -49,6 +49,18 @@ async function sembrarLote(page) {
   return lotId;
 }
 
+/**
+ * En el celular nada se sale del ancho de la pantalla: las tablas se desplazan
+ * dentro de su contenedor. Chrome ensancha la página entera (y achica la letra)
+ * si algo, aunque sea un texto oculto para lectores de pantalla, escapa del
+ * recorte de la tabla.
+ */
+async function sinDesborde(page, info) {
+  if (info.project.name !== 'celular') return;
+  const ancho = await page.evaluate(() => ({ vw: window.innerWidth, doc: document.documentElement.scrollWidth }));
+  expect(ancho).toEqual({ vw: 412, doc: 412 });
+}
+
 async function elegirOpcion(select, texto) {
   const value = await select.locator('option', { hasText: texto }).first().getAttribute('value');
   expect(value, `opción "${texto}"`).toBeTruthy();
@@ -66,6 +78,7 @@ test('Existencias: café a granel, en proceso, productos e insumos', async ({ pa
   await expect(filaLote).toContainText('80');
   await expect(filaLote).toContainText('Finca Rosa');
   await expect(page.getByText('En tostión', { exact: true })).toBeVisible();
+  await sinDesborde(page, info);
   await captura(page, '1-granel', info);
 
   await page.getByRole('button', { name: /En proceso/ }).click();
@@ -73,10 +86,12 @@ test('Existencias: café a granel, en proceso, productos e insumos', async ({ pa
   const enTostadora = page.getByRole('row').filter({ hasText: lotId });
   await expect(enTostadora).toContainText('40');
   await expect(enTostadora).toContainText('GREEN-A-01');
+  await sinDesborde(page, info);
   await captura(page, '2-proceso', info);
 
   await page.getByRole('button', { name: 'Productos de tienda' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Café Huila 500 g' }).first()).toBeVisible();
+  await sinDesborde(page, info);
   await captura(page, '3-productos', info);
 
   await page.getByRole('button', { name: 'Insumos de empaque' }).click();
@@ -124,6 +139,7 @@ test('Traslado entre ubicaciones y su rastro en Movimientos', async ({ page }, i
   // Entrada del inventario inicial, salida a la tostadora y el traslado.
   await expect(page.locator('#bMov tr')).toHaveCount(3);
   await expect(page.locator('#bMov')).toContainText('Envío a tostión');
+  await sinDesborde(page, info);
   await captura(page, '6-movimientos', info);
 });
 
@@ -180,6 +196,7 @@ test('Pérdidas y averías: café a granel y producto con presentaciones', async
   await expect(page.getByText('La tienda y MercadoLibre')).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar baja' }).click();
   await expect(page.getByText('Baja registrada.')).toBeVisible();
+  await sinDesborde(page, info);
   await captura(page, '8-baja-producto', info);
 
   const v = await fila('SELECT stock_quantity FROM product_variants WHERE product_id = ?', [productId]);

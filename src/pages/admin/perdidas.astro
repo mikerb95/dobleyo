@@ -22,7 +22,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
     <div class="panel">
       <div class="panel-header">
         <h2 class="panel-title">Registrar una baja</h2>
-        <div class="seg" role="group" aria-label="Material">
+        <div class="seg mm-seg-fill" role="group" aria-label="Material">
           <button type="button" data-material="bulk" aria-pressed="true">Café a granel</button>
           <button type="button" data-material="product" aria-pressed="false">Producto de tienda</button>
           <button type="button" data-material="supply" aria-pressed="false">Insumo de empaque</button>
@@ -67,8 +67,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
 
           <div class="form-group mm-span">
             <label for="woNotes">Nota <span class="mm-muted" id="woNotesOpt">(opcional)</span></label>
-            <textarea id="woNotes" maxlength="500" rows="2" aria-describedby="woNotesHint woNotesErr" placeholder="Qué pasó, dónde se encontró, quién lo reportó"></textarea>
-            <span class="form-hint" id="woNotesHint">&nbsp;</span>
+            <textarea id="woNotes" maxlength="500" rows="2" aria-describedby="woNotesErr" placeholder="Qué pasó, dónde se encontró, quién lo reportó"></textarea>
             <span class="mm-field-error" id="woNotesErr" hidden></span>
           </div>
         </div>
@@ -111,7 +110,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
 <script>
   import {
     api, esc, fmtQty, fmtDateTime, stateLabel, materialLabel,
-    movementItem, movementPlaces, movementQty, movementReason, type MovementRow,
+    movementItem, movementPlaces, movementQty, movementReasonCell, type MovementRow,
   } from "../../scripts/materiales/comun";
   import { WRITE_OFF_REASONS, writeOffProblems, writeOffLabel } from "../../../server/utils/materials.js";
 
@@ -147,7 +146,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
           label: `${r.lot_id} · ${stateLabel(r.stock_state)} · ${r.location.code} (${kgNum.format(r.qty_kg)} kg)`,
           available: r.qty_kg,
           payload: { lotId: r.lot_id, locationCode: r.location.code, stockState: r.stock_state },
-          summary: `lote ${r.lot_id} (${stateLabel(r.stock_state).toLowerCase()})`,
+          summary: `${r.lot_id} (${stateLabel(r.stock_state).toLowerCase()})`,
           place: r.location.code,
         }));
     } else if (m === "product") {
@@ -273,7 +272,6 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
     setError("woReasonErr", reason, null);
     const def = WRITE_OFF_REASONS.find((r) => r.code === reason.value);
     $("woNotesOpt").textContent = def?.needsNote ? "(obligatoria)" : "(opcional)";
-    $("woNotesHint").textContent = def?.needsNote ? "Con el motivo Otro, describa qué pasó." : " ";
   }
 
   function validate(): boolean {
@@ -375,7 +373,7 @@ import { WRITE_OFF_REASONS } from "../../../server/utils/materials.js";
             <td>${movementItem(m)}</td>
             <td class="num">${esc(movementQty(m))}</td>
             <td>${movementPlaces(m)}</td>
-            <td>${esc(movementReason(m))}${m.notes ? `<span class="mm-sub">${esc(m.notes)}</span>` : ""}</td>
+            <td class="mm-wrap">${movementReasonCell(m)}</td>
             <td>${esc(m.user_name || "-")}</td>
           </tr>`).join("")
         : `<tr><td colspan="7" class="empty-state">Todavía no hay bajas registradas.</td></tr>`;

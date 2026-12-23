@@ -26,6 +26,20 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 8px 12px;
 }
+/* En el celular el control ocupa todo el ancho y cada opción puede ir en dos
+   renglones: con desplazamiento horizontal la última opción quedaba cortada. */
+.mm .seg.mm-seg-fill {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.mm .seg.mm-seg-fill > button {
+  white-space: normal; height: auto; min-height: 44px;
+  padding: 6px 8px; line-height: 1.25; text-align: center;
+}
+@media (min-width: 768px) {
+  .mm .seg.mm-seg-fill { display: inline-flex; width: auto; }
+  .mm .seg.mm-seg-fill > button { white-space: nowrap; height: 30px; min-height: 0; padding: 0 11px; }
+}
 .mm .seg .count { margin-left: 6px; }
 .mm .seg > button[aria-pressed="true"] .count {
   background: color-mix(in oklab, var(--shell-dark-text) 18%, transparent);
@@ -34,8 +48,17 @@
 
 /* ── Tablas ─────────────────────────────────────────────────────────── */
 .mm .panel { overflow: visible; }
+/* position: relative hace del contenedor el bloque de referencia de los textos
+   .sr-only (posición absoluta) de las celdas: sin eso escapan del recorte del
+   desplazamiento horizontal y ensanchan toda la página en el celular. */
+.mm .table-wrapper { position: relative; }
 .mm .panel > .table-wrapper { border-radius: 0 0 var(--radius) var(--radius); }
 .mm .erp-table td { vertical-align: top; }
+/* Una línea por dato: la tabla se desplaza de lado en vez de partir códigos
+   como GREEN-A-01 en dos renglones. Solo las notas y motivos se reparten. */
+.mm .erp-table th, .mm .erp-table td { white-space: nowrap; }
+.mm .erp-table td.mm-wrap { white-space: normal; min-width: 180px; max-width: 320px; }
+.mm .erp-table td.empty-state { white-space: normal; }
 .mm .erp-table td.num { padding-top: 9px; }
 .mm .erp-table .mm-actions {
   display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;

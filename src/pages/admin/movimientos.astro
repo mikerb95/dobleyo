@@ -89,7 +89,7 @@ import "../../styles/materiales.css";
 <script>
   import {
     api, qs, esc, fmtDateTime, kindBadge, materialLabel,
-    movementItem, movementPlaces, movementQty, movementReason, type MovementRow,
+    movementItem, movementPlaces, movementQty, movementReasonCell, type MovementRow,
   } from "../../scripts/materiales/comun";
 
   const $ = (id: string) => document.getElementById(id)!;
@@ -129,7 +129,7 @@ import "../../styles/materiales.css";
             <td>${movementItem(m)}</td>
             <td class="num">${esc(movementQty(m))}</td>
             <td>${movementPlaces(m)}</td>
-            <td>${esc(movementReason(m))}${m.notes ? `<span class="mm-sub">${esc(m.notes)}</span>` : ""}</td>
+            <td class="mm-wrap">${movementReasonCell(m)}</td>
             <td>${esc(m.user_name || "-")}</td>
           </tr>`).join("")
         : `<tr><td colspan="8" class="empty-state">No hay movimientos con estos filtros.</td></tr>`;

@@ -126,6 +126,17 @@ export function movementReason(m: MovementRow): string {
   return m.reason || "-";
 }
 
+/**
+ * Motivo y nota en una celda (HTML escapado). La nota se omite cuando solo
+ * repite el motivo, como en el inventario inicial.
+ */
+export function movementReasonCell(m: MovementRow): string {
+  const reason = movementReason(m);
+  const note = (m.notes ?? "").trim();
+  const same = note.toLocaleLowerCase("es-CO") === reason.toLocaleLowerCase("es-CO");
+  return `${esc(reason)}${note && !same ? `<span class="mm-sub">${esc(note)}</span>` : ""}`;
+}
+
 /** Lo que identifica el material movido: lote y estado, o producto y presentación. */
 export function movementItem(m: MovementRow): string {
   const main = m.material === "bulk" ? `<span class="mono">${esc(m.item)}</span>` : esc(m.item);

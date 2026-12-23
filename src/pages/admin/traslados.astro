@@ -198,7 +198,7 @@ import "../../styles/materiales.css";
             <td>${movementItem(m)}</td>
             <td class="num">${esc(movementQty(m))}</td>
             <td>${movementPlaces(m)}</td>
-            <td>${esc(m.notes || "-")}</td>
+            <td class="mm-wrap">${esc(m.notes || "-")}</td>
             <td>${esc(m.user_name || "-")}</td>
           </tr>`).join("")
         : `<tr><td colspan="6" class="empty-state">Todavía no hay traslados.</td></tr>`;

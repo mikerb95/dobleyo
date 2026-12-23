@@ -31,6 +31,9 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
+    // Como lo ve el equipo: navegador en español de Colombia y hora de Bogotá.
+    locale: 'es-CO',
+    timezoneId: 'America/Bogota',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
