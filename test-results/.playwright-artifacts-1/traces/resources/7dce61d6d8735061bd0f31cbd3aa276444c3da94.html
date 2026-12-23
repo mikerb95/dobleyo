@@ -1,0 +1,1310 @@
+<!DOCTYPE html><html lang="es"> <head> <meta name="robots" content="noindex, nofollow"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width,initial-scale=1"> <title>Movimientos · DobleYo Admin</title> <meta name="description" content="Tienda de café de especialidad colombiano. Tueste fresco, origen único, estilo sereno y acogedor."> <link rel="icon" href="/assets/logo.svg" type="image/svg+xml"> <link rel="apple-touch-icon" href="/apple-touch-icon.png">   <meta name="theme-color" content="#251a14">        <meta property="og:title" content="Movimientos · DobleYo Admin"> <meta property="og:description" content="Tienda de café de especialidad colombiano. Tueste fresco, origen único, estilo sereno y acogedor."> <meta property="og:type" content="website"> <meta property="og:site_name" content="DobleYo Café">  <meta property="og:locale" content="es_CO">   <link rel="preconnect" href="https://fonts.googleapis.com"> <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">  <!-- JSON-LD: Organización (todas las páginas públicas) -->    <!-- CSS Custom --> <link rel="stylesheet" href="/assets/css/styles.css">  <!-- Sesión: va en el <head> para correr antes que los scripts de cada página
+         (data-session-fetch: un 401 de /api/ renueva la sesión y se repite). --><script src="/assets/js/auth-refresh.js" data-session-fetch></script><style data-vite-dev-id="/home/mike/dev/work/github.com/dobleyo/node_modules/@fontsource-variable/fraunces/wght.css">/* fraunces-vietnamese-wght-normal */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/fraunces/files/fraunces-vietnamese-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* fraunces-latin-ext-wght-normal */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* fraunces-latin-wght-normal */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}</style><style data-vite-dev-id="/home/mike/dev/work/github.com/dobleyo/node_modules/@fontsource-variable/inter/wght.css">/* inter-cyrillic-ext-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F;
+}
+
+/* inter-cyrillic-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+
+/* inter-greek-ext-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-greek-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+1F00-1FFF;
+}
+
+/* inter-greek-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-greek-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF;
+}
+
+/* inter-vietnamese-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* inter-latin-ext-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* inter-latin-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}</style><style data-vite-dev-id="/home/mike/dev/work/github.com/dobleyo/node_modules/astro/components/ClientRouter.astro?astro&amp;type=style&amp;index=0&amp;lang.css">/* Route announcer */
+	.astro-route-announcer {
+		position: absolute;
+		left: 0;
+		top: 0;
+		clip: rect(0 0 0 0);
+		clip-path: inset(50%);
+		overflow: hidden;
+		white-space: nowrap;
+		width: 1px;
+		height: 1px;
+	}</style><style data-vite-dev-id="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro?astro&amp;type=style&amp;index=0&amp;lang.css">/* =================================================================
+         DobleYo Admin - sistema visual basado en Claude Design
+         3 variables base: --color-primary, --color-accent, --color-text
+         Todo lo demás derivado con color-mix.
+         ============================================================== */
+      :root {
+        /* === Paleta Claude Design (FUENTE DE VERDAD) === */
+        --color-primary: #3a2618;
+        --color-accent:  #c9893d;
+        --color-text:    #1a1410;
+
+        /* Derivados */
+        --bg:       color-mix(in oklab, var(--color-primary) 4%,  #f4f3f0);
+        --paper:    #ffffff;
+        --rule:     color-mix(in oklab, var(--color-primary) 12%, #ffffff);
+        --rule-2:   color-mix(in oklab, var(--color-primary) 20%, #ffffff);
+        /* Texto secundario sólido: >= 4.5:1 sobre --paper y --bg */
+        --muted:    color-mix(in oklab, var(--color-text)    68%, white);
+        --muted-2:  color-mix(in oklab, var(--color-text)    58%, white);
+        --hover:    color-mix(in oklab, var(--color-primary)  4%, white);
+        --active-bg: color-mix(in oklab, var(--color-accent) 16%, white);
+        --subtle:   color-mix(in oklab, var(--color-primary)  3%, white);
+        /* Acento legible como texto (el acento puro no llega a 4.5:1) */
+        --accent-ink: color-mix(in oklab, var(--color-accent) 62%, black);
+
+        /* Barra superior oscura */
+        --shell-dark:      color-mix(in oklab, var(--color-primary) 72%, black);
+        --shell-dark-2:    color-mix(in oklab, var(--color-primary) 82%, black);
+        --shell-dark-rule: color-mix(in oklab, var(--color-primary) 70%, white);
+        --shell-dark-text: color-mix(in oklab, var(--color-primary) 10%, white);
+        --shell-dark-muted: color-mix(in oklab, var(--color-primary) 35%, white);
+
+        /* Estados de pedido (punto + texto, nunca píldora sólida) */
+        --st-paid:      var(--ok);
+        --st-confirmed: #3f6597;
+        --st-pending:   var(--color-accent);
+        --st-cancelled: var(--danger);
+        --st-neutral:   color-mix(in oklab, var(--color-text) 40%, white);
+
+        /* Semánticos (mantengo para badges/alerts) */
+        --danger:   #a3352b;
+        --warn:     var(--color-accent);
+        --ok:       #2f6b4f;
+        --info:     color-mix(in oklab, var(--color-primary) 50%, white);
+
+        /* === Compatibilidad con páginas Fiori existentes === */
+        --shell-h: 48px;
+        --nav-w: 232px;
+        --nav-w-sm: 56px;
+
+        --shell-bg: var(--paper);
+        --shell-text: var(--color-primary);
+        --shell-icon: var(--muted);
+        --shell-icon-hover: var(--color-primary);
+
+        --nav-bg: var(--paper);
+        --nav-text: var(--color-text);
+        --nav-text-2: var(--muted);
+        --nav-hover-bg: var(--hover);
+        --nav-active-bg: var(--active-bg);
+        --nav-active-color: var(--color-primary);
+        --nav-active-border: var(--color-accent);
+        --nav-section-color: var(--muted-2);
+
+        --erp-bg: var(--bg);
+        --card-bg: var(--paper);
+        --card-shadow: 0 1px 0 color-mix(in oklab, var(--color-primary) 5%, transparent);
+        --border: var(--rule);
+
+        --text-1: var(--color-primary);
+        --text-2: var(--muted);
+        --text-3: var(--muted-2);
+
+        --c-success: var(--ok);
+        --c-success-bg: color-mix(in oklab, var(--ok) 12%, white);
+        --c-success-border: color-mix(in oklab, var(--ok) 30%, white);
+        --c-warning: var(--color-accent);
+        --c-warning-bg: color-mix(in oklab, var(--color-accent) 14%, white);
+        --c-warning-border: color-mix(in oklab, var(--color-accent) 30%, white);
+        --c-error: var(--danger);
+        --c-error-bg: color-mix(in oklab, var(--danger) 10%, white);
+        --c-error-border: color-mix(in oklab, var(--danger) 30%, white);
+        --c-info: color-mix(in oklab, var(--color-primary) 60%, white);
+        --c-info-bg: color-mix(in oklab, var(--color-primary) 6%, white);
+
+        --brand: var(--color-accent);
+        --brand-dark: var(--color-primary);
+
+        --radius:    8px;
+        --radius-sm: 6px;
+
+        /* Tipografía del ERP (cargada vía Head.astro con isAdmin).
+           Plex Sans para la interfaz, Plex Mono para cifras, IDs y horas. */
+        --font-ui:      "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --font-display: var(--font-ui);
+        --font-serif:   var(--font-ui);
+        --font-mono:    "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        margin: 0; padding: 0;
+        font-family: var(--font-ui);
+        font-size: 13px;
+        color: var(--color-text);
+        background: var(--bg);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a { color: inherit; }
+      button { font: inherit; }
+
+      /* Cifras, IDs, fechas y horas: monoespaciada tabular */
+      .mono, .num, code, kbd, samp {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .num { text-align: right; }
+
+      /* =========================================================
+         SHELL: barra superior oscura + menú lateral + contenido
+         ========================================================= */
+      .erp-shell {
+        position: fixed; top: 0; left: 0; right: 0;
+        height: var(--shell-h);
+        background: var(--shell-dark);
+        color: var(--shell-dark-text);
+        display: flex; align-items: center; gap: 12px;
+        padding: 0 12px;
+        z-index: 30;
+      }
+
+      .shell-nav-toggle {
+        appearance: none; border: 0; background: transparent;
+        width: 32px; height: 32px;
+        display: grid; place-items: center;
+        cursor: pointer; color: var(--shell-dark-muted);
+        border-radius: 6px;
+      }
+      .shell-nav-toggle:hover { background: var(--shell-dark-2); color: var(--shell-dark-text); }
+
+      .shell-product {
+        display: flex; align-items: center; gap: 9px;
+        text-decoration: none;
+      }
+      .shell-product-logo {
+        width: 26px; height: 26px;
+        background: var(--color-accent);
+        color: var(--shell-dark);
+        border-radius: 6px;
+        display: grid; place-items: center;
+      }
+      .shell-product-name {
+        font-weight: 600; font-size: 13px;
+        color: var(--shell-dark-text); line-height: 1;
+      }
+      .shell-product-sub {
+        font-family: var(--font-mono);
+        font-size: 11px; color: var(--shell-dark-muted);
+      }
+      .shell-sep {
+        width: 1px; height: 20px;
+        background: var(--shell-dark-2);
+      }
+      .shell-context {
+        font-size: 12px; color: var(--shell-dark-muted);
+        white-space: nowrap;
+      }
+      @media (max-width: 767px) {
+        .shell-sep, .shell-context { display: none; }
+      }
+
+      .shell-spacer { flex: 1; }
+
+      .shell-actions { display: flex; align-items: center; gap: 4px; }
+
+      .shell-btn {
+        appearance: none; border: 0; background: transparent;
+        width: 32px; height: 32px;
+        display: grid; place-items: center;
+        color: var(--shell-dark-muted); cursor: pointer;
+        border-radius: 6px;
+        text-decoration: none;
+      }
+      .shell-btn:hover { background: var(--shell-dark-2); color: var(--shell-dark-text); }
+
+      .shell-user-btn {
+        display: flex; align-items: center; gap: 8px;
+        background: transparent; border: 0;
+        color: var(--shell-dark-text);
+        padding: 3px 8px 3px 3px; border-radius: 6px;
+        cursor: pointer;
+      }
+      .shell-user-btn:hover { background: var(--shell-dark-2); }
+
+      .shell-avatar {
+        width: 26px; height: 26px; border-radius: 999px;
+        background: color-mix(in oklab, var(--color-primary) 70%, white);
+        color: white;
+        display: grid; place-items: center;
+        font-size: 11px; font-weight: 600;
+      }
+      .shell-user-name {
+        font-size: 12px; font-weight: 500; color: var(--shell-dark-text);
+        max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+
+      .shell-user-dropdown {
+        position: absolute; right: 0; top: calc(100% + 6px);
+        background: var(--paper); border: 1px solid var(--rule);
+        border-radius: var(--radius); min-width: 220px;
+        box-shadow: 0 10px 32px -8px color-mix(in oklab, var(--color-primary) 30%, transparent);
+        padding: 6px; opacity: 0; visibility: hidden;
+        transform: translateY(-4px);
+        transition: opacity .12s, transform .12s, visibility .12s;
+        z-index: 40;
+      }
+      .shell-user-dropdown.open { opacity: 1; visibility: visible; transform: none; }
+
+      .dropdown-user-info {
+        padding: 10px 12px 12px;
+        border-bottom: 1px solid var(--rule);
+        margin-bottom: 4px;
+      }
+      .dropdown-user-name {
+        font-size: 13px; font-weight: 600; color: var(--color-primary);
+      }
+      .dropdown-user-role {
+        font-size: 11px; color: var(--muted); margin-top: 2px;
+      }
+
+      .dropdown-item {
+        display: flex; align-items: center; gap: 10px;
+        padding: 8px 12px; font-size: 13px;
+        color: var(--color-text); text-decoration: none;
+        border-radius: 6px; cursor: pointer;
+        appearance: none; border: 0; background: transparent;
+        width: 100%; text-align: left;
+      }
+      .dropdown-item:hover { background: var(--hover); }
+      .dropdown-item.danger { color: var(--danger); }
+      .dropdown-item.danger:hover { background: color-mix(in oklab, var(--danger) 8%, white); }
+
+      /* ===== NAV ===== */
+      .erp-nav {
+        position: fixed; top: var(--shell-h); left: 0; bottom: 0;
+        width: var(--nav-w);
+        background: var(--paper);
+        border-right: 1px solid var(--rule);
+        display: flex; flex-direction: column;
+        z-index: 20;
+        transition: width .18s ease, transform .2s ease;
+      }
+      body.nav-collapsed .erp-nav { width: var(--nav-w-sm); }
+      body.nav-collapsed .nav-label { display: none; }
+      body.nav-collapsed .nav-section-label { display: none; }
+      body.nav-collapsed .nav-section { padding-top: 8px; padding-bottom: 8px; }
+
+      .nav-scroller { flex: 1; overflow-y: auto; padding: 12px 10px; }
+
+      .nav-section { padding: 6px 0; }
+      .nav-section-label {
+        display: block;
+        font-size: 11px; font-weight: 500;
+        color: var(--muted-2);
+        padding: 4px 10px 6px;
+      }
+
+      .nav-divider {
+        height: 1px; background: var(--rule);
+        margin: 4px 6px;
+      }
+
+      .nav-item {
+        display: flex; align-items: center; gap: 10px;
+        height: 32px; padding: 0 10px;
+        margin: 1px 0;
+        font-size: 13px; font-weight: 500;
+        color: color-mix(in oklab, var(--color-text) 85%, white);
+        text-decoration: none;
+        border-radius: var(--radius-sm);
+        transition: background .12s, color .12s;
+      }
+      .nav-item:hover { background: var(--hover); color: var(--color-text); }
+      .nav-item svg { flex-shrink: 0; color: var(--muted-2); }
+      .nav-item:hover svg { color: var(--color-text); }
+
+      /* Activo: tinte de marca, sin franja lateral */
+      .nav-item.active {
+        background: var(--active-bg);
+        color: var(--color-text);
+        font-weight: 600;
+      }
+      .nav-item.active svg { color: var(--accent-ink); }
+
+      /* Ítems de otro rol: salen ocultos del servidor y el chequeo de sesión
+         decide. Sin esta regla, display:flex de .nav-item les gana a [hidden]. */
+      .erp-nav [hidden] { display: none; }
+
+      /* Grupo plegable (Registros por etapa): se abre solo si la página
+         actual está adentro. */
+      .nav-group-toggle {
+        list-style: none; cursor: pointer; user-select: none;
+      }
+      .nav-group-toggle::-webkit-details-marker { display: none; }
+      .nav-group-caret {
+        margin-left: auto; opacity: .55;
+        transition: transform .15s ease;
+      }
+      .nav-group[open] > .nav-group-toggle .nav-group-caret { transform: rotate(90deg); }
+      .nav-group-items { padding-left: 12px; }
+      .nav-group:has(.nav-item.active) > .nav-group-toggle { color: var(--color-text); }
+
+      .nav-item:focus-visible, .nav-group-toggle:focus-visible {
+        outline: 2px solid var(--color-accent); outline-offset: -2px;
+      }
+
+      @media (min-width: 1024px) {
+        body.nav-collapsed .nav-group-caret { display: none; }
+        body.nav-collapsed .nav-group-items { padding-left: 0; }
+      }
+
+      .nav-footer {
+        border-top: 1px solid var(--rule);
+        padding: 8px 10px;
+      }
+
+      /* Overlay para mobile */
+      .nav-overlay {
+        position: fixed; inset: 0;
+        background: color-mix(in oklab, var(--color-primary) 50%, transparent);
+        opacity: 0; visibility: hidden;
+        transition: opacity .15s, visibility .15s;
+        z-index: 15;
+      }
+      .nav-overlay.visible { opacity: 1; visibility: visible; }
+
+      /* ===== MAIN ===== */
+      .erp-main {
+        padding-top: var(--shell-h);
+        padding-left: var(--nav-w);
+        min-height: 100vh;
+        transition: padding-left .18s ease;
+      }
+      body.nav-collapsed .erp-main { padding-left: var(--nav-w-sm); }
+      body.is-publico .erp-main { padding-left: 0; }
+
+      .erp-content {
+        min-height: calc(100vh - var(--shell-h));
+      }
+
+      /* ===== MOBILE ===== */
+      @media (max-width: 1023px) {
+        .erp-nav {
+          width: 280px;
+          transform: translateX(-100%);
+          box-shadow: 0 10px 40px -10px color-mix(in oklab, var(--color-primary) 40%, transparent);
+        }
+        .erp-nav.open { transform: translateX(0); }
+        .erp-main { padding-left: 0; }
+        .shell-user-name { display: none; }
+        body.nav-collapsed .erp-nav { width: 280px; }
+        body.nav-collapsed .nav-label { display: inline; }
+        body.nav-collapsed .nav-section-label { display: block; }
+
+        /* El menú es un cajón táctil: ítems de 44 px (WCAG 2.5.5). */
+        .nav-item { height: auto; min-height: 44px; }
+        .shell-nav-toggle, .shell-btn { width: 44px; height: 44px; }
+        .shell-user-btn { min-height: 44px; }
+      }
+
+      /* ===== CELULAR ===== */
+      @media (max-width: 767px) {
+        /* Botones y controles con área táctil de 44 px. */
+        .btn, .btn-sm, .seg > button, .chip { min-height: 44px; }
+
+        /* iOS amplía la página al enfocar un campo con letra menor a 16 px.
+           !important a propósito: cada página fija el tamaño de sus campos y
+           esta corrección tiene que ganarles a todas en el celular. */
+        input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+        select,
+        textarea { font-size: 16px !important; }
+      }
+
+      /* Enlace para saltar el menú con teclado (la base está en styles.css). */
+      .skip-link {
+        background: var(--shell-dark); color: var(--shell-dark-text);
+        font-size: 13px;
+      }
+      .skip-link:focus { outline-color: var(--color-accent); }
+      .erp-main:focus { outline: none; }
+
+      /* ===== UTILIDADES COMPARTIDAS ===== */
+      .card, .panel {
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius);
+        overflow: hidden;
+        box-shadow: var(--card-shadow);
+      }
+      .card-header, .panel-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--rule);
+        display: flex; align-items: center; justify-content: space-between;
+        flex-wrap: wrap; gap: 12px;
+      }
+      .card-title, .panel-title {
+        font-size: 13px; font-weight: 600; color: var(--color-text);
+        margin: 0;
+      }
+      .card-subtitle {
+        font-size: 12px; color: var(--muted); margin-top: 2px;
+      }
+      .card-action {
+        font-size: 12px; color: var(--accent-ink);
+        text-decoration: none; font-weight: 500;
+      }
+      .card-action:hover { text-decoration: underline; }
+
+      .btn {
+        appearance: none; cursor: pointer;
+        font: inherit; font-size: 13px; font-weight: 500;
+        height: 32px; padding: 0 12px; border-radius: var(--radius-sm);
+        border: 1px solid var(--rule-2); background: var(--paper); color: var(--color-text);
+        display: inline-flex; align-items: center; gap: 6px;
+        text-decoration: none; white-space: nowrap;
+      }
+      .btn:hover { background: var(--hover); }
+      .btn:disabled { opacity: .5; cursor: default; }
+      .btn-primary { background: var(--shell-dark); color: var(--shell-dark-text); border-color: var(--shell-dark); }
+      .btn-primary:hover { background: var(--color-primary); }
+      .btn-secondary { background: var(--paper); }
+      .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+
+      /* Control segmentado (periodo, métrica, densidad) */
+      .seg {
+        display: inline-flex; overflow-x: auto; max-width: 100%;
+        border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+        background: var(--paper);
+      }
+      .seg > button {
+        appearance: none; border: 0; border-right: 1px solid var(--rule);
+        background: transparent; color: var(--muted);
+        font: inherit; font-size: 12px; font-weight: 500;
+        height: 30px; padding: 0 11px; cursor: pointer;
+        white-space: nowrap; flex-shrink: 0;
+      }
+      .seg > button:last-child { border-right: 0; }
+      .seg > button:hover { color: var(--color-text); background: var(--hover); }
+      .seg > button[aria-pressed="true"], .seg > button.active {
+        background: var(--shell-dark); color: var(--shell-dark-text);
+      }
+
+      /* Chip de filtro: "Canal: Todos" */
+      .chip {
+        appearance: none; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        height: 30px; padding: 0 10px;
+        border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+        background: var(--paper); color: var(--muted);
+        font: inherit; font-size: 12px;
+      }
+      .chip b, .chip strong { color: var(--color-text); font-weight: 600; }
+      .chip:hover { background: var(--hover); }
+
+      /* Estado: punto de color + texto */
+      .status {
+        display: inline-flex; align-items: center; gap: 7px;
+        white-space: nowrap;
+      }
+      .status::before {
+        content: ""; width: 7px; height: 7px; border-radius: 50%;
+        background: var(--st-neutral); flex-shrink: 0;
+      }
+      .status--paid::before, .status--ok::before         { background: var(--st-paid); }
+      .status--confirmed::before, .status--info::before  { background: var(--st-confirmed); }
+      .status--pending::before, .status--warn::before    { background: var(--st-pending); }
+      .status--cancelled::before, .status--error::before { background: var(--st-cancelled); }
+
+      .count {
+        font-family: var(--font-mono);
+        font-size: 11px; color: var(--muted);
+        background: var(--hover); border-radius: 4px;
+        padding: 1px 6px;
+      }
+
+      .badge {
+        display: inline-flex; align-items: center;
+        font-size: 11px; font-weight: 600;
+        padding: 2px 8px; border-radius: 4px;
+      }
+      .badge-success { background: var(--c-success-bg); color: var(--c-success); }
+      .badge-warning { background: var(--c-warning-bg); color: var(--accent-ink); }
+      .badge-error   { background: var(--c-error-bg);   color: var(--c-error); }
+      .badge-info    { background: var(--c-info-bg);    color: var(--c-info); }
+      .badge-neutral { background: var(--hover);        color: var(--muted); }
+      .badge-brand   { background: var(--active-bg);    color: var(--color-primary); }
+
+      .erp-table {
+        width: 100%; border-collapse: collapse; font-size: 13px;
+      }
+      .erp-table thead th {
+        text-align: left; white-space: nowrap;
+        font-size: 12px; font-weight: 500;
+        color: var(--muted);
+        height: 34px; padding: 0 14px;
+        background: var(--subtle);
+        border-bottom: 1px solid var(--rule);
+      }
+      .erp-table tbody td {
+        height: 40px; padding: 6px 14px;
+        border-bottom: 1px solid color-mix(in oklab, var(--rule) 70%, white);
+        color: var(--color-text);
+        font-variant-numeric: tabular-nums;
+      }
+      .erp-table tbody tr:last-child td { border-bottom: 0; }
+      .erp-table tbody tr:hover td { background: var(--hover); }
+      .erp-table th.num, .erp-table td.num { text-align: right; }
+      /* IDs, fechas y cifras no se parten: si no caben, la tabla desplaza. */
+      .erp-table td.num, .erp-table td.mono, .erp-table td code { white-space: nowrap; }
+      .erp-table tfoot td {
+        height: 40px; padding: 0 14px;
+        background: var(--subtle); font-weight: 600;
+        border-top: 1px solid var(--rule);
+      }
+
+      .empty-state {
+        text-align: center; color: var(--muted);
+        padding: 32px 16px; font-size: 13px;
+      }
+
+      .skeleton {
+        display: inline-block;
+        background: linear-gradient(90deg,
+          color-mix(in oklab, var(--color-primary) 6%,  white) 0%,
+          color-mix(in oklab, var(--color-primary) 12%, white) 50%,
+          color-mix(in oklab, var(--color-primary) 6%,  white) 100%);
+        background-size: 200% 100%;
+        animation: shimmer 1.4s linear infinite;
+        border-radius: 4px; height: 14px;
+      }
+      @keyframes shimmer {
+        from { background-position: 200% 0; }
+        to   { background-position: -200% 0; }
+      }
+
+      /* =========================================================
+         ENCABEZADO DE PÁGINA + CUERPO. El encabezado vive sobre el
+         fondo (sin banda blanca) y se alinea con .erp-body. Las
+         páginas que definen su propio .page-header scoped lo
+         sobreescriben por mayor especificidad.
+         ========================================================= */
+      .page-header {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 20px 24px 0;
+      }
+      .page-header-top {
+        display: flex; align-items: flex-end; justify-content: space-between;
+        gap: 16px; flex-wrap: wrap;
+      }
+      .page-breadcrumb {
+        font-size: 12px; color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .page-breadcrumb a { color: var(--muted); text-decoration: none; }
+      .page-breadcrumb a:hover { color: var(--color-text); text-decoration: underline; }
+      .page-title {
+        font-family: var(--font-ui);
+        font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
+        color: var(--color-text); margin: 0; line-height: 1.2;
+      }
+      .page-subtitle, .page-meta {
+        font-size: 12px; color: var(--muted); margin-top: 6px;
+      }
+      .page-meta { font-family: var(--font-mono); }
+      .page-header-actions {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      }
+
+      .erp-body {
+        padding: 16px 24px 40px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      @media (max-width: 640px) {
+        .page-header { padding: 16px 16px 0; }
+        .erp-body { padding: 12px 16px 32px; }
+      }
+
+      /* ===== FRANJA DE INDICADORES =====
+         Un solo bloque dividido por líneas finas, en vez de tarjetas
+         sueltas. Los separadores son sombras internas que el contenedor
+         recorta en el borde, así funciona con cualquier número de celdas. */
+      .kpi-grid, .kpi-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      /* .kpi-tile.brand: styles.css trae un .brand flex del sitio público. */
+      .kpi-tile, .kpi-tile.brand {
+        display: block;
+        font-weight: inherit;
+        color: inherit;
+        background: var(--paper);
+        padding: 14px 16px 12px;
+        box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule);
+        min-width: 0;
+      }
+      .kpi-label {
+        font-size: 12px; font-weight: 400;
+        color: var(--muted); margin-bottom: 6px;
+      }
+      .kpi-value {
+        font-family: var(--font-mono);
+        font-size: 22px; font-weight: 500; letter-spacing: -0.02em;
+        color: var(--color-text); line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .kpi-sub {
+        font-size: 12px; color: var(--muted); margin-top: 6px;
+      }
+      @media (max-width: 479px) {
+        .kpi-tile { padding: 12px; }
+        .kpi-value { font-size: 17px; }
+      }
+
+      /* ===== BARRA DE FILTROS =====
+         Una fila compacta encima de la tabla: campos con etiqueta corta
+         arriba y acciones al final. <label class="ff"><span>..</span><input></label> */
+      .filter-bar {
+        display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px;
+        padding: 10px 12px;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius);
+      }
+      .filter-bar .ff {
+        display: flex; flex-direction: column; gap: 4px;
+        flex: 1 1 140px; min-width: 0;
+        font-size: 12px; color: var(--muted);
+      }
+      .filter-bar .ff--grow { flex: 2 1 220px; }
+      .filter-bar .ff input,
+      .filter-bar .ff select {
+        width: 100%; height: 32px; padding: 0 8px;
+        border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+        background: var(--paper); color: var(--color-text);
+        font: inherit; font-size: 13px;
+        box-shadow: none;
+      }
+      .filter-bar-actions { display: flex; gap: 8px; margin-left: auto; }
+      @media (min-width: 1024px) {
+        .filter-bar .ff { flex: 0 1 160px; }
+        .filter-bar .ff--grow { flex: 1 1 240px; }
+      }
+
+      /* ===== Tabla con scroll horizontal en mobile ===== */
+      .table-wrapper { width: 100%; overflow-x: auto; }
+
+      /* =========================================================
+         FORMULARIOS Y UTILIDADES - Re-skin Claude Design
+         (heredan páginas migradas: harvest, cupping, packaging, etc.)
+         ========================================================= */
+
+      /* Wrapper de página por defecto para páginas legacy */
+      .erp-content > form,
+      .erp-content > .page-wrap,
+      .erp-content > .harvest,
+      .erp-content > .packaging,
+      .erp-content > .cupping,
+      .erp-content > .etiquetas,
+      .erp-content > .mi-finca,
+      .erp-content > .inventory-storage,
+      .erp-content > .send-roasting,
+      .erp-content > .roast-retrieval,
+      .erp-content > .roasted-storage,
+      .erp-content > .lotes-entregados,
+      .erp-content > .pages {
+        padding: 24px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      @media (max-width: 640px) {
+        .erp-content > form,
+        .erp-content > .page-wrap,
+        .erp-content > .harvest,
+        .erp-content > .packaging,
+        .erp-content > .cupping,
+        .erp-content > .etiquetas,
+        .erp-content > .mi-finca,
+        .erp-content > .inventory-storage,
+        .erp-content > .send-roasting,
+        .erp-content > .roast-retrieval,
+        .erp-content > .roasted-storage,
+        .erp-content > .lotes-entregados,
+        .erp-content > .pages { padding: 16px; }
+      }
+
+      /* Headings genéricos en páginas legacy */
+      .erp-content h1 {
+        font-family: var(--font-display);
+        font-size: 26px; font-weight: 700; letter-spacing: -0.005em;
+        color: var(--color-primary); margin: 0 0 4px; line-height: 1.15;
+      }
+      .erp-content h2 {
+        font-family: var(--font-display);
+        font-size: 19px; font-weight: 700; letter-spacing: -0.005em;
+        color: var(--color-primary); margin: 20px 0 12px;
+      }
+      /* Los títulos del sistema nuevo ganan a los genéricos de páginas legacy */
+      .erp-content .page-title {
+        font-family: var(--font-ui);
+        font-size: 22px; font-weight: 600; letter-spacing: -0.01em;
+        color: var(--color-text); margin: 0; line-height: 1.2;
+      }
+      .erp-content .panel-title, .erp-content .card-title {
+        font-family: var(--font-ui);
+        font-size: 13px; font-weight: 600; letter-spacing: 0;
+        color: var(--color-text); margin: 0; line-height: 1.3;
+      }
+      .erp-content h3 {
+        font-family: var(--font-serif);
+        font-size: 15px; font-weight: 600; color: var(--color-primary);
+        margin: 16px 0 10px;
+      }
+
+      /* Form group */
+      .form-group {
+        display: grid; gap: 6px; margin-bottom: 16px;
+      }
+      .form-group > label,
+      .form-group > .form-label {
+        font-size: 12px; font-weight: 600;
+        color: var(--color-primary);
+        text-transform: uppercase; letter-spacing: 0.06em;
+        display: flex; align-items: center; gap: 4px;
+      }
+      .form-group input[type="text"],
+      .form-group input[type="number"],
+      .form-group input[type="email"],
+      .form-group input[type="date"],
+      .form-group input[type="time"],
+      .form-group input[type="datetime-local"],
+      .form-group input[type="tel"],
+      .form-group input[type="url"],
+      .form-group input[type="password"],
+      .form-group input[type="search"],
+      .form-group select,
+      .form-group textarea,
+      input[type="text"]:not([class]),
+      input[type="number"]:not([class]),
+      input[type="email"]:not([class]),
+      input[type="date"]:not([class]),
+      input[type="tel"]:not([class]),
+      input[type="search"]:not([class]),
+      select:not([class]),
+      textarea:not([class]) {
+        appearance: none;
+        font: inherit; font-size: 14px;
+        padding: 9px 12px;
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-sm);
+        background: var(--paper);
+        color: var(--color-text);
+        width: 100%;
+        transition: border-color .12s, box-shadow .12s;
+      }
+      .form-group input:focus,
+      .form-group select:focus,
+      .form-group textarea:focus,
+      input:focus, select:focus, textarea:focus {
+        outline: none;
+        border-color: var(--color-accent);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 18%, transparent);
+      }
+      .form-group textarea { min-height: 80px; resize: vertical; }
+
+      .form-hint {
+        font-size: 11.5px; color: var(--muted);
+      }
+      .required {
+        color: var(--danger); margin-left: 2px; font-weight: 600;
+      }
+
+      .form-grid {
+        display: grid; gap: 14px;
+        grid-template-columns: 1fr;
+      }
+      @media (min-width: 720px) {
+        .form-grid { grid-template-columns: 1fr 1fr; }
+      }
+      .form-group--wide,
+      .form-grid .wide { grid-column: 1 / -1; }
+
+      .form-section {
+        margin: 20px 0 12px;
+      }
+      .form-section > h3,
+      .form-section > .form-section-title {
+        font-size: 12px; font-weight: 600; color: var(--color-primary);
+        text-transform: uppercase; letter-spacing: 0.08em;
+        margin: 0 0 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .form-actions {
+        display: flex; gap: 8px; flex-wrap: wrap;
+        margin-top: 20px;
+        padding-top: 16px; border-top: 1px solid var(--rule);
+      }
+
+      /* Radio & checkbox - estilo card */
+      .radio-group, .checkbox-group {
+        display: grid; gap: 6px;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      }
+      .radio-item, .checkbox-item {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 14px;
+        border: 1px solid var(--rule); border-radius: var(--radius-sm);
+        background: var(--paper);
+        cursor: pointer;
+        transition: border-color .12s, background .12s;
+        font-size: 13px;
+      }
+      .radio-item:hover, .checkbox-item:hover {
+        border-color: var(--rule-2); background: var(--hover);
+      }
+      .radio-item input, .checkbox-item input {
+        accent-color: var(--color-accent);
+        width: auto;
+      }
+      .radio-item:has(input:checked),
+      .checkbox-item:has(input:checked) {
+        background: var(--active-bg);
+        border-color: var(--color-accent);
+        color: var(--color-primary);
+        font-weight: 500;
+      }
+
+      /* Botones - variantes adicionales */
+      .btn-save { background: var(--color-accent); color: var(--color-primary); border-color: var(--color-accent); font-weight: 600; }
+      .btn-save:hover { background: color-mix(in oklab, var(--color-accent) 90%, black); border-color: color-mix(in oklab, var(--color-accent) 90%, black); }
+      .btn-preview { background: var(--paper); color: var(--color-primary); border-color: var(--color-primary); }
+      .btn-preview:hover { background: var(--hover); }
+      .btn-danger { background: var(--danger); color: white; border-color: var(--danger); }
+      .btn-danger:hover { background: color-mix(in oklab, var(--danger) 88%, black); }
+
+      /* Detail grids (cupping, harvest detail, etc.) */
+      .detail-grid {
+        display: grid; gap: 12px 20px;
+        grid-template-columns: repeat(2, 1fr);
+      }
+      @media (min-width: 700px) {
+        .detail-grid { grid-template-columns: repeat(4, 1fr); }
+      }
+      .detail-item dt, .detail-label {
+        font-size: 11px; color: var(--muted);
+        text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+      }
+      .detail-item dd, .detail-value {
+        margin: 2px 0 0; font-weight: 600; color: var(--color-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Alerts */
+      .alert {
+        padding: 12px 14px; border-radius: var(--radius-sm);
+        display: flex; gap: 10px; align-items: flex-start;
+        font-size: 13.5px; margin: 12px 0;
+      }
+      .alert--error {
+        background: color-mix(in oklab, var(--danger) 8%, white);
+        border: 1px solid color-mix(in oklab, var(--danger) 30%, white);
+        color: var(--danger);
+      }
+      .alert--success {
+        background: color-mix(in oklab, var(--ok) 8%, white);
+        border: 1px solid color-mix(in oklab, var(--ok) 30%, white);
+        color: var(--ok);
+      }
+      .alert--info {
+        background: color-mix(in oklab, var(--color-primary) 5%, white);
+        border: 1px solid var(--rule);
+        color: var(--color-primary);
+      }
+      .info-box, .error-box {
+        padding: 12px 14px; border-radius: var(--radius-sm);
+        font-size: 13px; margin: 12px 0;
+      }
+      .info-box {
+        background: color-mix(in oklab, var(--color-accent) 10%, white);
+        border: 1px solid color-mix(in oklab, var(--color-accent) 30%, white);
+      }
+      .error-box {
+        background: color-mix(in oklab, var(--danger) 8%, white);
+        border: 1px solid color-mix(in oklab, var(--danger) 25%, white);
+        color: var(--danger);
+      }
+
+      /* Badges */
+      .badge-approved { background: color-mix(in oklab, var(--ok) 14%, white); color: var(--ok); padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+      .badge-rejected { background: color-mix(in oklab, var(--danger) 12%, white); color: var(--danger); padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+      .passed { color: var(--ok); }
+
+      /* Modal */
+      .modal {
+        position: fixed; inset: 0; z-index: 50;
+        background: color-mix(in oklab, var(--color-primary) 50%, transparent);
+        display: grid; place-items: center; padding: 16px;
+      }
+      .modal-content {
+        background: var(--paper); border-radius: var(--radius);
+        max-width: 540px; width: 100%; max-height: 90vh; overflow: auto;
+        box-shadow: 0 20px 60px -16px color-mix(in oklab, var(--color-primary) 50%, transparent);
+        border: 1px solid var(--rule);
+      }
+      .modal-header {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--rule);
+        display: flex; justify-content: space-between; align-items: center;
+      }
+      .modal-title {
+        font-size: 15px; font-weight: 600; color: var(--color-primary); margin: 0;
+      }
+      .modal-body { padding: 20px; }
+      .modal-actions {
+        padding: 12px 20px;
+        border-top: 1px solid var(--rule);
+        display: flex; gap: 8px; justify-content: flex-end;
+      }
+
+      /* Spinner */
+      .loading-spinner {
+        display: inline-block;
+        width: 18px; height: 18px;
+        border: 2px solid var(--rule);
+        border-top-color: var(--color-accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      /* Action buttons row */
+      .action-buttons {
+        display: flex; gap: 8px; flex-wrap: wrap;
+        margin: 16px 0;
+      }
+
+      /* Conditions list (harvest, etc.) */
+      .conditions-list {
+        display: grid; gap: 8px;
+      }
+      .condition-item {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 14px;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-sm);
+        font-size: 13px;
+      }
+
+      /* History items (cupping, etc.) */
+      .history-item {
+        background: var(--paper); border: 1px solid var(--rule);
+        border-radius: var(--radius); padding: 14px 16px;
+        margin-bottom: 10px;
+      }
+      .history-item-header {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; margin-bottom: 8px;
+      }
+      .history-lot {
+        font-size: 14px; font-weight: 600; color: var(--color-primary);
+        font-family: ui-monospace, Menlo, monospace;
+      }
+      .history-meta { font-size: 12px; color: var(--muted); }
+      .history-score {
+        font-size: 18px; font-weight: 700; color: var(--color-accent);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Notes content */
+      .notes-content {
+        background: color-mix(in oklab, var(--color-primary) 3%, white);
+        padding: 12px 14px; border-radius: var(--radius-sm);
+        font-size: 13px; line-height: 1.5; color: var(--color-text);
+        white-space: pre-wrap;
+      }
+
+      /* Header con badge (algunas páginas) */
+      .header-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 11px; font-weight: 600;
+        padding: 3px 10px; border-radius: 999px;
+        background: var(--active-bg); color: var(--color-primary);
+      }
+
+      /* Cover preview (etiquetas) */
+      .cover-preview {
+        background: var(--paper); border: 1px solid var(--rule);
+        border-radius: var(--radius); padding: 12px;
+        max-width: 400px;
+      }
+
+      /* mi-finca específico */
+      .mf-page { padding: 24px; max-width: 1100px; margin: 0 auto; }
+      .mf-header {
+        display: flex; justify-content: space-between; align-items: flex-end;
+        gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+      }
+      .mf-view-btn {
+        appearance: none; border: 1px solid var(--rule);
+        background: var(--paper); color: var(--color-text);
+        padding: 6px 12px; border-radius: 8px; cursor: pointer;
+        font-size: 12.5px; font-weight: 500;
+      }
+      .mf-view-btn:hover { background: var(--hover); border-color: var(--rule-2); }
+      .mf-view-btn.active { background: var(--color-primary); color: white; border-color: var(--color-primary); }
+
+      /* ===== Scrollbars sutiles ===== */
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb {
+        background: color-mix(in oklab, var(--color-primary) 18%, white);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: color-mix(in oklab, var(--color-primary) 30%, white);
+      }</style><style data-vite-dev-id="/home/mike/dev/work/github.com/dobleyo/src/styles/materiales.css">/*
+ * Material Management (/admin/inventario, /movimientos, /traslados, /perdidas).
+ *
+ * Global y acotado a .mm: buena parte del contenido se pinta con innerHTML y
+ * los estilos scoped de Astro no le llegan (AGENTS.md 3.12). Solo tokens del
+ * panel; sin hex, sin franjas laterales de color.
+ */
+
+/* minmax(0, 1fr): sin esto la grilla se ensancha con la tabla más ancha y la
+   página entera se desborda en el celular, en vez de desplazar la tabla. */
+.mm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.mm > * { min-width: 0; }
+.mm[hidden], .mm [hidden] { display: none !important; }
+
+.mm .mono { font-family: var(--font-mono); font-size: 12.5px; }
+.mm .mm-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mm .mm-muted { color: var(--muted); }
+
+/* ── Barra con el control segmentado ───────────────────────────────── */
+.mm .mm-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 12px;
+}
+/* En el celular el control ocupa todo el ancho y cada opción puede ir en dos
+   renglones: con desplazamiento horizontal la última opción quedaba cortada. */
+.mm .seg.mm-seg-fill {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.mm .seg.mm-seg-fill > button {
+  white-space: normal; height: auto; min-height: 44px;
+  padding: 6px 8px; line-height: 1.25; text-align: center;
+}
+@media (min-width: 768px) {
+  .mm .seg.mm-seg-fill { display: inline-flex; width: auto; }
+  .mm .seg.mm-seg-fill > button { white-space: nowrap; height: 30px; min-height: 0; padding: 0 11px; }
+}
+.mm .seg .count { margin-left: 6px; }
+.mm .seg > button[aria-pressed="true"] .count {
+  background: color-mix(in oklab, var(--shell-dark-text) 18%, transparent);
+  color: var(--shell-dark-text);
+}
+
+/* ── Tablas ─────────────────────────────────────────────────────────── */
+.mm .panel { overflow: visible; }
+/* position: relative hace del contenedor el bloque de referencia de los textos
+   .sr-only (posición absoluta) de las celdas: sin eso escapan del recorte del
+   desplazamiento horizontal y ensanchan toda la página en el celular. */
+.mm .table-wrapper { position: relative; }
+.mm .panel > .table-wrapper { border-radius: 0 0 var(--radius) var(--radius); }
+.mm .erp-table td { vertical-align: top; }
+/* Una línea por dato: la tabla se desplaza de lado en vez de partir códigos
+   como GREEN-A-01 en dos renglones. Solo las notas y motivos se reparten. */
+.mm .erp-table th, .mm .erp-table td { white-space: nowrap; }
+.mm .erp-table td.mm-wrap { white-space: normal; min-width: 180px; max-width: 320px; }
+.mm .erp-table td.empty-state { white-space: normal; }
+.mm .erp-table td.num { padding-top: 9px; }
+.mm .erp-table .mm-actions {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;
+}
+.mm .erp-table tr.mm-variant td { background: var(--subtle); }
+.mm .erp-table tr.mm-variant td:first-child { padding-left: 32px; }
+.mm .erp-table a.mm-link {
+  color: inherit; text-decoration: underline;
+  text-decoration-color: var(--rule-2); text-underline-offset: 3px;
+}
+.mm .erp-table a.mm-link:hover { text-decoration-color: currentColor; }
+
+.mm .panel-header .card-subtitle { margin-top: 2px; }
+.mm .mm-panel-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px; color: var(--muted);
+}
+
+/* ── Paginación ─────────────────────────────────────────────────────── */
+.mm .mm-pager { display: flex; gap: 8px; align-items: center; }
+
+/* ── Formularios (Traslados, Pérdidas y averías) ───────────────────── */
+.mm .mm-form { padding: 16px; }
+.mm .mm-form-grid {
+  display: grid; gap: 0 16px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) {
+  .mm .mm-form-grid { grid-template-columns: 1fr 1fr; }
+  .mm .mm-form-grid .mm-span { grid-column: 1 / -1; }
+}
+.mm .form-group { margin-bottom: 14px; }
+.mm .form-group > label { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.mm .mm-qty { display: flex; gap: 8px; align-items: stretch; }
+.mm .mm-qty input { flex: 1 1 auto; min-width: 0; }
+
+/* Las flechas de <select> las quita .form-group (appearance: none). */
+.mm .mm-select { position: relative; display: block; }
+.mm .mm-select select { padding-right: 34px; }
+.mm .mm-select::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.mm .mm-field-error {
+  font-size: 12px; color: var(--danger);
+}
+.mm [aria-invalid="true"] { border-color: var(--danger) !important; }
+
+.mm .mm-form-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* ── Avisos dentro de la página (sin alert() del navegador) ─────────── */
+.mm .mm-alert {
+  display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  background: var(--c-info-bg); color: var(--color-text);
+}
+.mm .mm-alert--ok { background: var(--c-success-bg); }
+.mm .mm-alert--error { background: var(--c-error-bg); }
+.mm .mm-alert--warn { background: var(--c-warning-bg); }
+.mm .mm-alert strong { font-weight: 600; }
+
+/* Resumen antes de confirmar una baja */
+.mm .mm-confirm {
+  margin-top: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--c-error-bg);
+  display: grid; gap: 10px;
+}
+.mm .mm-confirm p { margin: 0; font-size: 13px; line-height: 1.5; }
+.mm .mm-confirm dl {
+  margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px;
+}
+.mm .mm-confirm dt { color: var(--muted); }
+.mm .mm-confirm dd { margin: 0; font-weight: 500; }
+
+/* ── Colores forzados (alto contraste de Windows) ───────────────────── */
+@media (forced-colors: active) {
+  .mm .mm-alert, .mm .mm-confirm { border: 1px solid CanvasText; }
+  .mm .erp-table tr.mm-variant td { background: Canvas; }
+  .mm .mm-select::after { border-color: CanvasText; }
+}
+</style><script type="module" src="/@vite/client"></script><script type="module" src="/@id/astro/runtime/client/dev-toolbar/entrypoint.js"></script><script>window.__astro_dev_toolbar__ = {"root":"/home/mike/dev/work/github.com/dobleyo/","version":"7.4.5","debugInfo":"Astro                    v7.4.5\nNode                     v24.18.0\nSystem                   Linux (x64)\nPackage Manager          npm\nOutput                   static\nAdapter                  @astrojs/vercel\nIntegrations             @astrojs/vercel\n                         @astrojs/react\n                         astro:copy-vercel-output"}</script><script type="module" src="/node_modules/@fontsource-variable/fraunces/wght.css"></script><script type="module" src="/node_modules/@fontsource-variable/inter/wght.css"></script><script type="module" src="/node_modules/astro/components/ClientRouter.astro?astro&type=style&index=0&lang.css"></script><script type="module" src="/src/layouts/AdminLayout.astro?astro&type=style&index=0&lang.css"></script><script type="module" src="/src/styles/materiales.css"></script></head> <body data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1069:50">   <a class="skip-link" href="#contenido" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1095:44">Saltar al contenido</a>  <header class="erp-shell" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1098:31"> <button type="button" class="shell-nav-toggle" id="navToggle" aria-label="Menú" aria-controls="erpNav" aria-expanded="false" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1099:132"> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1100:108"> <line x1="3" y1="6" x2="21" y2="6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1101:12"></line><line x1="3" y1="12" x2="21" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1101:48"></line><line x1="3" y1="18" x2="21" y2="18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1101:86"></line> </svg> </button> <a href="/admin" class="shell-product" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1105:46"> <span class="shell-product-logo" aria-hidden="true" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1106:61"> <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1107:112"> <path d="M17 8h1a4 4 0 1 1 0 8h-1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1108:14"></path> <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1109:14"></path> </svg> </span> <span class="shell-product-name" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1112:42">DobleYo</span> <span class="shell-product-sub" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1113:41">ERP</span> </a> <span class="shell-sep" aria-hidden="true" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1115:8"></span> <span class="shell-context" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1116:35">DobleYo Café S.A.S.</span> <div class="shell-spacer" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1118:8"></div> <div class="shell-actions" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1120:34"> <a href="/" target="_blank" class="shell-btn" title="Ver tienda" aria-label="Ver tienda" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1121:98"> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1122:110"> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1123:14"></path> <polyline points="15 3 21 3 21 9" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1124:14"></polyline><line x1="10" y1="14" x2="21" y2="3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1124:49"></line> </svg> </a> <div style="position:relative" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1128:40"> <button type="button" class="shell-user-btn" id="userMenuBtn" aria-label="Menú de usuario" aria-controls="userDropdown" aria-expanded="false" aria-haspopup="true" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1129:174"> <div class="shell-avatar" id="shellAvatar" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1130:56">-</div> <span class="shell-user-name" id="shellUserName" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1131:62">Usuario</span> <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="opacity:.5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1132:133"> <polyline points="6 9 12 15 18 9" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1133:16"></polyline> </svg> </button> <div class="shell-user-dropdown" id="userDropdown" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1136:62"> <div class="dropdown-user-info" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1137:45"> <div class="dropdown-user-name" id="dropdownUserName" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1138:69">-</div> <div class="dropdown-user-role" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1139:47">Administrador</div> </div> <a href="/admin/perfil" class="dropdown-item" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1141:59"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1142:114"> <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1143:18"></path> <circle cx="12" cy="7" r="4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1144:18"></circle> </svg>
+Mi Perfil
+</a> <button class="dropdown-item danger" id="logoutBtn" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1148:65"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1149:114"> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1150:18"></path> <polyline points="16 17 21 12 16 7" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1151:18"></polyline><line x1="21" y1="12" x2="9" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1151:55"></line> </svg>
+Cerrar sesión
+</button> </div> </div> </div> </header>  <div class="nav-overlay" id="navOverlay" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1161:6"></div>  <nav class="erp-nav" id="erpNav" aria-label="Navegación del panel" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1164:72"> <div class="nav-scroller" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1165:33"> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1167:34"> <a href="/admin" class="nav-item" data-section="dashboard" data-roles="admin,caficultor" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1168:100"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1169:131"> <rect x="3" y="3" width="7" height="7" rx="1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1170:16"></rect><rect x="14" y="3" width="7" height="7" rx="1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1170:63"></rect> <rect x="14" y="14" width="7" height="7" rx="1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1171:16"></rect><rect x="3" y="14" width="7" height="7" rx="1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1171:65"></rect> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1173:37">Resumen</span> </a> </div> <div class="nav-divider" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1176:10"></div> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1178:34"> <span class="nav-section-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1179:43">Ventas</span> <a href="/admin/pedidos" class="nav-item" data-section="pedidos" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1180:95"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1181:131"> <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1182:16"></path> <line x1="3" y1="6" x2="21" y2="6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1183:16"></line><path d="M16 10a4 4 0 0 1-8 0" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1183:52"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1185:37">Pedidos</span> </a> <a href="/admin/envios" class="nav-item" data-section="envios" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1187:93"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1188:131"> <rect x="1" y="7" width="15" height="10" rx="1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1189:16"></rect><path d="M16 10h3l3 3v4h-6z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1189:65"></path> <circle cx="6" cy="19" r="1.6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1190:16"></circle><circle cx="17.5" cy="19" r="1.6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1190:48"></circle> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1192:37">Envíos</span> </a> <a href="/admin/venta" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1194:70"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1195:131"> <path d="M6 2h12v20l-3-2-3 2-3-2-3 2z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1196:16"></path><path d="M9 7h6M9 11h6M9 15h4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1196:56"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1198:37">Registrar venta externa</span> </a> <a href="/admin/mercadolibre" class="nav-item" data-section="mercadolibre" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1200:105"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1201:131"> <rect x="3" y="3" width="18" height="18" rx="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1202:16"></rect><line x1="3" y1="9" x2="21" y2="9" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1202:65"></line><line x1="9" y1="21" x2="9" y2="9" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1202:101"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1204:37">MercadoLibre</span> </a> <a href="/admin/ventas" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1206:71"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1207:131"> <line x1="12" y1="1" x2="12" y2="23" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1208:16"></line> <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1209:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1211:37">Ventas en MercadoLibre</span> </a> <a href="/admin/sales-map" class="nav-item" data-section="sales-map" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1213:99"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1214:131"> <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1215:16"></polygon> <line x1="9" y1="3" x2="9" y2="18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1216:16"></line><line x1="15" y1="6" x2="15" y2="21" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1216:52"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1218:37">Mapa de ventas</span> </a> </div> <div class="nav-divider" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1221:10"></div> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1223:34"> <span class="nav-section-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1224:43">Producción</span> <a href="/admin/produccion" class="nav-item" data-section="produccion" data-roles="admin,caficultor" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1225:112"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1226:131"> <circle cx="5" cy="6" r="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1227:16"></circle><circle cx="12" cy="12" r="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1227:45"></circle><circle cx="19" cy="18" r="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1227:76"></circle> <path d="M6.5 7.5l4 3M13.5 13.5l4 3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1228:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1230:37">Qué sigue</span> </a> <a href="/admin/registrar" class="nav-item" data-roles="admin,caficultor" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1232:85"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1233:131"> <rect x="6" y="2.5" width="12" height="19" rx="2.5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1234:16"></rect><path d="M10.5 18h3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1234:69"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1236:37">Registro en el celular</span> </a> <a href="/admin/cupping" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1238:72"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1239:131"> <path d="M17 8h1a4 4 0 1 1 0 8h-1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1240:16"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1240:52"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1242:37">Catación</span> </a> <a href="/admin/etiquetas" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1244:74"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1245:131"> <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1246:16"></path> <line x1="7" y1="7" x2="7.01" y2="7" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1247:16"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1249:37">Etiquetas</span> </a> <a href="/admin/estadisticas" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1251:77"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1252:131"> <line x1="18" y1="20" x2="18" y2="10" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1253:16"></line><line x1="12" y1="20" x2="12" y2="4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1253:55"></line> <line x1="6" y1="20" x2="6" y2="14" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1254:16"></line><line x1="2" y1="20" x2="22" y2="20" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1254:53"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1256:37">Estadísticas</span> </a> <a href="/admin/python" class="nav-item" data-section="python" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1258:93"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1259:131"> <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1260:16"></polyline><polyline points="17 6 23 6 23 12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1260:65"></polyline> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1262:37">Análisis de demanda</span> </a> <a href="/admin/demanda" class="nav-item" data-section="demanda" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1264:95"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1265:131"> <path d="M3 3v18h18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1266:16"></path><path d="M7 14l4-4 3 3 5-6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1266:38"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1268:37">Gestión de demanda</span> </a> <a href="/admin/mi-finca" class="nav-item" data-roles="caficultor" hidden data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1270:85"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1271:131"> <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1272:16"></path> <polyline points="9 22 9 12 15 12 15 22" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1273:16"></polyline> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1275:37">Mi finca</span> </a> <a href="/admin/lotes-entregados" class="nav-item" data-roles="caficultor" hidden data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1277:93"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1278:131"> <polyline points="20 6 9 17 4 12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1279:16"></polyline> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1281:37">Lotes entregados</span> </a> <details class="nav-group" id="navStages" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1283:53"> <summary class="nav-item nav-group-toggle" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1284:56"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1285:133"> <polygon points="12 2 2 7 12 12 22 7 12 2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1286:18"></polygon><polyline points="2 17 12 22 22 17" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1286:62"></polyline><polyline points="2 12 12 17 22 12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1286:99"></polyline> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1288:39">Registros por etapa</span> <svg class="nav-group-caret" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1289:159"> <polyline points="9 18 15 12 9 6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1290:18"></polyline> </svg> </summary> <div class="nav-group-items" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1293:42"> <a href="/admin/harvest" class="nav-item" data-roles="admin,caficultor" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1294:87"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1295:135"> <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1296:20"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1298:41">Cosechas</span> </a> <a href="/admin/inventory-storage" class="nav-item" data-roles="admin,caficultor" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1300:97"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1301:135"> <path d="M21 8V21H3V8" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1302:20"></path><path d="M1 3h22v5H1z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1302:44"></path><path d="M10 12h4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1302:68"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1304:41">Almacén verde</span> </a> <a href="/admin/send-roasting" class="nav-item" data-roles="admin,caficultor" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1306:93"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1307:135"> <circle cx="12" cy="12" r="5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1308:20"></circle> <line x1="12" y1="1" x2="12" y2="3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1309:20"></line><line x1="12" y1="21" x2="12" y2="23" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1309:57"></line> <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1310:20"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1310:67"></line> <line x1="1" y1="12" x2="3" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1311:20"></line><line x1="21" y1="12" x2="23" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1311:57"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1313:41">Envíos a maquila</span> </a> <a href="/admin/roast-retrieval" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1315:84"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1316:135"> <polyline points="20 12 20 22 4 22 4 12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1317:20"></polyline><rect x="2" y="7" width="20" height="5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1317:62"></rect> <line x1="12" y1="22" x2="12" y2="7" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1318:20"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1320:41">Recepción de tostado</span> </a> <a href="/admin/roasted-storage" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1322:84"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1323:135"> <path d="M21 8V21H3V8" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1324:20"></path><path d="M1 3h22v5H1z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1324:44"></path><line x1="10" y1="12" x2="14" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1324:68"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1326:41">Almacén tostado</span> </a> <a href="/admin/packaging" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1328:78"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1329:135"> <polyline points="21 8 21 21 3 21 3 8" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1330:20"></polyline><rect x="1" y="3" width="22" height="5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1330:60"></rect> <line x1="10" y1="12" x2="14" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1331:20"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1333:41">Empaques</span> </a> </div> </details> </div> <div class="nav-divider" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1338:10"></div> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1340:34"> <span class="nav-section-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1341:43">Material Management</span> <a href="/admin/inventario" class="nav-item" data-section="inventario" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1342:101"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1343:131"> <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1344:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1346:37">Existencias</span> </a> <a href="/admin/movimientos" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1348:76"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1349:131"> <line x1="8" y1="6" x2="21" y2="6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1350:16"></line><line x1="8" y1="12" x2="21" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1350:52"></line><line x1="8" y1="18" x2="21" y2="18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1350:90"></line> <line x1="3" y1="6" x2="3.01" y2="6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1351:16"></line><line x1="3" y1="12" x2="3.01" y2="12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1351:54"></line><line x1="3" y1="18" x2="3.01" y2="18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1351:94"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1353:37">Movimientos</span> </a> <a href="/admin/traslados" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1355:74"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1356:131"> <polyline points="17 1 21 5 17 9" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1357:16"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1357:51"></path> <polyline points="7 23 3 19 7 15" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1358:16"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1358:51"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1360:37">Traslados</span> </a> <a href="/admin/perdidas" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1362:73"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1363:131"> <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1364:16"></path> <line x1="12" y1="9" x2="12" y2="13" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1365:16"></line><line x1="12" y1="17" x2="12.01" y2="17" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1365:54"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1367:37">Pérdidas y averías</span> </a> <a href="/admin/conteos" class="nav-item" data-section="conteos" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1369:95"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1370:131"> <path d="M9 11l3 3L22 4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1371:16"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1371:42"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1373:37">Conteo cíclico</span> </a> <a href="/admin/ubicaciones" class="nav-item" data-section="ubicaciones" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1375:103"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1376:131"> <path d="M21 8V21H3V8" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1377:16"></path><path d="M1 3h22v5H1z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1377:40"></path><path d="M10 12h4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1377:64"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1379:37">Ubicaciones</span> </a> <a href="/admin/lotes" class="nav-item" data-section="lotes" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1381:91"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1382:131"> <ellipse cx="12" cy="5" rx="9" ry="3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1383:16"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1383:55"></path> <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1384:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1386:37">Lotes</span> </a> <a href="/admin/productos" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1388:74"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1389:131"> <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1390:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1392:37">Productos</span> </a> <a href="/admin/ingreso" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1394:72"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1395:131"> <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1396:16"></path><circle cx="12" cy="13" r="4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1396:109"></circle> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1398:37">Ingreso de productos</span> </a> </div> <div class="nav-divider" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1401:10"></div> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1403:34"> <span class="nav-section-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1404:43">Finanzas</span> <a href="/admin/finanzas" class="nav-item" data-section="finanzas" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1405:97"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1406:131"> <line x1="12" y1="1" x2="12" y2="23" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1407:16"></line> <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1408:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1410:37">Finanzas</span> </a> <a href="/admin/transacciones" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1412:78"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1413:131"> <path d="M8 6h13M8 12h13M8 18h13" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1414:16"></path><path d="M3 6h.01M3 12h.01M3 18h.01" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1414:51"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1416:37">Libro de transacciones</span> </a> <a href="/admin/costos" class="nav-item" data-section="costos" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1418:93"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1419:131"> <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1420:16"></path> <line x1="7" y1="7" x2="7.01" y2="7" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1421:16"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1423:37">Costeo</span> </a> <a href="/admin/inventario-valor" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1425:81"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1426:131"> <path d="M21.21 15.89A10 10 0 1 1 8 2.83" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1427:16"></path><path d="M22 12A10 10 0 0 0 12 2v10z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1427:59"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1429:37">Valor de inventario</span> </a> <a href="/admin/precio-fnc" class="nav-item" data-section="precio-fnc" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1431:101"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1432:131"> <path d="M3 18h18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1433:16"></path><path d="M3 6h18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1433:36"></path><path d="M8 6v12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1433:55"></path><path d="M16 6v12" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1433:74"></path> <path d="M3 12h18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1434:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1436:37">Precio FNC</span> </a> </div> <div class="nav-divider" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1439:10"></div> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1441:34"> <span class="nav-section-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1442:43">Clientes y contenido</span> <a href="/admin/crm" class="nav-item" data-section="crm" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1443:87"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1444:131"> <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1445:16"></path> <circle cx="9" cy="7" r="4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1446:16"></circle> <path d="M23 21v-2a4 4 0 0 0-3-3.87" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1447:16"></path><path d="M16 3.13a4 4 0 0 1 0 7.75" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1447:54"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1449:37">CRM</span> </a> <a href="/admin/boletin" class="nav-item" data-section="boletin" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1451:95"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1452:131"> <rect x="2" y="4" width="20" height="16" rx="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1453:16"></rect><path d="m22 6-10 7L2 6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1453:65"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1455:37">Boletín</span> </a> <a href="/admin/blog" class="nav-item" data-section="blog" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1457:89"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1458:131"> <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1459:16"></path> <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1460:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1462:37">Blog</span> </a> </div> <div class="nav-divider" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1465:10"></div> <div class="nav-section" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1467:34"> <span class="nav-section-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1468:43">Administración</span> <a href="/admin/usuarios" class="nav-item" data-section="usuarios" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1469:97"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1470:131"> <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1471:16"></path> <circle cx="9" cy="7" r="4" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1472:16"></circle> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1474:37">Usuarios</span> </a> <a href="/admin/auditoria" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1476:74"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1477:131"> <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1478:16"></path> <polyline points="14 2 14 8 20 8" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1479:16"></polyline><line x1="16" y1="13" x2="8" y2="13" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1479:51"></line><line x1="16" y1="17" x2="8" y2="17" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1479:89"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1481:37">Auditoría</span> </a> <a href="/admin/sistema" class="nav-item" data-section="sistema" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1483:95"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1484:131"> <circle cx="12" cy="12" r="3" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1485:16"></circle> <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1486:16"></path> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1488:37">Sistema</span> </a> <a href="/admin/presupuesto" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1490:76"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1491:131"> <rect x="2" y="3" width="20" height="14" rx="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1492:16"></rect><line x1="8" y1="21" x2="16" y2="21" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1492:65"></line><line x1="12" y1="17" x2="12" y2="21" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1492:103"></line> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1494:37">Presupuesto</span> </a> <a href="/admin/devtools" class="nav-item" data-roles="admin" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1496:73"> <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1497:131"> <polyline points="16 18 22 12 16 6" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1498:16"></polyline><polyline points="8 6 2 12 8 18" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1498:53"></polyline> </svg> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1500:37">Devtools</span> </a> </div> </div> <div class="nav-footer" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1506:31"> <div style="font-size:10px;color:var(--muted-2);text-align:center;padding:6px;letter-spacing:0.05em" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1507:110"> <span class="nav-label" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1508:35">DobleYo ERP · v2.0</span> </div> </div> </nav>  <!-- ── Main ──────────────────────────────────────────── --> <main class="erp-main" id="contenido" tabindex="-1" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1515:57"> <div class="erp-content pg-movimientos" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/layouts/AdminLayout.astro" data-astro-source-loc="1516:47">  <div class="page-header" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="7:28"> <div class="page-header-top" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="8:34"> <div data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="9:12"> <div class="page-breadcrumb" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="10:39"><a href="/admin/inventario" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="10:66">Material Management</a></div> <h1 class="page-title" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="11:32">Movimientos</h1> <p class="page-subtitle" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="12:34">
+Entradas, salidas, traslados, ajustes, bajas y conteos de café a granel,
+          productos de tienda e insumos de empaque. El historial no se edita: una
+          corrección queda como un movimiento más.
+</p> </div> <div class="page-header-actions" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="18:40"> <button type="button" class="btn btn-secondary" id="mmRefresh" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="19:72">Actualizar</button> </div> </div> </div> <div class="erp-body mm" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="24:28"> <form class="filter-bar" id="fMov" role="search" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="25:54"> <label class="ff" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="26:26"><span data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="26:31">Material</span> <select class="mm-f" name="material" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="27:46"> <option value="" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="28:28">Todos</option> <option value="bulk" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="29:32">Café a granel</option> <option value="product" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="30:35">Productos de tienda</option> <option value="supply" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="31:34">Insumos de empaque</option> </select> </label> <label class="ff" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="34:26"><span data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="34:31">Tipo</span> <select class="mm-f" name="kind" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="35:42"> <option value="" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="36:28">Todos</option> <option value="entrada" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="37:35">Entradas</option> <option value="salida" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="38:34">Salidas</option> <option value="traslado" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="39:36">Traslados</option> <option value="ajuste" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="40:34">Ajustes</option> <option value="baja" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="41:32">Bajas</option> <option value="conteo" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="42:34">Conteos</option> </select> </label> <label class="ff" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="45:26"><span data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="45:31">Desde</span> <input class="mm-f" type="date" name="from" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="46:10"> </label> <label class="ff" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="48:26"><span data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="48:31">Hasta</span> <input class="mm-f" type="date" name="to" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="49:10"> </label> <label class="ff ff--grow" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="51:35"><span data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="51:40">Buscar</span> <input class="mm-f" type="search" name="q" placeholder="Lote, producto, ubicación o nota" autocomplete="off" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="52:10"> </label> <div class="filter-bar-actions" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="54:39"> <button type="button" class="btn btn-secondary" id="mmClear" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="55:70">Limpiar</button> <button type="submit" class="btn btn-primary" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="56:55">Filtrar</button> </div> </form> <div class="panel" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="60:24"> <div class="table-wrapper" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="61:34"> <table class="erp-table" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="62:34"> <thead data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="63:18"> <tr data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="64:17"> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="65:31">Fecha</th> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="66:31">Tipo</th> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="67:31">Material</th> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="68:31">Lote o producto</th> <th scope="col" class="num" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="69:43">Cantidad</th> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="70:31">Ubicación</th> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="71:31">Motivo</th> <th scope="col" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="72:31">Usuario</th> </tr> </thead> <tbody id="bMov" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="75:29"><tr data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="75:33"><td colspan="8" class="empty-state" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="75:68">Cargando movimientos…</td></tr></tbody> </table> </div> <div class="mm-panel-foot" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="78:34"> <span id="pagerInfo" aria-live="polite" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="79:10"></span> <span class="mm-pager" data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="80:32"> <button type="button" class="btn btn-sm" id="pagePrev" disabled data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="81:75">Anterior</button> <button type="button" class="btn btn-sm" id="pageNext" disabled data-astro-source-file="/home/mike/dev/work/github.com/dobleyo/src/pages/admin/movimientos.astro" data-astro-source-loc="82:75">Siguiente</button> </span> </div> </div> </div>  </div> </main><script type="module" src="/src/layouts/AdminLayout.astro?astro&type=script&index=0&lang.ts"></script> </body> </html><script type="module" src="/src/pages/admin/movimientos.astro?astro&type=script&index=0&lang.ts"></script>
