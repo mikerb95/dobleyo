@@ -181,6 +181,15 @@ export function priceBins(items: CatalogItem[], s: CatalogState, bounds: PriceBo
 }
 
 /**
+ * Alto de una barra del histograma (0 a 1). Con pocos productos un tramo con
+ * uno solo no llena la altura: la escala parte de 4 para que el histograma
+ * se lea como reparto y no como código de barras.
+ */
+export function binHeight(n: number, max: number): number {
+  return n > 0 ? 0.22 + 0.78 * (n / Math.max(4, max)) : 0;
+}
+
+/**
  * Qué grupos vale la pena mostrar: los que separan productos. Un grupo con una
  * sola opción (todo el catálogo es "Lavado") no filtra nada y se oculta. Se
  * decide sobre el catálogo completo para que la barra no salte al filtrar.

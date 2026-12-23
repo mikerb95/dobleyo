@@ -16,6 +16,8 @@
      claro (ficha), y el lino y el kraft para momentos de pausa. */
   --rg-bg: var(--paper);
   --rg-paper: color-mix(in oklab, var(--cream) 42%, white);
+  /* Campos de formulario: un punto más claros que la tarjeta que los lleva. */
+  --rg-field: color-mix(in oklab, white 74%, var(--cream));
   --rg-linen: var(--linen);
   --rg-kraft: var(--kraft-band);
 

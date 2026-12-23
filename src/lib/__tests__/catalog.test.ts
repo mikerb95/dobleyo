@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyState, matches, filterItems, sortItems, facetCounts, flagCount, ratingCounts,
-  priceBounds, priceBins, visibleGroups, parseState, stateToParams, activeCount, hasRatings,
+  priceBounds, priceBins, visibleGroups, binHeight, parseState, stateToParams, activeCount, hasRatings,
   type CatalogItem,
 } from '../catalog.ts';
 import { unitPrice } from '../products.ts';
@@ -120,6 +120,11 @@ describe('precio', () => {
     s.groups.cat.add('cafe');
     s.max = 13000; // el histograma no se filtra por su propio precio
     expect(priceBins(ITEMS, s, b, 12).reduce((a, n) => a + n, 0)).toBe(2);
+  });
+  it('alto de barra: vacío en 0, uno solo no llena, el máximo sí', () => {
+    expect(binHeight(0, 3)).toBe(0);
+    expect(binHeight(1, 1)).toBeCloseTo(0.415);
+    expect(binHeight(9, 9)).toBe(1);
   });
   it('un catálogo de un solo precio no rompe el histograma', () => {
     const one = [item({ id: 'a', price: 20000 })];

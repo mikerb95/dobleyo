@@ -130,7 +130,9 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
       <div class="pcard__price">
         <span class="pcard__amount">{formatCop(product.price, lang)}</span>
         {(weight || unitLabel) && (
-          <span class="pcard__unit">{weight}{weight && unitLabel ? " · " : ""}{unitLabel}</span>
+          <span class="pcard__unit">
+            {weight && <span class="pcard__w">{weight}</span>}{unitLabel && <span class="pcard__per">{unitLabel}</span>}
+          </span>
         )}
       </div>
 
@@ -370,10 +372,16 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
   }
 
   .pcard__unit {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: .35rem;
     font-size: .72rem;
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
   }
+
+  .pcard__per { white-space: nowrap; }
+  .pcard__w + .pcard__per::before { content: "·"; margin-right: .35rem; }
 
   .pcard__soldout {
     flex-shrink: 0;
@@ -517,6 +525,8 @@ const meta = [product.process, product.roast].filter(Boolean).join(" · ");
     .pcard__name { font-size: .92rem; }
     .pcard__foot { flex-direction: column; align-items: stretch; gap: .55rem; padding-top: .5rem; }
     .pcard__amount { font-size: 1.08rem; }
+    .pcard__unit { flex-direction: column; }
+    .pcard__w + .pcard__per::before { content: none; }
     .pcard__buy { min-width: 0; }
     .pcard__badge { top: .5rem; left: .5rem; font-size: .68rem; }
     .pcard__fav { top: .3rem; right: .3rem; }

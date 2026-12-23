@@ -41,7 +41,7 @@ const BINS = 18;
 
 const T = en
   ? {
-      title: "Catalog", filters: "Filters", clear: "Clear", clearAll: "Clear all", close: "Close filters",
+      title: "Catalog", filters: "Filters", filterSort: "Filter & sort", clear: "Clear", clearAll: "Clear all", close: "Close filters",
       quick: "Quick filters", sortBy: "Sort by",
       groups: { cat: "Category", origin: "Origin", process: "Process", roast: "Roast" } as Record<Group, string>,
       price: "Price", rating: "Rating", ratingOpt: (n: number) => `${n} stars & up`,
@@ -53,7 +53,7 @@ const T = en
       more: "Show more", seeMore: "Show more", seeLess: "Show less",
     }
   : {
-      title: "Catálogo", filters: "Filtros", clear: "Limpiar", clearAll: "Limpiar todo", close: "Cerrar filtros",
+      title: "Catálogo", filters: "Filtros", filterSort: "Filtrar y ordenar", clear: "Limpiar", clearAll: "Limpiar todo", close: "Cerrar filtros",
       quick: "Filtros rápidos", sortBy: "Ordenar por",
       groups: { cat: "Categoría", origin: "Origen", process: "Proceso", roast: "Tueste" } as Record<Group, string>,
       price: "Precio", rating: "Calificación", ratingOpt: (n: number) => `${n} estrellas o más`,

@@ -72,7 +72,8 @@ function onClick(e: MouseEvent): void {
     const more = card.querySelector<HTMLButtonElement>('[data-pc-step="1"]');
     const stepper = card.querySelector<HTMLElement>('.pcard__stepper');
     if (stepper) stepper.inert = false;
-    more?.focus({ preventScroll: true });
+    // Con mouse (detail > 0) sin anillo de foco; con teclado, con anillo
+    more?.focus({ preventScroll: true, focusVisible: e.detail === 0 } as FocusOptions);
     api.addToCart({
       id,
       name: card.dataset.name ?? '',
@@ -88,7 +89,7 @@ function onClick(e: MouseEvent): void {
     const max = Number(card.dataset.max) || 99;
     if (next <= 0) {
       api.removeFromCart(id);
-      card.querySelector<HTMLButtonElement>('[data-pc-add]')?.focus({ preventScroll: true });
+      card.querySelector<HTMLButtonElement>('[data-pc-add]')?.focus({ preventScroll: true, focusVisible: e.detail === 0 } as FocusOptions);
     } else {
       api.updateQty(id, Math.min(next, max));
     }
