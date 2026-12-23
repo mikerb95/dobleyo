@@ -7,12 +7,11 @@
  * <script is:inline src> y la CSP lo permite por 'self'.
  */
 
-// 1) Botones [data-add] de ProductCard (agregar al carrito)
+// 1) Botones [data-add] sueltos (kits de regalos). La card de producto usa
+//    data-pc-add y su propio script (src/scripts/productCard.ts).
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-add]");
   if (!btn || btn.disabled) return;
-  // tienda.astro maneja sus propios botones via #shopResults
-  if (btn.closest("#shopResults")) return;
   const id = btn.dataset.add ?? "";
   const name = btn.dataset.name ?? "";
   const price = Number(btn.dataset.price ?? 0);

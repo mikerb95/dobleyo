@@ -1,7 +1,21 @@
 ---
+/**
+ * Card de producto de la tienda (catálogo, cacao, accesorios, portada EN).
+ *
+ * - Toda la card lleva a la ficha (el enlace del nombre se estira sobre ella);
+ *   favorito y compra quedan por encima.
+ * - "Agregar" se convierte en selector de cantidad sincronizado con el
+ *   carrito (src/scripts/productCard.ts). El servidor pinta los dos estados y
+ *   el script elige; sin JS queda "Agregar" (que tampoco funcionaría sin JS).
+ * - Una sola insignia por card, la más útil: Agotado, Últimas N, Oferta,
+ *   Más vendido o Nuevo.
+ * - El catálogo filtra y reordena estas mismas cards en el navegador (no las
+ *   vuelve a pintar), así que los estilos con alcance alcanzan siempre.
+ */
 import type { Product } from "../data/products";
 import Stars from "./Stars.astro";
-import { getRating, getNotes, formatWeight } from "../lib/products.ts";
+import Icon from "./Icon.astro";
+import { getRating, getNotes, formatWeight, unitPrice } from "../lib/products.ts";
 import { SHOW_CUPPING } from "../lib/flags.ts";
 import type { Lang } from "../i18n/index.ts";
 import { formatCop } from "../lib/money.ts";
@@ -23,59 +37,86 @@ interface Props {
 const { product, lang = "es" } = Astro.props;
 const en = lang === "en";
 const href = `${en ? "/product" : "/producto"}/${product.id}`;
-const priceLabel = formatCop(product.price, lang);
 const L = en
-  ? { fav: "Add to favorites", notes: "Tasting notes", out: "Sold out", low: "Last", add: "Add", cart: "View cart", cartHref: "/cart" }
-  : { fav: "Agregar a favoritos", notes: "Notas de cata", out: "Agotado", low: "Últimas", add: "Agregar", cart: "Ver carrito", cartHref: "/cart" };
+  ? {
+      fav: "Add to favorites", notes: "Tasting notes", out: "Sold out", low: (n: number) => `Only ${n} left`,
+      add: "Add", addAria: `Add ${product.name} to cart`, qtyAria: `Quantity of ${product.name} in cart`,
+      less: "Remove one", remove: "Remove from cart", more: "Add one more",
+      deal: "On sale", best: "Best seller", fresh: "New", per: "per",
+    }
+  : {
+      fav: "Agregar a favoritos", notes: "Notas de cata", out: "Agotado", low: (n: number) => `Últimas ${n}`,
+      add: "Agregar", addAria: `Agregar ${product.name} al carrito`, qtyAria: `Cantidad de ${product.name} en el carrito`,
+      less: "Quitar uno", remove: "Quitar del carrito", more: "Agregar uno más",
+      deal: "Oferta", best: "Más vendido", fresh: "Nuevo", per: "por",
+    };
 
-const outOfStock = typeof product.stock === "number" && product.stock === 0;
-const lowStock   = typeof product.stock === "number" && product.stock > 0 && product.stock <= 5;
+const stock = typeof product.stock === "number" ? product.stock : null;
+const outOfStock = stock === 0;
+const lowStock = stock != null && stock > 0 && stock <= 5;
+const maxQty = stock != null && stock > 0 ? Math.min(stock, 99) : 99;
+
+// Una insignia, la de mayor prioridad
+const badge = outOfStock
+  ? { tone: "out", text: L.out }
+  : lowStock
+    ? { tone: "low", text: L.low(stock!) }
+    : product.deal
+      ? { tone: "deal", text: L.deal }
+      : product.bestseller
+        ? { tone: "best", text: L.best }
+        : product.new
+          ? { tone: "new", text: L.fresh }
+          : null;
 
 const rating = getRating(product);
-const notes  = SHOW_CUPPING ? getNotes(product, lang) : [];
+const notes = SHOW_CUPPING ? getNotes(product, lang) : [];
 const weight = formatWeight(product, lang);
+const unit = unitPrice(product);
+const unitLabel = unit ? `${formatCop(unit.amount, lang)} ${L.per} ${unit.per}` : null;
+const eyebrow = [product.category, product.origin].filter(Boolean).join(" · ");
+const meta = [product.process, product.roast].filter(Boolean).join(" · ");
 ---
 
-<article class="card">
-  <button
-    class="fav-toggle"
-    data-fav={product.id}
-    aria-label={L.fav}
-    aria-pressed="false"
-    title={L.fav}
-  >
-    <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20">
-      <path
-        d="M12 21s-6.7-4.35-9.3-8.05C.9 10.3 1.6 6.9 4.4 5.7c2-.85 4.1-.1 5.2 1.5l.9 1.3.9-1.3c1.1-1.6 3.2-2.35 5.2-1.5 2.8 1.2 3.5 4.6 1.7 7.25C18.7 16.65 12 21 12 21z"
-      ></path>
-    </svg>
-  </button>
-  <a href={href} class="card-link" tabindex="-1" aria-hidden="true">
+<article
+  class="pcard"
+  data-pcard
+  data-id={product.id}
+  data-name={product.name}
+  data-price={product.price}
+  data-image={product.image}
+  data-max={maxQty}
+>
+  <div class="pcard__media">
     <img
+      class="pcard__img"
       src={product.image}
-      alt={product.name}
+      alt=""
       loading="lazy"
+      decoding="async"
+      width="600"
+      height="600"
       transition:name={`product-image-${product.id}`}
     />
-  </a>
-  <div class="p">
-    <div class="muted" style="font-size:.85rem">
-      {product.category}{product.origin ? " · " + product.origin : ""}
-    </div>
-    <h3>
-      <a href={href} class="card-name-link">{product.name}</a>
-    </h3>
-    <div class="muted" style="font-size:.85rem">
-      {product.process || ""}{product.process && product.roast ? " · " : ""}{product.roast || ""}
-    </div>
+    {badge && (
+      <span class={`pcard__badge pcard__badge--${badge.tone}`}>
+        <span class="pcard__dot" aria-hidden="true"></span>{badge.text}
+      </span>
+    )}
+    <button class="pcard__fav" type="button" data-fav={product.id} aria-label={L.fav} aria-pressed="false" title={L.fav}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18">
+        <path d="M12 20.5s-7-4.4-9.3-8.6C1.1 8.8 2.6 5.2 6 4.6c2.1-.4 3.9.6 5 2.3l1 1.4 1-1.4c1.1-1.7 2.9-2.7 5-2.3 3.4.6 4.9 4.2 3.3 7.3C19 16.1 12 20.5 12 20.5z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="pcard__body">
+    {eyebrow && <p class="pcard__eyebrow">{eyebrow}</p>}
+    <h3 class="pcard__name"><a href={href} class="pcard__link">{product.name}</a></h3>
+    {meta && <p class="pcard__meta">{meta}</p>}
     {rating && (
       <div class="card-rating">
-        <Stars
-          value={rating.value}
-          count={rating.count}
-          fromReviews={rating.fromReviews}
-          lang={lang}
-        />
+        <Stars value={rating.value} count={rating.count} fromReviews={rating.fromReviews} lang={lang} />
       </div>
     )}
     {notes.length > 0 && (
@@ -83,120 +124,431 @@ const weight = formatWeight(product, lang);
         {notes.map((n) => <li class="card-note">{n}</li>)}
       </ul>
     )}
-    <div class="price-row">
-      <span class="price">{priceLabel}</span>
-      {weight && <span class="card-weight">{weight}</span>}
-    </div>
     {SHOW_CUPPING && product.sca_score && <span class="sca-pill">{product.sca_score} pts SCA</span>}
-    {outOfStock && <span class="stock-badge out">{L.out}</span>}
-    {lowStock && <span class="stock-badge low">{L.low} {product.stock}</span>}
-  </div>
-  <div class="card-actions">
-    <div style="display:flex; gap:.5rem; padding: 0 1rem 1rem;">
-      <button
-        class="btn small"
-        data-add={product.id}
-        data-name={product.name}
-        data-price={product.price}
-        data-image={product.image}
-        disabled={outOfStock || undefined}
-      >
-        {outOfStock ? L.out : L.add}
-      </button>
-      <a class="btn outline small" href={L.cartHref}>{L.cart}</a>
+
+    <div class="pcard__foot">
+      <div class="pcard__price">
+        <span class="pcard__amount">{formatCop(product.price, lang)}</span>
+        {(weight || unitLabel) && (
+          <span class="pcard__unit">{weight}{weight && unitLabel ? " · " : ""}{unitLabel}</span>
+        )}
+      </div>
+
+      {outOfStock ? (
+        <span class="pcard__soldout">{L.out}</span>
+      ) : (
+        <div class="pcard__buy" data-state="idle">
+          <button class="pcard__add" type="button" data-pc-add aria-label={L.addAria}>
+            <Icon name="plus" size={16} />
+            <span>{L.add}</span>
+          </button>
+          <div class="pcard__stepper" role="group" aria-label={L.qtyAria} inert>
+            <button type="button" class="pcard__step" data-pc-step="-1" aria-label={L.less} data-label-less={L.less} data-label-remove={L.remove}>
+              <span class="pcard__ico pcard__ico--trash"><Icon name="trash" size={16} /></span>
+              <span class="pcard__ico pcard__ico--minus"><Icon name="minus" size={16} /></span>
+            </button>
+            <output class="pcard__qty" aria-live="polite"><span>1</span></output>
+            <button type="button" class="pcard__step" data-pc-step="1" aria-label={L.more}>
+              <Icon name="plus" size={16} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   </div>
 </article>
 
+<script>
+  import "../scripts/productCard.ts";
+</script>
+
 <style>
-  .card-link {
-    text-decoration: none;
-    color: inherit;
-    display: block;
-  }
-
-  .card-name-link {
-    text-decoration: none;
-    color: inherit;
-  }
-
-  .card-name-link:hover {
-    color: var(--accent);
-  }
-
-  .card {
+  .pcard {
+    --pc-radius: var(--radius-lg);
+    container: pcard / inline-size;
+    position: relative;
     display: flex;
     flex-direction: column;
-    position: relative;
+    height: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--pc-radius);
+    overflow: hidden;
+    transition:
+      transform .45s cubic-bezier(.2, .7, .2, 1),
+      box-shadow .45s cubic-bezier(.2, .7, .2, 1),
+      border-color .3s var(--ease);
   }
 
-  .fav-toggle {
+  /* ── Imagen ─────────────────────────────────────────────── */
+  .pcard__media {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--linen);
+  }
+
+  .pcard__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    /* --mx/--my (-1 a 1) los pone el motion del catálogo al mover el cursor */
+    transform: translate3d(calc(var(--mx, 0) * -9px), calc(var(--my, 0) * -9px), 0) scale(var(--zoom, 1));
+    transition: transform .8s cubic-bezier(.2, .7, .2, 1);
+  }
+
+  .pcard__badge {
+    position: absolute;
+    top: .7rem;
+    left: .7rem;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .3rem .6rem .3rem .5rem;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: .72rem;
+    font-weight: 650;
+    letter-spacing: .02em;
+    line-height: 1;
+    color: var(--espresso);
+    background: color-mix(in oklab, var(--card) 86%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 1px 2px rgba(var(--espresso-rgb), .08);
+    pointer-events: none;
+  }
+
+  .pcard__dot {
+    width: .45rem;
+    height: .45rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .pcard__badge--new .pcard__dot { background: var(--leaf); }
+  .pcard__badge--best .pcard__dot { background: var(--caramel); }
+  .pcard__badge--low .pcard__dot { background: var(--warning-border); }
+  .pcard__badge--deal { background: var(--cherry); color: var(--accent-contrast); }
+  .pcard__badge--deal .pcard__dot { background: var(--mucilage); }
+  .pcard__badge--out { background: var(--espresso); color: var(--cream); }
+  .pcard__badge--out .pcard__dot { background: var(--ink-muted); }
+
+  .pcard__fav {
     position: absolute;
     top: .6rem;
     right: .6rem;
-    z-index: 2;
-    width: 36px;
-    height: 36px;
+    z-index: 3;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     border: none;
     border-radius: 50%;
-    background: rgba(255, 255, 255, .9);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
+    background: color-mix(in oklab, var(--card) 86%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 1px 3px rgba(var(--espresso-rgb), .12);
+    color: var(--coffee-700);
     cursor: pointer;
-    color: var(--muted-fg);
-    transition: color .15s, transform .15s;
+    transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), color .2s var(--ease), background-color .2s var(--ease);
   }
 
-  .fav-toggle:hover {
-    transform: scale(1.08);
-    color: #dc2626;
-  }
-
-  .fav-toggle svg path {
+  .pcard__fav svg path {
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.8;
+    stroke-width: 1.7;
+    transition: fill .2s var(--ease);
   }
 
-  .fav-toggle.is-fav {
-    color: #dc2626;
+  .pcard__fav:hover { color: var(--cherry); transform: scale(1.08); }
+  .pcard__fav:active { transform: scale(.92); }
+  .pcard__fav.is-fav { color: var(--cherry); }
+  .pcard__fav.is-fav svg path { fill: currentColor; }
+  .pcard__fav.is-fav svg { animation: pcard-heart .45s cubic-bezier(.3, 1.6, .5, 1); }
+  .pcard__fav:disabled { opacity: .55; cursor: default; }
+
+  @keyframes pcard-heart {
+    0% { transform: scale(.6); }
+    60% { transform: scale(1.22); }
+    100% { transform: scale(1); }
   }
 
-  .fav-toggle.is-fav svg path {
-    fill: currentColor;
-    stroke: currentColor;
+  /* ── Texto ──────────────────────────────────────────────── */
+  .pcard__body {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    flex: 1;
+    padding: .95rem 1rem 1rem;
   }
 
-  .fav-toggle:disabled {
-    opacity: .5;
-    cursor: default;
-  }
-
-  .card-actions {
-    margin-top: auto;
-  }
-
-  .stock-badge {
-    display: inline-block;
-    font-size: .75rem;
+  .pcard__eyebrow {
+    margin: 0;
+    font-size: .74rem;
     font-weight: 600;
-    padding: .15rem .5rem;
-    border-radius: 99px;
-    margin-top: .25rem;
+    letter-spacing: .03em;
+    color: var(--caramel-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .stock-badge.out {
-    background: var(--danger-bg);
-    color: var(--danger);
+  .pcard__name {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 1.02rem;
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: -.005em;
+    color: var(--espresso);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
-  .stock-badge.low {
-    background: var(--warning-bg);
-    color: var(--caramel-deep);
+  .pcard__link {
+    color: inherit;
+    text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size .35s cubic-bezier(.2, .7, .2, 1), color .2s var(--ease);
   }
 
-  /* .card-rating, .card-notes, .card-note, .price-row y .card-weight viven en
-     public/assets/css/styles.css: la tienda repinta estas cards desde JS al
-     filtrar y el CSS con scope de Astro no alcanzaría ese HTML. */
+  /* Toda la card lleva a la ficha */
+  .pcard__link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: var(--pc-radius);
+  }
+
+  .pcard__link:focus-visible { outline: none; }
+  .pcard:has(.pcard__link:focus-visible) {
+    outline: 2px solid var(--caramel);
+    outline-offset: 3px;
+  }
+
+  .pcard__meta {
+    margin: 0;
+    font-size: .82rem;
+    color: var(--ink-muted);
+  }
+
+  /* ── Precio y compra ────────────────────────────────────── */
+  .pcard__foot {
+    margin-top: auto;
+    padding-top: .65rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .6rem;
+  }
+
+  .pcard__price {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    min-width: 0;
+  }
+
+  .pcard__amount {
+    font-size: 1.2rem;
+    font-weight: 750;
+    letter-spacing: -.01em;
+    color: var(--price);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .pcard__unit {
+    font-size: .72rem;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pcard__soldout {
+    flex-shrink: 0;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    padding: .6rem .2rem;
+  }
+
+  .pcard__buy {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    display: grid;
+    height: 44px;
+    min-width: 7.25rem;
+  }
+
+  .pcard__add,
+  .pcard__stepper {
+    grid-area: 1 / 1;
+    transition:
+      opacity .28s var(--ease),
+      transform .38s cubic-bezier(.2, .9, .25, 1.15),
+      clip-path .38s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .pcard__add {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    padding: 0 1rem 0 .85rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-family: var(--font-body);
+    font-size: .86rem;
+    font-weight: 650;
+    cursor: pointer;
+    clip-path: inset(0 round 999px);
+  }
+
+  /* Destello que cruza el botón al pasar por la card */
+  .pcard__add::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .28) 50%, transparent 70%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+
+  .pcard__add:hover { background: var(--caramel-deep); }
+  .pcard__add:active { transform: scale(.95); }
+  .pcard__add:focus-visible,
+  .pcard__step:focus-visible,
+  .pcard__fav:focus-visible {
+    outline: 2px solid var(--caramel);
+    outline-offset: 2px;
+  }
+
+  .pcard__stepper {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    border-radius: 999px;
+    background: var(--espresso);
+    color: var(--cream);
+    opacity: 0;
+    transform: scale(.85);
+    clip-path: inset(0 30% round 999px);
+    pointer-events: none;
+  }
+
+  .pcard__buy[data-state="in"] .pcard__add {
+    opacity: 0;
+    transform: scale(.85);
+    clip-path: inset(0 30% round 999px);
+    pointer-events: none;
+  }
+
+  .pcard__buy[data-state="in"] .pcard__stepper {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 round 999px);
+    pointer-events: auto;
+  }
+
+  .pcard__step {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color .2s var(--ease), transform .15s var(--ease);
+  }
+
+  .pcard__step:hover { background: rgba(var(--cream-rgb), .12); }
+  .pcard__step:active { transform: scale(.88); }
+  .pcard__step:disabled { opacity: .35; cursor: default; background: transparent; }
+
+  .pcard__ico { display: none; }
+  .pcard__buy[data-qty="1"] .pcard__ico--trash,
+  .pcard__buy:not([data-qty="1"]) .pcard__ico--minus { display: grid; }
+
+  .pcard__qty {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    height: 100%;
+    font-size: .95rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pcard__qty > span { display: block; }
+  .pcard__qty[data-dir="up"] > span { animation: pcard-roll-up .32s cubic-bezier(.2, .8, .2, 1); }
+  .pcard__qty[data-dir="down"] > span { animation: pcard-roll-down .32s cubic-bezier(.2, .8, .2, 1); }
+
+  @keyframes pcard-roll-up {
+    from { transform: translateY(80%); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+
+  @keyframes pcard-roll-down {
+    from { transform: translateY(-80%); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+
+  /* ── Card angosta (rejilla de 2 columnas en celular) ────── */
+  @container pcard (max-width: 15rem) {
+    .pcard__body { padding: .75rem .75rem .8rem; gap: .2rem; }
+    .pcard__name { font-size: .92rem; }
+    .pcard__foot { flex-direction: column; align-items: stretch; gap: .55rem; padding-top: .5rem; }
+    .pcard__amount { font-size: 1.08rem; }
+    .pcard__buy { min-width: 0; }
+    .pcard__badge { top: .5rem; left: .5rem; font-size: .68rem; }
+    .pcard__fav { top: .3rem; right: .3rem; }
+  }
+
+  /* ── Hover (solo con mouse) ─────────────────────────────── */
+  @media (hover: hover) and (pointer: fine) {
+    .pcard:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(in oklab, var(--border) 60%, var(--caramel));
+      box-shadow:
+        0 22px 44px -22px rgba(var(--espresso-rgb), .38),
+        0 4px 12px -4px rgba(var(--espresso-rgb), .08);
+    }
+
+    .pcard:hover .pcard__img { --zoom: 1.07; }
+    .pcard:hover .pcard__link { background-size: 100% 1px; }
+    .pcard:hover .pcard__add::before {
+      transform: translateX(120%);
+      transition: transform .9s cubic-bezier(.2, .7, .2, 1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pcard,
+    .pcard__img,
+    .pcard__add,
+    .pcard__stepper,
+    .pcard__fav { transition: none; }
+    .pcard:hover { transform: none; }
+    .pcard:hover .pcard__img { --zoom: 1; }
+    .pcard__qty > span,
+    .pcard__fav.is-fav svg { animation: none !important; }
+  }
 </style>

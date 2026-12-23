@@ -1,0 +1,109 @@
+/*
+ * Apps de celular del panel: Ingreso (/admin/ingreso) y Registro
+ * (/admin/registrar). Tokens comunes y fondo de papel con la rama de cafeto.
+ *
+ * Todo sale de los tokens del sitio (public/assets/css/styles.css, que Head
+ * ya carga): no agregue hex aquí. Los nombres --rg-* se conservan porque los
+ * usan los módulos de las dos apps y del kit (src/components/pwa/).
+ */
+
+:root {
+  --rg-primary: var(--espresso);
+  --rg-accent: var(--caramel);
+  --rg-text: var(--espresso);
+
+  /* Superficies: el fondo es el papel del sitio; las tarjetas, un papel más
+     claro (ficha), y el lino y el kraft para momentos de pausa. */
+  --rg-bg: var(--paper);
+  --rg-paper: color-mix(in oklab, var(--cream) 42%, white);
+  --rg-linen: var(--linen);
+  --rg-kraft: var(--kraft-band);
+
+  --rg-rule: color-mix(in oklab, var(--espresso) 11%, transparent);
+  --rg-rule-strong: color-mix(in oklab, var(--espresso) 24%, transparent);
+  --rg-muted: var(--ink-muted);
+  --rg-placeholder: color-mix(in oklab, var(--espresso) 40%, var(--cream));
+  --rg-hover: color-mix(in oklab, var(--caramel) 7%, var(--rg-paper));
+  --rg-subtle: color-mix(in oklab, var(--kraft) 18%, var(--cream));
+  --rg-primary-hover: color-mix(in oklab, var(--espresso) 86%, var(--caramel));
+  --rg-on-primary: var(--cream);
+  --rg-accent-tint: color-mix(in oklab, var(--caramel) 13%, var(--cream));
+  --rg-accent-ink: var(--caramel-ink);
+  --rg-on-accent: var(--cream);
+  --rg-focus: color-mix(in oklab, var(--caramel) 70%, var(--cream));
+  --rg-ok: var(--leaf);
+  --rg-ok-tint: color-mix(in oklab, var(--leaf) 12%, var(--cream));
+  --rg-danger: var(--cherry);
+  --rg-danger-tint: color-mix(in oklab, var(--cherry) 9%, var(--cream));
+  --rg-mucilage: var(--mucilage);
+
+  --rg-shadow:
+    0 1px 0 color-mix(in oklab, var(--espresso) 6%, transparent),
+    0 12px 28px -20px color-mix(in oklab, var(--espresso) 55%, transparent);
+  --rg-shadow-lift:
+    0 1px 0 color-mix(in oklab, var(--espresso) 8%, transparent),
+    0 22px 40px -22px color-mix(in oklab, var(--espresso) 60%, transparent);
+
+  --rg-ui: var(--font-body);
+  /* Sin serifas: los títulos usan la misma Inter, con más peso. */
+  --rg-display: var(--font-body);
+  --rg-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --rg-ease: cubic-bezier(.2, .7, .2, 1);
+  --rg-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --rg-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--rg-bg);
+  color: var(--rg-text);
+  font-family: var(--rg-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+button, input, textarea, select { font-family: inherit; }
+
+/* Con un modal abierto la página de atrás no se desplaza. */
+html[data-modal] { overflow: hidden; }
+
+/* ── Fondo: rama de cafeto grabada ─────────────────────────────────────────
+   Fija detrás de la app (es una pantalla, no un documento): acompaña también
+   el formulario largo de la revisión, que con la rama solo arriba quedaba en
+   papel pelado. Las tarjetas son opacas, así que la rama asoma en el aire
+   entre ellas y nunca debajo de un campo. Medidas e intensidad del prototipo
+   aprobado (las mismas de SectionBranch.astro). */
+.pwa-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pwa-branch {
+  position: absolute;
+  --engr-fill: var(--paper);
+}
+
+.pwa-branch--right { width: 78vw; right: -28vw; top: -4rem; opacity: .12; }
+.pwa-branch--left { display: none; }
+
+@media (min-width: 768px) {
+  .pwa-branch--right { width: 52vw; right: -12vw; top: -5rem; opacity: .17; }
+}
+
+@media (min-width: 1024px) {
+  .pwa-branch--right { width: min(46rem, 51vw); right: calc(-1 * min(4rem, 4.4vw)); top: -7rem; opacity: .2; }
+  .pwa-branch--left { display: block; width: min(36rem, 40vw); left: calc(-1 * min(5rem, 5.6vw)); top: 42vh; opacity: .17; }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .pwa-backdrop { display: none; }
+}

@@ -1,0 +1,1416 @@
+---
+/**
+ * Catálogo de la tienda (ES y EN): barra lateral de filtros, barra de orden
+ * con filtros rápidos, filtros aplicados y la rejilla de cards.
+ *
+ * - El servidor pinta todo el catálogo en orden de relevancia y los conteos
+ *   del catálogo completo (la página se prerenderiza: no ve la URL).
+ * - El navegador (src/scripts/shop/catalogFilters.ts) aplica los filtros sin
+ *   recargar: oculta y reordena estas mismas cards, recalcula los conteos y
+ *   escribe el estado en la URL para que sobreviva al volver de una ficha.
+ * - La lógica (conteos, orden, histograma, URL) es pura y con tests en
+ *   src/lib/catalog.ts. El motion (reacomodo de la rejilla, luz del cursor)
+ *   va en src/scripts/shop/catalog.ts y escucha `shop:beforerender` y
+ *   `shop:render` sobre #shopResults.
+ * - En celular y tablet la barra lateral es un panel que sube desde abajo.
+ *
+ * Los estilos son globales (con prefijo .ctlg) porque el script crea
+ * elementos (filtros aplicados) que un estilo con alcance no alcanza.
+ */
+import ProductCard from "../ProductCard.astro";
+import Icon from "../Icon.astro";
+import { getRating } from "../../lib/products.ts";
+import { formatCop } from "../../lib/money.ts";
+import type { Lang } from "../../i18n/index.ts";
+import {
+  FLAGS, RATING_STEPS, emptyState, facetCounts, flagCount, groupValues, hasRatings,
+  priceBins, priceBounds, ratingCounts, visibleGroups,
+  type CatalogItem, type Flag, type Group,
+} from "../../lib/catalog.ts";
+
+interface Props {
+  lang: Lang;
+  /** Productos ya en orden de relevancia. `catKey` es la clave estable de la categoría. */
+  products: any[];
+}
+
+const { lang, products } = Astro.props;
+const en = lang === "en";
+const PAGE_SIZE = 24;
+const BINS = 18;
+
+const T = en
+  ? {
+      title: "Catalog", filters: "Filters", clear: "Clear", clearAll: "Clear all", close: "Close filters",
+      quick: "Quick filters", sortBy: "Sort by",
+      groups: { cat: "Category", origin: "Origin", process: "Process", roast: "Roast" } as Record<Group, string>,
+      price: "Price", rating: "Rating", ratingOpt: (n: number) => `${n} stars & up`,
+      flags: { fast: "Fast delivery", deal: "On sale", new: "New arrivals", bestseller: "Best sellers" } as Record<Flag, string>,
+      sorts: { relevance: "Relevance", "price-asc": "Price: low to high", "price-desc": "Price: high to low", "rating-desc": "Top rated" },
+      min: "Min", max: "Max", minAria: "Minimum price", maxAria: "Maximum price",
+      emptyTitle: "No products match these filters",
+      emptyText: "Remove one or browse the whole catalog.",
+      more: "Show more", seeMore: "Show more", seeLess: "Show less",
+    }
+  : {
+      title: "Catálogo", filters: "Filtros", clear: "Limpiar", clearAll: "Limpiar todo", close: "Cerrar filtros",
+      quick: "Filtros rápidos", sortBy: "Ordenar por",
+      groups: { cat: "Categoría", origin: "Origen", process: "Proceso", roast: "Tueste" } as Record<Group, string>,
+      price: "Precio", rating: "Calificación", ratingOpt: (n: number) => `${n} estrellas o más`,
+      flags: { fast: "Entrega rápida", deal: "En oferta", new: "Novedades", bestseller: "Más vendidos" } as Record<Flag, string>,
+      sorts: { relevance: "Relevancia", "price-asc": "Menor precio", "price-desc": "Mayor precio", "rating-desc": "Mejor calificados" },
+      min: "Mínimo", max: "Máximo", minAria: "Precio mínimo", maxAria: "Precio máximo",
+      emptyTitle: "Ningún producto cumple estos filtros",
+      emptyText: "Quite alguno o vea todo el catálogo.",
+      more: "Mostrar más", seeMore: "Ver más", seeLess: "Ver menos",
+    };
+
+/** Textos con número que también usa el navegador (mismas reglas en los dos lados). */
+const countText = (n: number) => (en ? `${n} ${n === 1 ? "product" : "products"}` : `${n} ${n === 1 ? "producto" : "productos"}`);
+const showText = (n: number) => (en ? `Show ${countText(n)}` : `Ver ${countText(n)}`);
+
+const FLAG_ICON: Record<Flag, "truck" | "percent" | "sparkles" | "flame"> = {
+  fast: "truck", deal: "percent", new: "sparkles", bestseller: "flame",
+};
+
+// Modelo del catálogo
+const items: CatalogItem[] = products.map((p, i) => ({
+  id: String(p.id),
+  cat: String(p.catKey ?? p.category ?? ""),
+  origin: p.origin ?? null,
+  process: p.process ?? null,
+  roast: p.roast ?? null,
+  price: Number(p.price) || 0,
+  rating: getRating(p)?.value ?? 0,
+  flags: { fast: !!p.fast, deal: !!p.deal, new: !!p.new, bestseller: !!p.bestseller },
+  rank: i,
+}));
+
+const catLabel: Record<string, string> = {};
+const catThumb: Record<string, string> = {};
+for (const p of products) {
+  const k = String(p.catKey ?? p.category ?? "");
+  catLabel[k] ??= p.category ?? k;
+  catThumb[k] ??= p.image;
+}
+const labelOf = (g: Group, v: string) => (g === "cat" ? catLabel[v] ?? v : v);
+
+const s0 = emptyState();
+const visible = visibleGroups(items);
+const bounds = priceBounds(items);
+const bins = priceBins(items, s0, bounds, BINS);
+const binMax = Math.max(1, ...bins);
+const ratingsOn = hasRatings(items);
+const rCounts = ratingCounts(items, s0);
+const total = items.length;
+
+const listGroups = visible.groups.filter((g) => g !== "cat");
+const sorts = Object.entries(T.sorts).filter(([k]) => k !== "rating-desc" || ratingsOn);
+
+// Datos para el navegador
+const clientData = {
+  lang,
+  pageSize: PAGE_SIZE,
+  bins: BINS,
+  items,
+  labels: { cat: catLabel },
+  text: {
+    flags: T.flags,
+    sorts: T.sorts,
+    clearAll: T.clearAll,
+    removeFilter: en ? "Remove filter" : "Quitar filtro",
+    from: en ? "From" : "Desde",
+    upTo: en ? "Up to" : "Hasta",
+    to: en ? "to" : "a",
+    ratingOpt: en ? "{n}+ stars" : "{n} estrellas o más",
+    showing: en ? "Showing {a} of {b}" : "Mostrando {a} de {b}",
+    seeMore: T.seeMore,
+    seeLess: T.seeLess,
+    one: en ? "product" : "producto",
+    many: en ? "products" : "productos",
+    show: en ? "Show" : "Ver",
+  },
+};
+const clientJson = JSON.stringify(clientData).replace(/</g, "\\u003c");
+---
+
+<section class="ctlg" data-catalog aria-labelledby="ctlgTitle">
+  <h2 id="ctlgTitle" class="sr-only">{T.title}</h2>
+
+  <div class="ctlg__layout">
+    <div class="ctlg__scrim" data-scrim hidden></div>
+
+    <aside class="ctlg__side" id="ctlgSide" aria-labelledby="ctlgSideTitle" data-side>
+      <div class="ctlg__side-head">
+        <span class="ctlg__handle" data-handle aria-hidden="true"></span>
+        <h3 id="ctlgSideTitle" class="ctlg__side-title">
+          <Icon name="sliders" size={18} />
+          {T.filters}
+        </h3>
+        <button type="button" class="ctlg__link-btn" data-clear hidden>{T.clear}</button>
+        <button type="button" class="ctlg__close" data-close aria-label={T.close}>
+          <Icon name="x" size={20} />
+        </button>
+      </div>
+
+      <div class="ctlg__side-scroll" data-side-scroll>
+        {visible.groups.includes("cat") && (
+          <section class="ctlg__group" data-group="cat">
+            <h4 class="ctlg__group-title">
+              <button type="button" class="ctlg__group-head" aria-expanded="true" aria-controls="ctlg-g-cat">
+                <span>{T.groups.cat}</span>
+                <span class="ctlg__sel" data-sel hidden></span>
+                <Icon name="chevron-down" size={18} class="ctlg__chev" />
+              </button>
+            </h4>
+            <div class="ctlg__group-body" id="ctlg-g-cat">
+              <div class="ctlg__group-inner">
+                <div class="ctlg__tiles">
+                  {(() => {
+                    const counts = facetCounts(items, s0, "cat");
+                    return groupValues(items, "cat").map((v) => (
+                      <label class="ctlg__tile" data-opt>
+                        <input type="checkbox" name="cat" value={v} class="ctlg__input" />
+                        <span class="ctlg__tile-img">
+                          <img src={catThumb[v]} alt="" loading="lazy" decoding="async" width="160" height="100" />
+                        </span>
+                        <span class="ctlg__tile-row">
+                          <span class="ctlg__tile-name">{labelOf("cat", v)}</span>
+                          <span class="ctlg__n" data-n>{counts.get(v) ?? 0}</span>
+                        </span>
+                        <span class="ctlg__tile-check" aria-hidden="true">
+                          <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5l3 3 6-6.5" /></svg>
+                        </span>
+                      </label>
+                    ));
+                  })()}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {listGroups.map((g) => {
+          const counts = facetCounts(items, s0, g);
+          const values = groupValues(items, g);
+          return (
+            <section class="ctlg__group" data-group={g}>
+              <h4 class="ctlg__group-title">
+                <button type="button" class="ctlg__group-head" aria-expanded="true" aria-controls={`ctlg-g-${g}`}>
+                  <span>{T.groups[g]}</span>
+                  <span class="ctlg__sel" data-sel hidden></span>
+                  <Icon name="chevron-down" size={18} class="ctlg__chev" />
+                </button>
+              </h4>
+              <div class="ctlg__group-body" id={`ctlg-g-${g}`}>
+                <div class="ctlg__group-inner">
+                  <div class="ctlg__list" data-list>
+                    {values.map((v, i) => (
+                      <label class="ctlg__opt" data-opt data-extra={i >= 6 ? "" : undefined}>
+                        <input type="checkbox" name={g} value={v} class="ctlg__input" />
+                        <span class="ctlg__box" aria-hidden="true">
+                          <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5l3 3 6-6.5" /></svg>
+                        </span>
+                        <span class="ctlg__opt-label">{labelOf(g, v)}</span>
+                        <span class="ctlg__n" data-n>{counts.get(v) ?? 0}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {values.length > 6 && (
+                    <button type="button" class="ctlg__link-btn ctlg__more-opts" data-more-opts aria-expanded="false">
+                      {T.seeMore} ({values.length - 6})
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          );
+        })}
+
+        {visible.price && (
+          <section class="ctlg__group" data-group="price">
+            <h4 class="ctlg__group-title">
+              <button type="button" class="ctlg__group-head" aria-expanded="true" aria-controls="ctlg-g-price">
+                <span>{T.price}</span>
+                <span class="ctlg__sel" data-sel hidden></span>
+                <Icon name="chevron-down" size={18} class="ctlg__chev" />
+              </button>
+            </h4>
+            <div class="ctlg__group-body" id="ctlg-g-price">
+              <div class="ctlg__group-inner">
+                <div
+                  class="ctlg__price"
+                  data-price
+                  data-min={bounds.min}
+                  data-max={bounds.max}
+                  data-step={bounds.step}
+                >
+                  <div class="ctlg__hist" data-hist aria-hidden="true">
+                    {bins.map((n) => (
+                      <span
+                        class="ctlg__hbar"
+                        data-in=""
+                        style={`--h:${n ? 0.18 + 0.82 * (n / binMax) : 0}`}
+                      ></span>
+                    ))}
+                  </div>
+                  <div class="ctlg__range">
+                    <span class="ctlg__track" aria-hidden="true"><span class="ctlg__fill"></span></span>
+                    <input
+                      type="range"
+                      class="ctlg__thumb"
+                      data-range="min"
+                      min={bounds.min}
+                      max={bounds.max}
+                      step={bounds.step}
+                      value={bounds.min}
+                      aria-label={T.minAria}
+                      aria-valuetext={formatCop(bounds.min, lang)}
+                    />
+                    <input
+                      type="range"
+                      class="ctlg__thumb"
+                      data-range="max"
+                      min={bounds.min}
+                      max={bounds.max}
+                      step={bounds.step}
+                      value={bounds.max}
+                      aria-label={T.maxAria}
+                      aria-valuetext={formatCop(bounds.max, lang)}
+                    />
+                  </div>
+                  <div class="ctlg__fields">
+                    <label class="ctlg__field">
+                      <span>{T.min}</span>
+                      <input type="text" inputmode="numeric" autocomplete="off" data-field="min" value={formatCop(bounds.min, lang)} aria-label={T.minAria} />
+                    </label>
+                    <span class="ctlg__dash" aria-hidden="true"></span>
+                    <label class="ctlg__field">
+                      <span>{T.max}</span>
+                      <input type="text" inputmode="numeric" autocomplete="off" data-field="max" value={formatCop(bounds.max, lang)} aria-label={T.maxAria} />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {visible.rating && (
+          <section class="ctlg__group" data-group="rating">
+            <h4 class="ctlg__group-title">
+              <button type="button" class="ctlg__group-head" aria-expanded="true" aria-controls="ctlg-g-rating">
+                <span>{T.rating}</span>
+                <span class="ctlg__sel" data-sel hidden></span>
+                <Icon name="chevron-down" size={18} class="ctlg__chev" />
+              </button>
+            </h4>
+            <div class="ctlg__group-body" id="ctlg-g-rating">
+              <div class="ctlg__group-inner">
+                <div class="ctlg__list">
+                  {RATING_STEPS.map((t) => (
+                    <label class="ctlg__opt" data-opt>
+                      <input type="radio" name="rating" value={t} class="ctlg__input" />
+                      <span class="ctlg__box ctlg__box--round" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5l3 3 6-6.5" /></svg>
+                      </span>
+                      <span class="ctlg__opt-label">
+                        <span class="ctlg__stars" aria-hidden="true" style={`--v:${t / 5}`}>★★★★★</span>
+                        <span>{T.ratingOpt(t)}</span>
+                      </span>
+                      <span class="ctlg__n" data-n>{rCounts.get(t) ?? 0}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      <div class="ctlg__side-foot">
+        <button type="button" class="ctlg__ghost" data-clear-foot>{T.clearAll}</button>
+        <button type="button" class="ctlg__primary" data-close data-show>{showText(total)}</button>
+      </div>
+    </aside>
+
+    <div class="ctlg__main">
+      <div class="ctlg__bar">
+        <button type="button" class="ctlg__filters-btn" data-open aria-controls="ctlgSide" aria-expanded="false">
+          <Icon name="sliders" size={18} />
+          <span>{T.filters}</span>
+          <span class="ctlg__badge" data-active-count hidden>0</span>
+        </button>
+
+        <div class="ctlg__chips" role="group" aria-label={T.quick}>
+          {FLAGS.map((f) => {
+            const n = flagCount(items, s0, f);
+            return (
+              <button type="button" class="ctlg__chip" data-flag={f} aria-pressed="false" disabled={n === 0}>
+                <Icon name={FLAG_ICON[f]} size={16} />
+                <span>{T.flags[f]}</span>
+                <span class="ctlg__chip-n" data-n>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div class="ctlg__sort" data-sort>
+          <button type="button" class="ctlg__sort-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="ctlgSortList" data-sort-btn>
+            <Icon name="arrow-up-down" size={16} />
+            <span class="ctlg__sort-label">{T.sortBy}</span>
+            <span class="ctlg__sort-value" data-sort-value>{T.sorts.relevance}</span>
+            <Icon name="chevron-down" size={16} class="ctlg__chev" />
+          </button>
+          <ul class="ctlg__sort-list" id="ctlgSortList" role="listbox" aria-label={T.sortBy} tabindex="-1" hidden>
+            {sorts.map(([k, label]) => (
+              <li role="option" id={`ctlg-sort-${k}`} data-value={k} aria-selected={k === "relevance" ? "true" : "false"}>
+                <span>{label}</span>
+                <Icon name="check" size={16} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div class="ctlg__status">
+        <p class="ctlg__total"><span data-total>{countText(total)}</span></p>
+        <ul class="ctlg__applied" data-applied aria-label={en ? "Applied filters" : "Filtros aplicados"}></ul>
+        <button type="button" class="ctlg__link-btn" data-clear-all hidden>{T.clearAll}</button>
+      </div>
+      <p class="sr-only" aria-live="polite" data-announce></p>
+
+      <div class="ctlg__grid" id="shopResults">
+        {products.map((p) => (
+          <ProductCard product={p} lang={lang} />
+        ))}
+      </div>
+
+      <div class="ctlg__empty" data-empty hidden>
+        <span class="ctlg__empty-ico" aria-hidden="true"><Icon name="search" size={28} /></span>
+        <p class="ctlg__empty-title">{T.emptyTitle}</p>
+        <p class="ctlg__empty-text">{T.emptyText}</p>
+        <button type="button" class="ctlg__primary" data-clear-empty>{T.clearAll}</button>
+      </div>
+
+      <div class="ctlg__pager" data-pager hidden>
+        <p class="ctlg__pager-text" data-pager-text></p>
+        <span class="ctlg__pager-bar" aria-hidden="true"><span data-pager-fill></span></span>
+        <button type="button" class="ctlg__ghost" data-more>{T.more}</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" data-catalog-data set:html={clientJson}></script>
+</section>
+
+<script>
+  import { initCatalog } from "../../scripts/shop/catalogFilters.ts";
+  initCatalog();
+  document.addEventListener("astro:page-load", initCatalog);
+</script>
+
+<style is:global>
+  /* ═══ Catálogo ═══════════════════════════════════════════════════════════ */
+  .ctlg {
+    --ctlg-ease: cubic-bezier(.2, .8, .2, 1);
+    --ctlg-tint: color-mix(in oklab, var(--caramel) 9%, transparent);
+    --ctlg-line: color-mix(in oklab, var(--border) 85%, var(--kraft));
+    padding: .5rem 0 3rem;
+  }
+
+  .ctlg__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .ctlg__main { min-width: 0; }
+
+  /* ── Barra superior: filtros rápidos y orden ─────────────────────────── */
+  .ctlg__bar {
+    position: sticky;
+    top: var(--nav-offset);
+    transition: top var(--nav-dur) var(--ease), box-shadow .3s var(--ease);
+    z-index: 39;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .7rem 0;
+    background: var(--bg);
+    flex-wrap: wrap;
+  }
+
+  .ctlg__bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--ctlg-line);
+  }
+
+  .ctlg__chips {
+    order: 3;
+    flex: 1 0 100%;
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -1.25rem;
+    padding: .1rem 1.25rem;
+    scroll-padding-inline: 1.25rem;
+    mask-image: linear-gradient(90deg, transparent 0, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+  }
+
+  .ctlg__chips::-webkit-scrollbar { display: none; }
+
+  .ctlg__chip,
+  .ctlg__filters-btn,
+  .ctlg__sort-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    height: 40px;
+    padding: 0 .85rem 0 .75rem;
+    border: 1px solid var(--ctlg-line);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--espresso);
+    font-family: var(--font-body);
+    font-size: .86rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color .25s var(--ease),
+      border-color .25s var(--ease),
+      color .25s var(--ease),
+      transform .2s var(--ease),
+      box-shadow .25s var(--ease);
+  }
+
+  .ctlg__chip svg { color: var(--caramel); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), color .25s var(--ease); }
+
+  .ctlg__chip-n,
+  .ctlg__badge {
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 .35rem;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: color-mix(in oklab, var(--espresso) 7%, transparent);
+    color: var(--coffee-700);
+    transition: background-color .25s var(--ease), color .25s var(--ease);
+  }
+
+  .ctlg__badge { background: var(--caramel); color: var(--accent-contrast); }
+  .ctlg__badge[hidden] { display: none; }
+
+  .ctlg__chip[aria-pressed="true"] {
+    background: var(--espresso);
+    border-color: var(--espresso);
+    color: var(--cream);
+  }
+
+  .ctlg__chip[aria-pressed="true"] svg { color: var(--mucilage); }
+  .ctlg__chip[aria-pressed="true"] .ctlg__chip-n { background: rgba(var(--cream-rgb), .16); color: var(--cream); }
+
+  .ctlg__chip:disabled {
+    cursor: not-allowed;
+    color: var(--ink-muted);
+    background: transparent;
+    border-style: dashed;
+  }
+
+  .ctlg__chip:disabled svg { color: currentColor; }
+  .ctlg__chip:disabled .ctlg__chip-n { background: transparent; color: var(--ink-muted); }
+
+  .ctlg__chip:active:not(:disabled),
+  .ctlg__filters-btn:active,
+  .ctlg__sort-btn:active { transform: scale(.96); }
+
+  .ctlg__chip:focus-visible,
+  .ctlg__filters-btn:focus-visible,
+  .ctlg__sort-btn:focus-visible,
+  .ctlg__link-btn:focus-visible,
+  .ctlg__ghost:focus-visible,
+  .ctlg__primary:focus-visible,
+  .ctlg__close:focus-visible,
+  .ctlg__group-head:focus-visible {
+    outline: 2px solid var(--caramel);
+    outline-offset: 2px;
+  }
+
+  .ctlg__filters-btn { order: 1; }
+  .ctlg__filters-btn svg { color: var(--caramel); }
+
+  /* Orden */
+  .ctlg__sort {
+    order: 2;
+    position: relative;
+    margin-left: auto;
+  }
+
+  .ctlg__sort-btn svg:first-child { color: var(--caramel); }
+  .ctlg__sort-label { display: none; color: var(--ink-muted); font-weight: 500; }
+  .ctlg__sort-btn .ctlg__chev { color: var(--coffee-700); transition: transform .35s var(--ctlg-ease); }
+  .ctlg__sort-btn[aria-expanded="true"] .ctlg__chev { transform: rotate(180deg); }
+
+  .ctlg__sort-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + .5rem);
+    z-index: 5;
+    min-width: 15rem;
+    margin: 0;
+    padding: .35rem;
+    list-style: none;
+    background: var(--card);
+    border: 1px solid var(--ctlg-line);
+    border-radius: 14px;
+    box-shadow: 0 24px 48px -20px rgba(var(--espresso-rgb), .35), 0 4px 12px -6px rgba(var(--espresso-rgb), .12);
+    transform-origin: top right;
+    animation: ctlg-pop .26s var(--ctlg-ease);
+  }
+
+  .ctlg__sort-list:focus { outline: none; }
+
+  .ctlg__sort-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 44px;
+    padding: 0 .8rem;
+    border-radius: 10px;
+    font-size: .9rem;
+    font-weight: 500;
+    color: var(--espresso);
+    cursor: pointer;
+    transition: background-color .18s var(--ease);
+  }
+
+  .ctlg__sort-list li svg { color: var(--caramel); opacity: 0; transform: scale(.6); transition: opacity .2s var(--ease), transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .ctlg__sort-list li[aria-selected="true"] { font-weight: 650; }
+  .ctlg__sort-list li[aria-selected="true"] svg { opacity: 1; transform: none; }
+  .ctlg__sort-list li:hover,
+  .ctlg__sort-list li.is-active { background: var(--ctlg-tint); }
+
+  @keyframes ctlg-pop {
+    from { opacity: 0; transform: translateY(-6px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ── Total y filtros aplicados ───────────────────────────────────────── */
+  .ctlg__status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    min-height: 2.5rem;
+    padding: .9rem 0 .8rem;
+  }
+
+  .ctlg__total {
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 700;
+    color: var(--espresso);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ctlg__total span { display: inline-block; }
+  .ctlg__total span.is-roll { animation: ctlg-roll .38s var(--ctlg-ease); }
+
+  @keyframes ctlg-roll {
+    from { opacity: 0; transform: translateY(45%); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .ctlg__applied {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ctlg__applied:empty { display: none; }
+
+  .ctlg__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    height: 32px;
+    padding: 0 .2rem 0 .75rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--caramel) 13%, var(--card));
+    color: var(--caramel-ink);
+    font-size: .82rem;
+    font-weight: 600;
+    animation: ctlg-pill-in .3s cubic-bezier(.3, 1.4, .5, 1);
+  }
+
+  .ctlg__pill button {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color .2s var(--ease), transform .2s var(--ease);
+  }
+
+  .ctlg__pill button:hover { background: color-mix(in oklab, var(--caramel) 22%, transparent); transform: rotate(90deg); }
+  .ctlg__pill button:focus-visible { outline: 2px solid var(--caramel); outline-offset: 1px; }
+
+  @keyframes ctlg-pill-in {
+    from { opacity: 0; transform: scale(.7); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .ctlg__link-btn {
+    padding: .35rem .15rem;
+    border: none;
+    background: none;
+    color: var(--caramel-ink);
+    font-family: var(--font-body);
+    font-size: .84rem;
+    font-weight: 650;
+    cursor: pointer;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 100% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size .3s var(--ctlg-ease);
+  }
+
+  .ctlg__link-btn:hover { background-size: 0 1px; background-position: 100% 100%; }
+  .ctlg__link-btn[hidden] { display: none; }
+
+  /* ── Rejilla ─────────────────────────────────────────────────────────── */
+  .ctlg__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+    align-items: stretch;
+  }
+
+  .ctlg__grid > [hidden] { display: none; }
+
+  .ctlg__empty {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: .5rem;
+    padding: 3.5rem 1.5rem;
+    border: 1px dashed var(--ctlg-line);
+    border-radius: var(--radius-lg);
+    animation: ctlg-pill-in .35s var(--ctlg-ease);
+  }
+
+  .ctlg__empty[hidden] { display: none; }
+
+  .ctlg__empty-ico {
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    margin-bottom: .25rem;
+    border-radius: 50%;
+    background: var(--linen);
+    color: var(--caramel);
+  }
+
+  .ctlg__empty-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--espresso); }
+  .ctlg__empty-text { margin: 0 0 .75rem; font-size: .92rem; color: var(--ink-muted); }
+
+  .ctlg__pager {
+    display: grid;
+    justify-items: center;
+    gap: .7rem;
+    padding: 2.25rem 0 .5rem;
+  }
+
+  .ctlg__pager[hidden] { display: none; }
+  .ctlg__pager-text { margin: 0; font-size: .86rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+  .ctlg__pager-bar {
+    width: min(14rem, 60%);
+    height: 3px;
+    border-radius: 999px;
+    background: var(--ctlg-line);
+    overflow: hidden;
+  }
+
+  .ctlg__pager-bar span {
+    display: block;
+    height: 100%;
+    width: var(--p, 0%);
+    background: var(--caramel);
+    border-radius: inherit;
+    transition: width .5s var(--ctlg-ease);
+  }
+
+  .ctlg__ghost,
+  .ctlg__primary {
+    min-height: 44px;
+    padding: 0 1.3rem;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: .9rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background-color .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease), transform .2s var(--ease);
+  }
+
+  .ctlg__ghost {
+    border: 1px solid var(--ctlg-line);
+    background: var(--card);
+    color: var(--espresso);
+  }
+
+  .ctlg__ghost:hover { border-color: var(--espresso); }
+
+  .ctlg__primary {
+    border: 1px solid var(--espresso);
+    background: var(--espresso);
+    color: var(--cream);
+  }
+
+  .ctlg__primary:hover { background: var(--coffee-700); }
+  .ctlg__ghost:active,
+  .ctlg__primary:active { transform: scale(.97); }
+
+  /* ── Barra lateral (panel inferior en celular y tablet) ───────────────── */
+  .ctlg__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(var(--espresso-rgb), .42);
+    opacity: 0;
+    transition: opacity .35s var(--ease);
+  }
+
+  .ctlg__scrim[hidden] { display: none; }
+  .ctlg.is-open .ctlg__scrim { opacity: 1; }
+
+  .ctlg__side {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 901;
+    display: flex;
+    flex-direction: column;
+    max-height: min(88dvh, 46rem);
+    background: var(--card);
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -18px 48px -16px rgba(var(--espresso-rgb), .35);
+    transform: translateY(calc(100% + 2rem + var(--drag, 0px)));
+    visibility: hidden;
+    transition: transform .5s var(--ctlg-ease), visibility 0s linear .5s;
+  }
+
+  .ctlg.is-open .ctlg__side {
+    transform: translateY(var(--drag, 0px));
+    visibility: visible;
+    transition: transform .5s var(--ctlg-ease), visibility 0s;
+  }
+
+  .ctlg.is-dragging .ctlg__side { transition: none; }
+
+  .ctlg__side-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1.35rem 1.25rem .85rem;
+    border-bottom: 1px solid var(--ctlg-line);
+  }
+
+  .ctlg__handle {
+    position: absolute;
+    top: .55rem;
+    left: 50%;
+    width: 2.75rem;
+    height: 5px;
+    margin-left: -1.375rem;
+    border-radius: 999px;
+    background: var(--ctlg-line);
+    touch-action: none;
+  }
+
+  .ctlg__handle::before {
+    content: "";
+    position: absolute;
+    inset: -14px -24px;
+  }
+
+  .ctlg__side-title {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 auto 0 0;
+    font-family: var(--font-body);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--espresso);
+  }
+
+  .ctlg__side-title svg { color: var(--caramel); }
+
+  .ctlg__close {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    margin-right: -.5rem;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--espresso);
+    cursor: pointer;
+    transition: background-color .2s var(--ease), transform .3s var(--ctlg-ease);
+  }
+
+  .ctlg__close:hover { background: var(--ctlg-tint); transform: rotate(90deg); }
+
+  .ctlg__side-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .25rem 1.25rem 1rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ctlg-line) transparent;
+  }
+
+  .ctlg__side-foot {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .6rem;
+    padding: .85rem 1.25rem calc(.85rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ctlg-line);
+  }
+
+  /* Grupos */
+  .ctlg__group + .ctlg__group { border-top: 1px solid var(--ctlg-line); }
+
+  .ctlg__group-title { margin: 0; font: inherit; }
+
+  .ctlg__group-head {
+    width: 100%;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--espresso);
+    font-family: var(--font-body);
+    font-size: .93rem;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ctlg__group-head > span:first-child { margin-right: auto; }
+  .ctlg__group-head .ctlg__chev { color: var(--coffee-700); transition: transform .4s var(--ctlg-ease); }
+  .ctlg__group-head[aria-expanded="false"] .ctlg__chev { transform: rotate(-90deg); }
+
+  .ctlg__sel {
+    min-width: 1.3rem;
+    height: 1.3rem;
+    padding: 0 .3rem;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--caramel);
+    color: var(--accent-contrast);
+    font-size: .7rem;
+    font-weight: 700;
+    animation: ctlg-pill-in .3s cubic-bezier(.3, 1.6, .5, 1);
+  }
+
+  .ctlg__sel[hidden] { display: none; }
+
+  .ctlg__group-body {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows .45s var(--ctlg-ease), opacity .3s var(--ease);
+  }
+
+  .ctlg__group-title:has([aria-expanded="false"]) + .ctlg__group-body {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  .ctlg__group-inner {
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 1rem;
+  }
+
+  .ctlg__group-title:has([aria-expanded="false"]) + .ctlg__group-body .ctlg__group-inner { visibility: hidden; transition: visibility 0s .45s; }
+
+  .ctlg__input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+
+  /* Opciones en lista */
+  .ctlg__list { display: grid; gap: .1rem; }
+
+  .ctlg__opt {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-height: 44px;
+    margin: 0 -.55rem;
+    padding: 0 .55rem;
+    border-radius: 10px;
+    font-size: .9rem;
+    color: var(--espresso);
+    cursor: pointer;
+    transition: background-color .2s var(--ease), opacity .25s var(--ease);
+  }
+
+  .ctlg__opt[data-extra] { display: none; }
+  .ctlg__list.is-expanded .ctlg__opt[data-extra] { display: flex; }
+
+  .ctlg__opt-label {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+  }
+
+  .ctlg__stars {
+    position: relative;
+    display: inline-block;
+    letter-spacing: .06em;
+    font-size: .85rem;
+    color: var(--border);
+  }
+
+  .ctlg__stars::after {
+    content: "★★★★★";
+    position: absolute;
+    inset: 0;
+    width: calc(var(--v) * 100%);
+    overflow: hidden;
+    color: var(--warning-border);
+  }
+
+  .ctlg__box {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid color-mix(in oklab, var(--coffee-700) 45%, transparent);
+    border-radius: 6px;
+    background: var(--card);
+    transition: background-color .2s var(--ease), border-color .2s var(--ease), transform .25s cubic-bezier(.3, 1.6, .5, 1);
+  }
+
+  .ctlg__box--round { border-radius: 50%; }
+
+  .ctlg__box svg path,
+  .ctlg__tile-check svg path {
+    fill: none;
+    stroke: var(--accent-contrast);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 16;
+    stroke-dashoffset: 16;
+    transition: stroke-dashoffset .3s var(--ctlg-ease) .05s;
+  }
+
+  .ctlg__input:checked + .ctlg__box {
+    background: var(--caramel);
+    border-color: var(--caramel);
+  }
+
+  .ctlg__input:checked + .ctlg__box svg path { stroke-dashoffset: 0; }
+  .ctlg__opt:active .ctlg__box { transform: scale(.86); }
+
+  .ctlg__input:focus-visible + .ctlg__box,
+  .ctlg__input:focus-visible ~ .ctlg__tile-img {
+    outline: 2px solid var(--caramel);
+    outline-offset: 2px;
+  }
+
+  .ctlg__n {
+    flex-shrink: 0;
+    min-width: 1.5rem;
+    text-align: right;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ctlg__n.is-roll { animation: ctlg-roll .35s var(--ctlg-ease); }
+
+  .ctlg__opt.is-empty,
+  .ctlg__tile.is-empty { opacity: .42; cursor: not-allowed; }
+
+  /* Categorías como mosaicos con foto */
+  .ctlg__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+  }
+
+  .ctlg__tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--ctlg-line);
+    border-radius: 14px;
+    background: var(--card);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .25s var(--ease), box-shadow .3s var(--ease), transform .3s var(--ctlg-ease), opacity .25s var(--ease);
+  }
+
+  .ctlg__tile-img {
+    display: block;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--linen);
+  }
+
+  .ctlg__tile-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .7s var(--ctlg-ease), filter .3s var(--ease);
+  }
+
+  .ctlg__tile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    padding: .5rem .65rem .55rem;
+  }
+
+  .ctlg__tile-name {
+    font-size: .86rem;
+    font-weight: 650;
+    color: var(--espresso);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ctlg__tile .ctlg__n { min-width: 0; }
+
+  .ctlg__tile-check {
+    position: absolute;
+    top: .45rem;
+    right: .45rem;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--caramel);
+    box-shadow: 0 2px 6px rgba(var(--espresso-rgb), .25);
+    opacity: 0;
+    transform: scale(.4);
+    transition: opacity .2s var(--ease), transform .35s cubic-bezier(.3, 1.6, .5, 1);
+  }
+
+  .ctlg__tile:has(.ctlg__input:checked) {
+    border-color: var(--caramel);
+    box-shadow: 0 0 0 1px var(--caramel), 0 10px 24px -14px rgba(var(--caramel-rgb), .7);
+  }
+
+  .ctlg__tile:has(.ctlg__input:checked) .ctlg__tile-check { opacity: 1; transform: none; }
+  .ctlg__tile:has(.ctlg__input:checked) .ctlg__tile-check svg path { stroke-dashoffset: 0; }
+  .ctlg__tile.is-empty img { filter: grayscale(1); }
+  .ctlg__tile:active { transform: scale(.97); }
+
+  /* Precio */
+  .ctlg__price { --lo: 0%; --hi: 100%; padding-top: .15rem; }
+
+  .ctlg__hist {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 46px;
+    padding: 0 11px;
+  }
+
+  .ctlg__hbar {
+    flex: 1;
+    height: 100%;
+    border-radius: 3px 3px 1px 1px;
+    background: var(--ctlg-line);
+    transform: scaleY(var(--h, 0));
+    transform-origin: bottom;
+    transition: transform .55s var(--ctlg-ease), background-color .25s var(--ease);
+  }
+
+  .ctlg__hbar[data-in] { background: color-mix(in oklab, var(--caramel) 70%, var(--card)); }
+
+  .ctlg__range {
+    position: relative;
+    height: 28px;
+    margin-top: -2px;
+  }
+
+  .ctlg__track {
+    position: absolute;
+    left: 11px;
+    right: 11px;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 999px;
+    background: var(--ctlg-line);
+  }
+
+  .ctlg__fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--lo);
+    right: calc(100% - var(--hi));
+    border-radius: inherit;
+    background: var(--caramel);
+  }
+
+  .ctlg__thumb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: none;
+    pointer-events: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .ctlg__thumb:focus { outline: none; }
+
+  .ctlg__thumb::-webkit-slider-runnable-track { height: 100%; background: none; }
+  .ctlg__thumb::-moz-range-track { height: 100%; background: none; }
+
+  .ctlg__thumb::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    width: 22px;
+    height: 22px;
+    margin-top: 3px;
+    border-radius: 50%;
+    border: 2px solid var(--caramel);
+    background: var(--card);
+    box-shadow: 0 2px 6px rgba(var(--espresso-rgb), .22);
+    cursor: grab;
+    transition: transform .2s var(--ease), box-shadow .25s var(--ease);
+  }
+
+  .ctlg__thumb::-moz-range-thumb {
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--caramel);
+    background: var(--card);
+    box-shadow: 0 2px 6px rgba(var(--espresso-rgb), .22);
+    cursor: grab;
+    transition: transform .2s var(--ease), box-shadow .25s var(--ease);
+  }
+
+  .ctlg__thumb:hover::-webkit-slider-thumb { transform: scale(1.1); }
+  .ctlg__thumb:hover::-moz-range-thumb { transform: scale(1.1); }
+  .ctlg__thumb:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.15); box-shadow: 0 0 0 8px rgba(var(--caramel-rgb), .16), 0 2px 6px rgba(var(--espresso-rgb), .22); }
+  .ctlg__thumb:active::-moz-range-thumb { cursor: grabbing; transform: scale(1.15); box-shadow: 0 0 0 8px rgba(var(--caramel-rgb), .16), 0 2px 6px rgba(var(--espresso-rgb), .22); }
+  .ctlg__thumb:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--caramel); }
+  .ctlg__thumb:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--caramel); }
+
+  .ctlg__fields {
+    display: grid;
+    grid-template-columns: 1fr .75rem 1fr;
+    align-items: end;
+    gap: .4rem;
+    margin-top: .55rem;
+  }
+
+  .ctlg__field {
+    display: grid;
+    gap: .25rem;
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .ctlg__field input {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 .7rem;
+    border: 1px solid var(--ctlg-line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--espresso);
+    font-family: var(--font-body);
+    font-size: .9rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+  }
+
+  .ctlg__field input:focus {
+    outline: none;
+    border-color: var(--caramel);
+    box-shadow: 0 0 0 3px rgba(var(--caramel-rgb), .18);
+  }
+
+  .ctlg__dash {
+    height: 1px;
+    margin-bottom: 21px;
+    background: var(--ink-muted);
+  }
+
+  /* ── Hover (solo con mouse) ──────────────────────────────────────────── */
+  @media (hover: hover) and (pointer: fine) {
+    .ctlg__chip:hover:not(:disabled):not([aria-pressed="true"]),
+    .ctlg__filters-btn:hover,
+    .ctlg__sort-btn:hover {
+      border-color: color-mix(in oklab, var(--ctlg-line) 40%, var(--caramel));
+      background: color-mix(in oklab, var(--caramel) 6%, var(--card));
+    }
+
+    .ctlg__chip:hover:not(:disabled) svg { transform: rotate(-10deg) scale(1.12); }
+    .ctlg__opt:hover:not(.is-empty) { background: var(--ctlg-tint); }
+    .ctlg__opt:hover:not(.is-empty) .ctlg__box { border-color: var(--caramel); }
+
+    .ctlg__tile:hover:not(.is-empty) {
+      border-color: color-mix(in oklab, var(--ctlg-line) 40%, var(--caramel));
+      transform: translateY(-2px);
+      box-shadow: 0 14px 28px -18px rgba(var(--espresso-rgb), .45);
+    }
+
+    .ctlg__tile:hover:not(.is-empty) img { transform: scale(1.08); }
+  }
+
+  /* ── Tablet ──────────────────────────────────────────────────────────── */
+  @media (min-width: 768px) {
+    .ctlg__grid {
+      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+      gap: 1rem;
+    }
+
+    .ctlg__chips {
+      order: 2;
+      flex: 1 1 auto;
+      margin: 0;
+      padding: .1rem 0;
+      mask-image: none;
+    }
+
+    .ctlg__sort { order: 3; margin-left: 0; }
+    .ctlg__sort-label { display: inline; }
+    .ctlg__bar { flex-wrap: nowrap; }
+
+    .ctlg__side {
+      left: 50%;
+      right: auto;
+      width: min(34rem, 100%);
+      margin-left: max(-17rem, -50%);
+    }
+  }
+
+  /* ── Escritorio: barra lateral fija ──────────────────────────────────── */
+  @media (min-width: 1024px) {
+    .ctlg__layout {
+      grid-template-columns: 17rem minmax(0, 1fr);
+      gap: 2.25rem;
+      align-items: start;
+    }
+
+    .ctlg__scrim,
+    .ctlg__handle,
+    .ctlg__close,
+    .ctlg__side-foot,
+    .ctlg__filters-btn { display: none !important; }
+
+    .ctlg__side {
+      position: sticky;
+      top: calc(var(--nav-offset) + 1rem);
+      left: auto;
+      right: auto;
+      bottom: auto;
+      z-index: 1;
+      width: auto;
+      margin: 0;
+      max-height: calc(100dvh - var(--nav-offset) - 2rem);
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+      transform: none !important;
+      visibility: visible;
+      transition: top var(--nav-dur) var(--ease);
+    }
+
+    .ctlg__side-head {
+      padding: .95rem 0 .75rem;
+      border-bottom-color: var(--ctlg-line);
+    }
+
+    .ctlg__side-scroll {
+      padding: .25rem .5rem 1rem 0;
+      margin-right: -.5rem;
+    }
+
+    .ctlg__grid {
+      grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 1400px) {
+    .ctlg__layout { grid-template-columns: 18rem minmax(0, 1fr); gap: 3rem; }
+  }
+
+  html.ctlg-lock { overflow: hidden; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ctlg *,
+    .ctlg *::before,
+    .ctlg *::after {
+      animation-duration: .01ms !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .ctlg__input:checked + .ctlg__box { background: Highlight; }
+    .ctlg__chip[aria-pressed="true"] { outline: 2px solid Highlight; }
+  }
+</style>

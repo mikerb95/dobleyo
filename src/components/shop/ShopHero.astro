@@ -345,7 +345,7 @@ const beans = [
                   >{c.title}</text>
                   <path d="M56 170.5H128" class="label__rule" />
                   {c.label.divider && <path d="M92 175.5V194.5" class="label__rule" />}
-                  {c.label.lines.map((l) => (
+                  {c.label.lines.map((l: LabelLine) => (
                     <text
                       x={l.x}
                       y={l.y}
@@ -558,8 +558,13 @@ const beans = [
     60% { transform: translate(14px, -22px); opacity: .5; }
     100% { transform: translate(-10px, -38px); opacity: .85; }
   }
-  .shelf.is-live .shelf__leaves,
+  /* La rama que se mece repinta su capa en cada cuadro (máscara, mezcla y
+     transformación dentro del haz enmascarado): en celular se queda quieta y
+     solo flota el polvo, que casi no cuesta. */
   .shelf.is-live .mote { animation-play-state: running; }
+  @media (min-width: 768px) {
+    .shelf.is-live .shelf__leaves { animation-play-state: running; }
+  }
 
   /* ── Repisa de roble ─────────────────────────────────────────────────── */
   .shelf__board {
@@ -685,8 +690,10 @@ const beans = [
     -webkit-tap-highlight-color: transparent;
   }
   .bag:focus-visible { outline: none; }
+  /* Espresso y no caramelo: el anillo cae sobre la pared (kraft con grano) y
+     el caramelo quedaba cerca de 3:1; el espresso pasa de 6,9:1. */
   .bag:focus-visible .bag__tag {
-    outline: 2px solid var(--caramel-deep);
+    outline: 2px solid var(--espresso);
     outline-offset: 3px;
   }
 

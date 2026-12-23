@@ -1,5 +1,7 @@
 // Campos del formulario de revisión, por tipo de producto. El formulario es
 // el mismo para lo que leyó la IA y para lo que se llena a mano.
+// `ancho: "medio"`: el campo ocupa media fila desde 400 px (pares como
+// altitud desde y hasta, o precio y costo).
 
 import { DEPARTAMENTOS, PROCESOS, TIPOS_ACCESORIO, TUESTES } from "../../../server/services/ingreso/listas.js";
 
@@ -8,10 +10,10 @@ const opciones = (lista) => lista.map((v) => ({ value: v, label: v }));
 const COMERCIO = {
   titulo: "Venta e inventario",
   campos: [
-    { id: "price", label: "Precio de venta", kind: "cop", required: true },
-    { id: "cost", label: "Costo por unidad", kind: "cop", hint: "Lo que le costó cada unidad. Sirve para ver el margen." },
-    { id: "stock_quantity", label: "Unidades que ingresan", kind: "int", required: true },
-    { id: "stock_min", label: "Avisar cuando queden", kind: "int", hint: "Stock mínimo antes de la alerta." },
+    { id: "price", label: "Precio de venta", kind: "cop", required: true, ancho: "medio" },
+    { id: "cost", label: "Costo por unidad", kind: "cop", hint: "Lo que le costó cada unidad. Sirve para ver el margen.", ancho: "medio" },
+    { id: "stock_quantity", label: "Unidades que ingresan", kind: "int", required: true, ancho: "medio" },
+    { id: "stock_min", label: "Avisar cuando queden", kind: "int", hint: "Stock mínimo antes de la alerta.", ancho: "medio" },
   ],
 };
 
@@ -32,12 +34,12 @@ export const SECCIONES = {
     {
       titulo: "Origen",
       campos: [
-        { id: "department", label: "Departamento", kind: "select", options: opciones(DEPARTAMENTOS) },
-        { id: "municipality", label: "Municipio", kind: "text" },
+        { id: "department", label: "Departamento", kind: "select", options: opciones(DEPARTAMENTOS), ancho: "medio" },
+        { id: "municipality", label: "Municipio", kind: "text", ancho: "medio" },
         { id: "farm", label: "Finca", kind: "text" },
         { id: "producer", label: "Productor", kind: "text" },
-        { id: "altitude_min", label: "Altitud desde", kind: "int", unit: "msnm" },
-        { id: "altitude_max", label: "Altitud hasta", kind: "int", unit: "msnm" },
+        { id: "altitude_min", label: "Altitud desde", kind: "int", unit: "msnm", ancho: "medio" },
+        { id: "altitude_max", label: "Altitud hasta", kind: "int", unit: "msnm", ancho: "medio" },
       ],
     },
     {
@@ -47,10 +49,10 @@ export const SECCIONES = {
         { id: "process", label: "Proceso", kind: "text", list: PROCESOS.filter((p) => p !== "Otro") },
         { id: "process_detail", label: "Detalle del proceso", kind: "text", hint: "Ej.: honey rojo, fermentación de 72 h. Sirve para redactar la descripción; no se guarda aparte." },
         { id: "roast", label: "Tueste", kind: "select", options: opciones(TUESTES) },
-        { id: "sca_score", label: "Puntaje SCA", kind: "dec", unit: "pts" },
+        { id: "sca_score", label: "Puntaje SCA", kind: "dec", unit: "pts", ancho: "medio" },
         { id: "notes_es", label: "Notas de cata", kind: "text", hint: "Separadas por comas." },
         { id: "notes_en", label: "Notas en inglés", kind: "text" },
-        { id: "weight", label: "Peso de la bolsa", kind: "int", unit: "g" },
+        { id: "weight", label: "Peso de la bolsa", kind: "int", unit: "g", ancho: "medio" },
       ],
     },
     TEXTOS,
@@ -61,12 +63,12 @@ export const SECCIONES = {
       titulo: "El accesorio",
       campos: [
         { id: "subcategory", label: "Tipo", kind: "select", options: Object.entries(TIPOS_ACCESORIO).map(([value, label]) => ({ value, label })) },
-        { id: "brand", label: "Marca", kind: "text" },
-        { id: "model", label: "Modelo", kind: "text" },
+        { id: "brand", label: "Marca", kind: "text", ancho: "medio" },
+        { id: "model", label: "Modelo", kind: "text", ancho: "medio" },
         { id: "material", label: "Material", kind: "text" },
         { id: "capacity", label: "Capacidad", kind: "text", hint: "Ej.: 350 ml, 3 tazas." },
         { id: "dimensions", label: "Medidas", kind: "text", hint: "Ej.: 10 x 10 x 18 cm." },
-        { id: "weight", label: "Peso", kind: "int", unit: "g" },
+        { id: "weight", label: "Peso", kind: "int", unit: "g", ancho: "medio" },
       ],
     },
     TEXTOS,

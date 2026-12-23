@@ -1,0 +1,14 @@
+---
+/**
+ * Fondo de las apps de celular del panel (Ingreso y Registro): la rama de
+ * cafeto grabada del sitio, fija detrás de la app. Se dibuja en el servidor
+ * (sin JS) y la app de React se monta encima. Estilos en src/styles/pwa.css.
+ * El papel con grano lo pone `has-paper` en el <body>.
+ */
+import Engraving from "../textures/Engraving.astro";
+---
+
+<div class="pwa-backdrop motif" aria-hidden="true">
+  <div class="pwa-branch pwa-branch--right"><Engraving seed={7} nodes={5} /></div>
+  <div class="pwa-branch pwa-branch--left"><Engraving seed={23} nodes={3} from="top-left" /></div>
+</div>

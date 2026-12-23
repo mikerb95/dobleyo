@@ -3,17 +3,25 @@
 // Recorrido: qué entra (café o accesorio) → cómo llenar la ficha (foto,
 // archivo, texto o dictado, a mano) → la IA lee y llena → la persona revisa y
 // corrige → si ya existe algo parecido, se ofrece sumar unidades en vez de
-// crear un duplicado → se guarda.
+// crear un duplicado → se confirma y se guarda.
 //
 // La IA hace UNA llamada por ficha (ver server/services/ingreso/lector.js).
-// Nada se guarda sin que la persona lo revise y toque "Guardar".
+// Nada se guarda sin que la persona lo revise y lo confirme.
+//
+// Toda respuesta de la pantalla es de la interfaz (avisos y modales de
+// src/components/pwa/), nunca del navegador: ni alert(), ni confirm(), ni
+// los globos de validación, ni los <select> o <datalist> nativos.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { fetchWithSession, refreshSession } from "../../lib/api.js";
 import { frasePendiente } from "../../../server/services/ingreso/normalizar.js";
 import Icon from "../registro/Icon.jsx";
+import { Avisos, Confirmar, Girando, Modal, useAvisos } from "../pwa/Avisos.jsx";
+import { Selector } from "../pwa/Selectores.jsx";
+import { GranoCargando, IlustracionBolsa, IlustracionFicha, IlustracionGotero, Sello } from "../pwa/Ilustraciones.jsx";
 import { reducirFoto } from "./imagen.js";
 import { SECCIONES, aEnvio, aFormulario, formatoPesos, formularioVacio, margen } from "./campos.js";
+import k from "../pwa/pwa.module.css";
 import s from "./ingreso.module.css";
 
 const BORRADOR = "dy-ingreso:borrador";
@@ -21,9 +29,27 @@ const MAX_BYTES = 4 * 1024 * 1024;
 // "Redactar con IA" reescribe los textos; los nombres solo los llena si están vacíos.
 const TEXTOS_IA = ["description", "description_en", "meta_description"];
 const NOMBRES_IA = ["name", "name_en"];
-const TIPO_LABEL = { cafe: "Café", accesorio: "Accesorio" };
+const TIPO = {
+  cafe: { label: "Café", minus: "café", nuevo: "Nuevo café" },
+  accesorio: { label: "Accesorio", minus: "accesorio", nuevo: "Nuevo accesorio" },
+};
+// Lo que la IA busca en la ficha (se muestra mientras lee).
+const BUSCA = {
+  cafe: ["Origen", "Finca", "Altitud", "Variedad", "Proceso", "Tueste", "Notas", "Peso"],
+  accesorio: ["Tipo", "Marca", "Modelo", "Material", "Capacidad", "Medidas", "Peso"],
+};
+const OBLIGATORIOS = {
+  name: { mensaje: "Escriba el nombre del producto.", corto: "el nombre" },
+  price: { mensaje: "Escriba el precio de venta.", corto: "el precio de venta" },
+};
+const pad2 = (n) => String(n).padStart(2, "0");
 
-class ErrorApi extends Error {}
+class ErrorApi extends Error {
+  constructor(message, { sesion = false } = {}) {
+    super(message);
+    this.sesion = sesion;
+  }
+}
 
 async function llamar(path, init = {}) {
   let res;
@@ -34,7 +60,7 @@ async function llamar(path, init = {}) {
   }
   let json = null;
   try { json = await res.json(); } catch { /* sin cuerpo */ }
-  if (res.status === 401) throw new ErrorApi("Su sesión se cerró. Vuelva a ingresar; lo que lleva escrito se conserva en esta ventana.");
+  if (res.status === 401) throw new ErrorApi("Su sesión se cerró. Vuelva a ingresar; lo que lleva escrito se conserva en esta ventana.", { sesion: true });
   if (!res.ok || json?.success !== true) throw new ErrorApi(json?.error || `El servidor respondió con un error (${res.status}).`);
   return json.data;
 }
@@ -103,56 +129,137 @@ function leerBorrador() {
   }
 }
 
+const vacio = (v) => v == null || String(v).trim() === "";
+
+/** Cuántos campos de la ficha llenó la IA (para el resumen de la revisión). */
+function contarLlenos(tipo, valores) {
+  const defs = (SECCIONES[tipo] ?? []).flatMap((sec) => sec.campos);
+  return { llenos: defs.filter((d) => !vacio(valores[d.id])).length, total: defs.length };
+}
+
+/** Mismas reglas de siempre: nombre y precio. Devuelve { campo: mensaje }. */
+function validar(form) {
+  const e = {};
+  if (vacio(form.name)) e.name = OBLIGATORIOS.name.mensaje;
+  if (form.price === "" || form.price == null) e.price = OBLIGATORIOS.price.mensaje;
+  return e;
+}
+
+const unidades = (n) => `${n} ${Number(n) === 1 ? "unidad" : "unidades"}`;
+const conPuntos = (digitos) => (digitos === "" || digitos == null ? "" : Number(String(digitos).replace(/[^\d]/g, "")).toLocaleString("es-CO"));
+
 // ── Piezas ───────────────────────────────────────────────────────────────
 
-function Barra({ titulo, subtitulo, onAtras }) {
+function Barra({ titulo, subtitulo, onAtras, extra }) {
   return (
-    <header className={s.top}>
-      <div className={s.topRow}>
+    <header className={k.top}>
+      <div className={k.topRow}>
         {onAtras ? (
-          <button type="button" className={s.iconBtn} onClick={onAtras} aria-label="Atrás">
+          <button type="button" className={k.iconBtn} onClick={onAtras} aria-label="Atrás">
             <Icon name="back" />
           </button>
         ) : (
-          <a className={s.iconBtn} href="/admin/inventario" aria-label="Ir al inventario del panel">
-            <Icon name="grid" />
-          </a>
+          <span className={k.iconSpacer} />
         )}
-        <div className={s.topTitle} data-titulo tabIndex={-1}>
+        <div className={k.topTitle} data-titulo tabIndex={-1}>
           <span>{titulo}</span>
           {subtitulo && <small>{subtitulo}</small>}
         </div>
-        <span className={s.iconSpacer} />
+        <a className={k.iconBtn} href="/admin/inventario" aria-label="Ir al inventario del panel">
+          <Icon name="grid" size={22} />
+        </a>
       </div>
+      {extra}
     </header>
   );
 }
 
 function Opcion({ icon, label, hint, onClick, disabled }) {
   return (
-    <button type="button" className={s.option} onClick={onClick} disabled={disabled}>
-      <span className={s.optionIcon}><Icon name={icon} /></span>
-      <span className={s.optionText}>
-        <span className={s.optionLabel}>{label}</span>
-        {hint && <span className={s.optionHint}>{hint}</span>}
+    <button type="button" className={s.row} onClick={onClick} disabled={disabled}>
+      <span className={s.rowIcon}><Icon name={icon} /></span>
+      <span className={s.rowText}>
+        <span className={s.rowLabel}>{label}</span>
+        {hint && <span className={s.rowHint}>{hint}</span>}
       </span>
-      <Icon name="chevron" size={20} className={s.chevron} />
+      <Icon name="chevron" size={20} className={s.rowChevron} />
     </button>
   );
 }
 
-function Aviso({ tono = "info", children }) {
+/** Franja con el estado de la IA y las fotos de hoy. */
+function EstadoIa({ ia, fotos }) {
+  if (!ia) {
+    return (
+      <p className={s.status} data-estado="cargando">
+        <span className={s.statusDot} aria-hidden="true" /> Consultando la IA…
+      </p>
+    );
+  }
+  const lista = ia.ia === "disponible";
   return (
-    <div className={s.notice} data-tono={tono} role={tono === "error" ? "alert" : "status"}>
-      <Icon name={tono === "info" ? "spark" : "alert"} size={20} />
-      <div>{children}</div>
+    <div className={s.statusWrap}>
+      <p className={s.status} data-estado={lista ? (fotos?.restantes <= 0 ? "aviso" : "ok") : "aviso"}>
+        <span className={s.statusDot} aria-hidden="true" />
+        {lista
+          ? fotos
+            ? textoFotos(fotos)
+            : "La IA está lista para leer fichas."
+          : ia.ia === "agotada"
+            ? "Se alcanzó el tope de gasto de IA de hoy. Puede llenar los productos a mano."
+            : "La lectura con IA no está configurada. Puede llenar los productos a mano."}
+      </p>
+      {ia.simulada && <p className={s.status} data-estado="prueba"><Icon name="info" size={16} /> Modo de prueba: la IA responde con datos de ejemplo, sin costo.</p>}
     </div>
   );
 }
 
-function Campo({ def, valor, dudoso, extra, onChange }) {
+/** Fotos con IA de hoy: una marca por foto, las usadas apagadas. */
+function MedidorFotos({ fotos }) {
+  if (!fotos || fotos.limite > 60) return null;
+  return (
+    <div className={s.meter} aria-hidden="true">
+      {Array.from({ length: fotos.limite }, (_, i) => (
+        <span key={i} data-usada={i >= fotos.restantes || undefined} />
+      ))}
+    </div>
+  );
+}
+
+function Campo({ def, valor, dudoso, error, extra, resaltado, ocupado, onChange }) {
   const id = `f-${def.id}`;
-  const comun = { id, name: def.id, value: valor ?? "", onChange: (e) => onChange(def.id, e.target.value) };
+  const etiquetaId = `${id}-l`;
+  const ayudaId = `${id}-a`;
+  const errorId = `${id}-e`;
+  const [foco, setFoco] = useState(false);
+  const [revisado, setRevisado] = useState(false);
+  const fueDudoso = useRef(dudoso);
+
+  // Campo que la IA dejó en duda y la persona corrigió: "Revisado" un momento.
+  useEffect(() => {
+    if (fueDudoso.current && !dudoso) {
+      setRevisado(true);
+      const t = window.setTimeout(() => setRevisado(false), 1800);
+      fueDudoso.current = dudoso;
+      return () => window.clearTimeout(t);
+    }
+    fueDudoso.current = dudoso;
+    return undefined;
+  }, [dudoso]);
+
+  const describedBy = [error ? errorId : null, def.hint || extra ? ayudaId : null].filter(Boolean).join(" ") || undefined;
+  const comun = {
+    id,
+    name: def.id,
+    value: valor ?? "",
+    "aria-invalid": error ? true : undefined,
+    "aria-required": def.required || undefined,
+    "aria-describedby": describedBy,
+    onFocus: () => setFoco(true),
+    onBlur: () => setFoco(false),
+    onChange: (e) => onChange(def.id, e.target.value),
+  };
+
   let control;
   switch (def.kind) {
     case "area":
@@ -160,77 +267,284 @@ function Campo({ def, valor, dudoso, extra, onChange }) {
       break;
     case "select":
       control = (
-        <select {...comun}>
-          <option value="">Sin dato</option>
-          {def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <Selector
+          id={id}
+          etiquetaId={etiquetaId}
+          etiqueta={def.label}
+          value={valor ?? ""}
+          opciones={def.options}
+          onChange={(v) => onChange(def.id, v)}
+          describedBy={describedBy}
+          invalido={!!error}
+          dudoso={dudoso}
+        />
+      );
+      break;
+    case "cop":
+      control = (
+        <input
+          {...comun}
+          value={conPuntos(valor)}
+          inputMode="numeric"
+          autoComplete="off"
+          onChange={(e) => onChange(def.id, e.target.value.replace(/[^\d]/g, ""))}
+        />
       );
       break;
     case "int":
-    case "cop":
       control = <input {...comun} inputMode="numeric" autoComplete="off" onChange={(e) => onChange(def.id, e.target.value.replace(/[^\d]/g, ""))} />;
       break;
     case "dec":
       control = <input {...comun} inputMode="decimal" autoComplete="off" />;
       break;
     default:
-      control = (
-        <>
-          <input {...comun} type="text" autoComplete="off" list={def.list ? `${id}-l` : undefined} />
-          {def.list && <datalist id={`${id}-l`}>{def.list.map((v) => <option key={v} value={v} />)}</datalist>}
-        </>
-      );
+      control = <input {...comun} type="text" autoComplete="off" />;
   }
+
+  // Sugerencias propias (antes un <datalist> del navegador).
+  const texto = String(valor ?? "").trim().toLowerCase();
+  const sugerencias = def.list
+    ? def.list.filter((v) => v.toLowerCase() !== texto && (!texto || v.toLowerCase().includes(texto))).slice(0, 6)
+    : [];
+  const verSugerencias = sugerencias.length > 0 && (foco || !texto);
+
+  const largo = String(valor ?? "").length;
   return (
-    <div className={s.field} data-dudoso={dudoso || undefined}>
-      <label htmlFor={id} className={s.fieldLabel}>
-        {def.label}
-        {def.required && <span className={s.req}> *</span>}
-        {dudoso && <span className={s.badge}>Revisar</span>}
-      </label>
-      <div className={s.control} data-unit={def.unit || (def.kind === "cop" ? "COP" : undefined)}>
+    <div
+      className={s.field}
+      data-ancho={def.ancho}
+      data-dudoso={dudoso || undefined}
+      data-error={error ? "" : undefined}
+      data-resaltado={resaltado || undefined}
+      data-ocupado={ocupado || undefined}
+    >
+      <div className={s.fieldTop}>
+        <label htmlFor={id} id={etiquetaId} className={s.fieldLabel}>
+          {def.label}
+          {def.required && <span className={s.req} aria-hidden="true">*</span>}
+        </label>
+        {dudoso && <span className={s.badge}><span className={s.badgeDot} aria-hidden="true" />Revisar</span>}
+        {!dudoso && revisado && <span className={s.badgeOk}><Icon name="check" size={14} />Revisado</span>}
+      </div>
+      <div
+        className={s.control}
+        data-kind={def.kind}
+        data-unit={def.unit || undefined}
+        data-prefijo={def.kind === "cop" ? "$" : undefined}
+      >
         {control}
       </div>
-      {def.kind === "cop" && valor !== "" && valor != null && <small className={s.fieldHint}>{formatoPesos(valor)}</small>}
-      {def.hint && def.kind !== "cop" && <small className={s.fieldHint}>{def.hint}</small>}
-      {def.kind === "cop" && def.hint && (valor === "" || valor == null) && <small className={s.fieldHint}>{def.hint}</small>}
-      {extra && <small className={s.fieldHint}>Al guardar se agrega al final: {extra}</small>}
-      {def.max && <small className={s.counter}>{String(valor ?? "").length}/{def.max}</small>}
+      {verSugerencias && (
+        <div className={s.suggest} aria-label={`Sugerencias para ${def.label}`} role="group">
+          {sugerencias.map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={s.chip}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => onChange(def.id, v)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && (
+        <p id={errorId} className={s.fieldError}>
+          <Icon name="xCircle" size={16} />
+          {error}
+        </p>
+      )}
+      {(def.hint || extra || def.max) && (
+        <div className={s.fieldFoot}>
+          <small id={ayudaId} className={s.fieldHint}>
+            {extra ? <>Al guardar se agrega al final: <em>{extra}</em></> : def.hint}
+          </small>
+          {def.max && (
+            <small className={s.counter} data-cerca={largo > def.max * 0.9 || undefined}>
+              {largo}/{def.max}
+            </small>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+function ListaParecidos({ lista, onSumar }) {
+  return (
+    <ul className={s.similarList}>
+      {lista.map((p) => (
+        <li key={p.id} className={s.similarItem}>
+          <span className={s.similarIcon} aria-hidden="true"><Icon name={p.origin || p.variety ? "bean" : "box"} size={20} /></span>
+          <div className={s.similarText}>
+            <strong>{p.name}</strong>
+            <small>
+              {[
+                p.origin || p.brand,
+                p.variety,
+                p.presentaciones ? "se vende por presentaciones" : `${p.stock} en inventario`,
+                p.isActive ? null : "oculto",
+              ].filter(Boolean).join(" · ")}
+            </small>
+          </div>
+          <button type="button" className={k.btnSmall} onClick={() => onSumar(p)}>Es este</button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function Parecidos({ lista, onSumar, onDescartar }) {
   return (
-    <section className={s.similar} aria-labelledby="parecidos-t">
-      <h2 id="parecidos-t" className={s.similarTitle}>¿Ya existe en la tienda?</h2>
-      <p className={s.similarHint}>Encontramos productos parecidos. Si es uno de ellos, solo sume las unidades y no cree un duplicado.</p>
-      <ul className={s.similarList}>
-        {lista.map((p) => (
-          <li key={p.id} className={s.similarItem}>
-            <div className={s.similarText}>
-              <strong>{p.name}</strong>
-              <small>
-                {[
-                  p.origin || p.brand,
-                  p.variety,
-                  p.presentaciones ? "se vende por presentaciones" : `${p.stock} en inventario`,
-                  p.isActive ? null : "oculto",
-                ].filter(Boolean).join(" · ")}
-              </small>
-            </div>
-            <button type="button" className={s.btnSmall} onClick={() => onSumar(p)}>Es este</button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className={s.linkBtn} onClick={onDescartar}>Ninguno, es un producto nuevo</button>
+    <section className={`${s.similar} tex-host`} aria-labelledby="parecidos-t">
+      <span className="tex tex--grain" aria-hidden="true" />
+      <span className="tex tex--stitch-top" aria-hidden="true" />
+      <div className={s.similarHead}>
+        <span className={s.similarBadge}><Icon name="store" size={22} /></span>
+        <div>
+          <h2 id="parecidos-t" className={s.similarTitle}>¿Ya existe en la tienda?</h2>
+          <p className={s.similarHint}>Encontramos productos parecidos. Si es uno de ellos, solo sume las unidades y no cree un duplicado.</p>
+        </div>
+      </div>
+      <ListaParecidos lista={lista} onSumar={onSumar} />
+      <button type="button" className={k.btnQuiet} onClick={onDescartar}>Ninguno, es un producto nuevo</button>
     </section>
+  );
+}
+
+/** Tarjeta de arriba de la revisión: qué hizo la IA y qué falta mirar. */
+function ResumenLectura({ lectura, dudosos, onIrADudoso, onOtraFicha, onAMano }) {
+  if (!lectura) {
+    return (
+      <div className={s.summary} data-tono="mano">
+        <span className={s.summaryIcon}><Icon name="pencil" size={22} /></span>
+        <div className={s.summaryText}>
+          <p className={s.summaryTitle}>Ficha a mano</p>
+          <p>Complete lo que sepa del producto. El nombre y el precio son obligatorios; lo demás ayuda a venderlo.</p>
+        </div>
+      </div>
+    );
+  }
+  if (!lectura.valido) {
+    return (
+      <div className={s.summary} data-tono="error" role="alert">
+        <span className={s.summaryIcon}><Icon name="alert" size={22} /></span>
+        <div className={s.summaryText}>
+          <p className={s.summaryTitle}>No se pudo leer la ficha</p>
+          <p>{lectura.aviso} Puede intentar con otra foto o llenar el formulario a mano.</p>
+          <div className={s.summaryActions}>
+            <button type="button" className={k.btnSmall} onClick={onOtraFicha}><Icon name="camera" size={16} /> Intentar con otra</button>
+            <button type="button" className={k.btnQuiet} onClick={onAMano}>Llenar a mano</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const n = dudosos.length;
+  return (
+    <div className={`${s.summary} tex-host`} data-tono="ia">
+      <span className="tex tex--grain-dark" aria-hidden="true" />
+      <span className="tex tex--weave" aria-hidden="true" />
+      <span className={s.summaryIcon}><Icon name="spark" size={22} /></span>
+      <div className={s.summaryText}>
+        <p className={s.summaryTitle}>
+          {lectura.llenos != null ? `La IA llenó ${lectura.llenos} de ${lectura.total} datos` : "La IA llenó lo que encontró"}
+        </p>
+        <p>
+          {n
+            ? `Revise ${n === 1 ? "el campo marcado" : `los ${n} campos marcados`} y complete precio y unidades.`
+            : "Revise todo y complete precio y unidades."}
+          {lectura.aviso ? ` ${lectura.aviso}` : ""}
+        </p>
+        {lectura.desdeCache && <p className={s.summaryNote}><Icon name="refresh" size={14} /> Esta ficha ya se había leído: no se volvió a cobrar.</p>}
+        {n > 0 && (
+          <button type="button" className={s.summaryBtn} onClick={onIrADudoso}>
+            {n === 1 ? "Ir al campo marcado" : "Ir al primero"} <Icon name="arrowRight" size={16} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Chips de secciones bajo la barra: saltan a cada una y marcan dónde va. */
+function NavSecciones({ secciones, form, dudosos, errores }) {
+  const [activa, setActiva] = useState(0);
+  useEffect(() => {
+    const els = secciones.map((_, i) => document.getElementById(`sec-${i}`)).filter(Boolean);
+    if (!els.length || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver(
+      (entradas) => {
+        const visibles = entradas.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visibles[0]) setActiva(Number(visibles[0].target.dataset.i));
+      },
+      { rootMargin: "-130px 0px -55% 0px" }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [secciones]);
+
+  return (
+    <nav className={s.secNav} aria-label="Secciones de la ficha">
+      <div className={s.secNavRow}>
+        {secciones.map((sec, i) => {
+          const llenos = sec.campos.filter((d) => !vacio(form[d.id])).length;
+          const marca = sec.campos.some((d) => errores[d.id]) ? "error" : sec.campos.some((d) => dudosos.includes(d.id)) ? "dudoso" : null;
+          return (
+            <button
+              key={sec.titulo}
+              type="button"
+              className={s.secChip}
+              data-activa={i === activa || undefined}
+              aria-current={i === activa ? "true" : undefined}
+              onClick={() => {
+                setActiva(i);
+                document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              {marca && <span className={s.secDot} data-marca={marca} aria-hidden="true" />}
+              {sec.titulo}
+              <span className={s.secCount}>{llenos}/{sec.campos.length}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+function Cronometro() {
+  const [seg, setSeg] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setSeg((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <span className={s.elapsed}>{seg} s</span>;
+}
+
+/** Marca de verificación que se dibuja al entrar. */
+function CheckDibujado() {
+  return (
+    <svg className={s.check} viewBox="0 0 52 52" aria-hidden="true" focusable="false">
+      <circle cx="26" cy="26" r="23" />
+      <path d="M15 27l7.5 7.5L38 18.5" />
+    </svg>
   );
 }
 
 // ── App ──────────────────────────────────────────────────────────────────
 
 export default function IngresoApp() {
+  return (
+    <Avisos>
+      <Ingreso />
+    </Avisos>
+  );
+}
+
+function Ingreso() {
+  const { avisar } = useAvisos();
   const sesion = useSesion();
   const [ia, recargarIa] = useEstadoIa();
   const iaLista = ia?.ia === "disponible";
@@ -242,20 +556,26 @@ export default function IngresoApp() {
   const [tipo, setTipo] = useState(inicial.current?.tipo ?? null);
   const [form, setForm] = useState(inicial.current?.form ?? {});
   const [dudosos, setDudosos] = useState(inicial.current?.dudosos ?? []);
-  const [lectura, setLectura] = useState(inicial.current?.lectura ?? null); // { fuente, aviso, valido, desdeCache }
+  const [lectura, setLectura] = useState(inicial.current?.lectura ?? null); // { fuente, aviso, valido, desdeCache, llenos, total }
   const [parecidos, setParecidos] = useState([]);
   const [parecidosVistos, setParecidosVistos] = useState(false);
   const [reabastecer, setReabastecer] = useState(null);
   const [texto, setTexto] = useState("");
   const [vista, setVista] = useState(null); // URL de la foto mientras se lee
-  const [error, setError] = useState(null);
+  const [leyendoDe, setLeyendoDe] = useState(null); // { tipo: foto | pdf | texto, texto? }
+  const [errores, setErrores] = useState({});
   const [ocupado, setOcupado] = useState(false);
   const [redactando, setRedactando] = useState(false);
+  const [resaltados, setResaltados] = useState([]);
   const [listo, setListo] = useState(null);
+  const [modal, setModal] = useState(null); // crear | parecidos | descartar | sesion
+  const [creando, setCreando] = useState(false);
+  const [errorModal, setErrorModal] = useState(null);
+  const [arrastrando, setArrastrando] = useState(false);
   const pila = useRef([]);
   const inputFoto = useRef(null);
   const inputArchivo = useRef(null);
-  const mainRef = useRef(null);
+  const avisoBorrador = useRef(false);
 
   // Borrador de la revisión: sobrevive a una recarga o a un corte de señal.
   useEffect(() => {
@@ -270,11 +590,11 @@ export default function IngresoApp() {
     if (pantalla === "metodo") recargarIa();
   }, [pantalla, recargarIa]);
 
-  // Al cambiar de pantalla: arriba, sin el error anterior, y el foco en el
+  // Al cambiar de pantalla: arriba, sin errores de campo, y el foco en el
   // título para que el lector de pantalla anuncie dónde quedó la persona.
   const primeraPantalla = useRef(true);
   useEffect(() => {
-    setError(null);
+    setErrores({});
     window.scrollTo({ top: 0 });
     if (primeraPantalla.current) {
       primeraPantalla.current = false;
@@ -286,6 +606,18 @@ export default function IngresoApp() {
     });
     return () => cancelAnimationFrame(id);
   }, [pantalla]);
+
+  // Se retomó un borrador tras recargar: se avisa y se ofrece descartarlo.
+  useEffect(() => {
+    if (typeof sesion !== "object" || !inicial.current || avisoBorrador.current) return;
+    avisoBorrador.current = true;
+    avisar({
+      tono: "info",
+      titulo: "Retomamos su borrador",
+      texto: "Quedó tal como lo dejó antes de salir.",
+      accion: { label: "Descartar", onClick: () => setModal("descartar") },
+    });
+  }, [sesion, avisar]);
 
   const ir = useCallback((siguiente) => {
     pila.current.push(pantalla);
@@ -305,6 +637,15 @@ export default function IngresoApp() {
 
   const atras = () => window.history.back();
 
+  /** Error de la API: la sesión vencida abre su modal; el resto, un aviso. */
+  const fallo = useCallback((err, titulo) => {
+    if (err?.sesion) {
+      setModal("sesion");
+      return;
+    }
+    avisar({ tono: "error", titulo, texto: err?.message });
+  }, [avisar]);
+
   function reiniciar() {
     pila.current = [];
     setTipo(null);
@@ -316,6 +657,7 @@ export default function IngresoApp() {
     setReabastecer(null);
     setTexto("");
     setListo(null);
+    setModal(null);
     setPantalla("inicio");
   }
 
@@ -332,6 +674,12 @@ export default function IngresoApp() {
   function cambiar(campo, valor) {
     setForm((f) => ({ ...f, [campo]: valor }));
     setDudosos((d) => (d.includes(campo) ? d.filter((x) => x !== campo) : d));
+    setErrores((e) => {
+      if (!e[campo]) return e;
+      const n = { ...e };
+      delete n[campo];
+      return n;
+    });
   }
 
   async function buscarParecidos(borrador) {
@@ -349,7 +697,8 @@ export default function IngresoApp() {
     // Otra ficha, otra búsqueda de parecidos: no arrastrar la del producto anterior.
     setParecidos([]);
     setParecidosVistos(false);
-    setLectura({ fuente: r.fuente, aviso: r.aviso, valido: r.valido, desdeCache: r.desdeCache });
+    const conteo = r.valido && r.borrador ? contarLlenos(tipo, aFormulario(r.borrador)) : {};
+    setLectura({ fuente: r.fuente, aviso: r.aviso, valido: r.valido, desdeCache: r.desdeCache, ...conteo });
     if (r.valido && r.borrador) {
       setForm((f) => ({ ...f, ...aFormulario(r.borrador), category: tipo }));
       setDudosos(r.dudosos ?? []);
@@ -360,28 +709,28 @@ export default function IngresoApp() {
 
   async function leerArchivo(archivo) {
     if (!archivo) return;
-    setError(null);
     const esPdf = archivo.type === "application/pdf";
     if (!esPdf && !archivo.type.startsWith("image/")) {
-      setError("Ese archivo no se puede leer. Use una foto o un PDF.");
+      avisar({ tono: "error", titulo: "Ese archivo no se puede leer", texto: "Use una foto o un PDF de la ficha." });
       return;
     }
     if (!esPdf && sinFotos) {
-      setError(textoFotos(fotos));
+      avisar({ tono: "aviso", titulo: "No quedan fotos con IA hoy", texto: textoFotos(fotos) });
       return;
     }
     let cuerpo = archivo;
     try {
       if (!esPdf) cuerpo = await reducirFoto(archivo);
     } catch (err) {
-      setError(err.message);
+      avisar({ tono: "error", titulo: "No se pudo preparar la foto", texto: err.message });
       return;
     }
     if (cuerpo.size > MAX_BYTES) {
-      setError("El archivo pesa más de 4 MB. Suba solo la página de la ficha o tómele una foto.");
+      avisar({ tono: "error", titulo: "El archivo pesa más de 4 MB", texto: "Suba solo la página de la ficha o tómele una foto." });
       return;
     }
     setVista(esPdf ? null : URL.createObjectURL(cuerpo));
+    setLeyendoDe({ tipo: esPdf ? "pdf" : "foto" });
     ir("leyendo");
     try {
       const r = await llamar(`/leer?tipo=${tipo}`, { method: "POST", headers: { "Content-Type": cuerpo.type }, body: cuerpo });
@@ -389,28 +738,28 @@ export default function IngresoApp() {
     } catch (err) {
       pila.current.pop();
       setPantalla("metodo");
-      setTimeout(() => setError(err.message), 0);
+      fallo(err, "No se pudo leer la ficha");
     } finally {
       setVista((v) => { if (v) URL.revokeObjectURL(v); return null; });
     }
   }
 
   async function leerTexto() {
-    setOcupado(true);
-    setError(null);
+    setLeyendoDe({ tipo: "texto", texto });
+    ir("leyendo");
     try {
       const r = await enviarJson(`/leer?tipo=${tipo}`, { texto });
       aplicarLectura(r);
     } catch (err) {
-      setError(err.message);
-    } finally {
-      setOcupado(false);
+      pila.current.pop();
+      setPantalla("texto");
+      fallo(err, "No se pudo leer el texto");
     }
   }
 
   async function redactar() {
+    const antes = Object.fromEntries([...TEXTOS_IA, ...NOMBRES_IA].map((c) => [c, form[c] ?? ""]));
     setRedactando(true);
-    setError(null);
     try {
       const r = await enviarJson(`/leer?tipo=${tipo}`, { campos: aEnvio(form) });
       if (!r.valido || !r.borrador) throw new ErrorApi(r.aviso || "La IA no pudo redactar con esos datos.");
@@ -418,50 +767,92 @@ export default function IngresoApp() {
       // nombre que ya escribió no se toca.
       setForm((f) => {
         const n = { ...f };
-        for (const k of TEXTOS_IA) if (r.borrador[k]) n[k] = r.borrador[k];
-        for (const k of NOMBRES_IA) if (r.borrador[k] && !String(f[k] ?? "").trim()) n[k] = r.borrador[k];
+        for (const c of TEXTOS_IA) if (r.borrador[c]) n[c] = r.borrador[c];
+        for (const c of NOMBRES_IA) if (r.borrador[c] && vacio(f[c])) n[c] = r.borrador[c];
         return n;
       });
+      const cambiados = [
+        ...TEXTOS_IA.filter((c) => r.borrador[c]),
+        ...NOMBRES_IA.filter((c) => r.borrador[c] && vacio(form[c])),
+      ];
+      setResaltados(cambiados);
+      window.setTimeout(() => setResaltados([]), 1900);
+      avisar({
+        tono: "ok",
+        titulo: "Textos redactados",
+        texto: "Revíselos antes de guardar.",
+        accion: { label: "Deshacer", icono: "undo", onClick: () => setForm((f) => ({ ...f, ...antes })) },
+      });
     } catch (err) {
-      setError(err.message);
+      fallo(err, "No se pudo redactar");
     } finally {
       setRedactando(false);
     }
   }
 
+  function irAlCampo(campo) {
+    const el = document.getElementById(`f-${campo}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus({ preventScroll: true });
+  }
+
   async function guardar() {
-    setError(null);
-    if (!String(form.name ?? "").trim()) return setError("Escriba el nombre del producto.");
-    if (form.price === "" || form.price == null) return setError("Escriba el precio de venta.");
+    const e = validar(form);
+    setErrores(e);
+    const faltan = Object.keys(e);
+    if (faltan.length) {
+      const cortos = faltan.map((c) => OBLIGATORIOS[c].corto);
+      avisar({
+        tono: "error",
+        titulo: faltan.length === 1 ? `Falta ${cortos[0]}` : `Faltan ${faltan.length} datos para guardar`,
+        texto: faltan.length === 1 ? "Está marcado en el formulario." : `Complete ${cortos.join(" y ")}. Están marcados en el formulario.`,
+      });
+      irAlCampo(faltan[0]);
+      return;
+    }
     setOcupado(true);
     try {
       if (!parecidosVistos) {
         const lista = await buscarParecidos(aEnvio(form));
         if (lista.length) {
-          mainRef.current?.scrollIntoView({ behavior: "smooth" });
-          setError("Antes de crear el producto, revise si ya existe en la tienda (arriba).");
+          setErrorModal(null);
+          setModal("parecidos");
           return;
         }
       }
-      const r = await enviarJson("/productos", aEnvio(form));
-      setListo({ tipo: "creado", ...r });
-      pila.current = [];
-      setPantalla("listo");
-    } catch (err) {
-      setError(err.message);
+      setErrorModal(null);
+      setModal("crear");
     } finally {
       setOcupado(false);
     }
   }
 
+  async function crear() {
+    setCreando(true);
+    setErrorModal(null);
+    try {
+      const r = await enviarJson("/productos", aEnvio(form));
+      setModal(null);
+      setListo({ tipo: "creado", ...r, precio: form.price, unidades: form.stock_quantity || 0, categoria: tipo });
+      pila.current = [];
+      setPantalla("listo");
+    } catch (err) {
+      if (err?.sesion) setModal("sesion");
+      else setErrorModal(err.message);
+    } finally {
+      setCreando(false);
+    }
+  }
+
   function elegirParecido(p) {
+    setModal(null);
     setReabastecer({ producto: p, cantidad: form.stock_quantity || "", costo: form.cost || "" });
     ir("reabastecer");
   }
 
   async function confirmarReabastecer() {
     setOcupado(true);
-    setError(null);
     try {
       const r = await enviarJson("/reabastecer", {
         productId: reabastecer.producto.id,
@@ -472,23 +863,51 @@ export default function IngresoApp() {
       pila.current = [];
       setPantalla("listo");
     } catch (err) {
-      setError(err.message);
+      fallo(err, "No se pudieron sumar las unidades");
     } finally {
       setOcupado(false);
     }
   }
 
+  // Modal de sesión vencida: común a todas las pantallas.
+  const modalSesion = (
+    <Modal
+      abierto={modal === "sesion"}
+      onCerrar={() => setModal(null)}
+      titulo="Su sesión se cerró"
+      descripcion="Vuelva a ingresar con su cuenta. Lo que lleva escrito se conserva en esta ventana."
+      icono="lock"
+      tono="aviso"
+      pie={
+        <>
+          <a className={k.btnPrimary} href={`/admin/login?redirect=${encodeURIComponent("/admin/ingreso")}`} data-autofocus="">Ingresar de nuevo</a>
+          <button type="button" className={k.btnGhost} onClick={() => setModal(null)}>Ahora no</button>
+        </>
+      }
+    />
+  );
+
   // ── Pantallas ──────────────────────────────────────────────────────────
 
   if (sesion === "cargando") {
-    return <div className={s.screen}><div className={s.center}><span className={s.spinner} role="status" aria-label="Cargando" /></div></div>;
+    return (
+      <div className={s.boot}>
+        <GranoCargando etiqueta="Abriendo Ingreso" />
+        <p className={s.bootText} aria-hidden="true">Abriendo Ingreso…</p>
+      </div>
+    );
   }
   if (sesion === "error") {
     return (
-      <div className={s.screen}>
-        <main className={s.main}>
-          <Aviso tono="error">No se pudo conectar con el servidor. Revise su internet y recargue la página.</Aviso>
-        </main>
+      <div className={s.boot}>
+        <div className={s.bootCard} role="alert">
+          <span className={s.bootIcon}><Icon name="wifiOff" size={28} /></span>
+          <h1 className={s.bootTitle}>No se pudo conectar con el servidor</h1>
+          <p>Revise su internet y vuelva a intentar.</p>
+          <button type="button" className={k.btnPrimary} onClick={() => window.location.reload()}>
+            <Icon name="refresh" size={20} /> Intentar de nuevo
+          </button>
+        </div>
       </div>
     );
   }
@@ -497,96 +916,191 @@ export default function IngresoApp() {
     return (
       <div className={s.screen}>
         <header className={s.homeTop}>
-          <span className={s.brand}>DobleYo <small>Ingreso</small></span>
-          <a className={s.iconBtn} href="/admin/inventario" aria-label="Ir al inventario del panel"><Icon name="grid" /></a>
+          <a className={k.brand} href="/admin" aria-label="DobleYo, ir al panel">
+            <img className={k.brandLogo} src="/assets/branding/logo.png" alt="" width="38" height="38" />
+            <span className={k.brandText} aria-hidden="true"><strong>DobleYo</strong><small>Ingreso</small></span>
+          </a>
+          <a className={k.iconBtn} href="/admin/inventario" aria-label="Ir al inventario del panel"><Icon name="grid" size={22} /></a>
         </header>
         <main className={s.main}>
-          <h1 className={s.question} tabIndex={-1}>¿Qué va a ingresar a la tienda?</h1>
-          <p className={s.hint}>Tómele una foto a la ficha técnica o al empaque y la IA llena el formulario. Usted revisa antes de guardar.</p>
-          <div className={s.options}>
-            <Opcion icon="bean" label="Café" hint="Bolsa, ficha técnica o empaque" onClick={() => elegirTipo("cafe")} />
-            <Opcion icon="box" label="Accesorio" hint="Caja, ficha o foto del producto" onClick={() => elegirTipo("accesorio")} />
+          <div className={s.intro}>
+            <p className={k.eyebrow}><Icon name="spark" size={16} /> Ingreso con IA</p>
+            <h1 className={s.display} tabIndex={-1}>¿Qué va a ingresar a la tienda?</h1>
+            <p className={s.lead}>Tómele una foto a la ficha técnica o al empaque y la IA llena el formulario. Usted revisa antes de guardar.</p>
           </div>
-          {ia && !iaLista && (
-            <p className={s.footNote}>
-              {ia.ia === "agotada"
-                ? "Se alcanzó el tope de gasto de IA de hoy. Puede llenar los productos a mano."
-                : "La lectura con IA no está configurada. Puede llenar los productos a mano."}
-            </p>
-          )}
-          {ia?.simulada && <p className={s.footNote}>Modo de prueba: la IA responde con datos de ejemplo, sin costo.</p>}
+          <div className={s.kinds}>
+            <button type="button" className={s.kind} onClick={() => elegirTipo("cafe")} style={{ "--i": 0 }}>
+              <span className={s.kindArt}><IlustracionBolsa /></span>
+              <span className={s.kindText}>
+                <span className={s.kindLabel}>Café</span>
+                <span className={s.kindHint}>Bolsa, ficha técnica o empaque</span>
+              </span>
+              <span className={s.kindGo} aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
+            </button>
+            <button type="button" className={s.kind} onClick={() => elegirTipo("accesorio")} style={{ "--i": 1 }}>
+              <span className={s.kindArt}><IlustracionGotero /></span>
+              <span className={s.kindText}>
+                <span className={s.kindLabel}>Accesorio</span>
+                <span className={s.kindHint}>Caja, ficha o foto del producto</span>
+              </span>
+              <span className={s.kindGo} aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
+            </button>
+          </div>
+          <EstadoIa ia={ia} fotos={fotos} />
+          <section className={s.howto} aria-labelledby="como-t">
+            <h2 id="como-t" className={s.howtoTitle}>Así funciona</h2>
+            <ol>
+              <li><span>01</span><p><strong>Foto, PDF o texto.</strong> Lo que tenga a mano de la ficha.</p></li>
+              <li><span>02</span><p><strong>La IA llena la ficha.</strong> Una sola lectura, en segundos.</p></li>
+              <li><span>03</span><p><strong>Usted revisa.</strong> Lo dudoso queda marcado para corregirlo.</p></li>
+              <li><span>04</span><p><strong>Queda oculto.</strong> Se publica al ponerle la foto en Productos.</p></li>
+            </ol>
+          </section>
         </main>
+        {modalSesion}
       </div>
     );
   }
 
   if (pantalla === "metodo") {
+    const hintFoto = sinFotos
+      ? `Ya se usaron las ${fotos.limite} fotos de hoy`
+      : tipo === "cafe" ? "De la ficha técnica o de la bolsa" : "De la caja o del producto";
+    const arrastre = {
+      onDragOver: (e) => {
+        if (!iaLista) return;
+        e.preventDefault();
+        setArrastrando(true);
+      },
+      onDragLeave: () => setArrastrando(false),
+      onDrop: (e) => {
+        e.preventDefault();
+        setArrastrando(false);
+        if (iaLista) leerArchivo(e.dataTransfer.files?.[0]);
+      },
+    };
     return (
       <div className={s.screen}>
-        <Barra titulo={`Nuevo: ${TIPO_LABEL[tipo]}`} onAtras={atras} />
+        <Barra titulo={TIPO[tipo]?.nuevo} subtitulo="Paso 1: la ficha" onAtras={atras} />
         <main className={s.main}>
           <h1 className={s.question} tabIndex={-1}>¿Cómo quiere llenar la ficha?</h1>
-          {error && <Aviso tono="error">{error}</Aviso>}
-          <div className={s.options}>
-            <Opcion
-              icon="camera"
-              label="Tomar una foto"
-              hint={sinFotos ? `Ya se usaron las ${fotos.limite} fotos de hoy` : tipo === "cafe" ? "De la ficha técnica o de la bolsa" : "De la caja o del producto"}
-              disabled={!iaLista || sinFotos}
-              onClick={() => inputFoto.current?.click()}
-            />
-            <Opcion
-              icon="file"
-              label="Subir la ficha"
-              hint={sinFotos ? "Solo PDF: las fotos de hoy ya se usaron" : "PDF o imagen que ya tiene en el celular"}
-              disabled={!iaLista}
-              onClick={() => inputArchivo.current?.click()}
-            />
+          <p className={s.hint}>La IA lee una sola vez y usted revisa todo antes de guardar.</p>
+
+          <button
+            type="button"
+            className={`${s.camera} tex-host`}
+            disabled={!iaLista || sinFotos}
+            onClick={() => inputFoto.current?.click()}
+          >
+            <span className="tex tex--grain-dark" aria-hidden="true" />
+            <span className="tex tex--weave" aria-hidden="true" />
+            <span className={s.cameraArt} aria-hidden="true">
+              <span className={s.viewfinder} />
+              {tipo === "cafe" ? <IlustracionBolsa /> : <IlustracionGotero />}
+            </span>
+            <span className={s.cameraText}>
+              <span className={s.cameraLabel}><Icon name="camera" size={22} /> Tomar una foto</span>
+              <span className={s.cameraHint}>{hintFoto}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={s.drop}
+            data-arrastrando={arrastrando || undefined}
+            disabled={!iaLista}
+            onClick={() => inputArchivo.current?.click()}
+            {...arrastre}
+          >
+            <span className={s.dropIcon}><Icon name="upload" size={24} /></span>
+            <span className={s.rowText}>
+              <span className={s.rowLabel}>Subir la ficha</span>
+              <span className={s.rowHint}>{sinFotos ? "Solo PDF: las fotos de hoy ya se usaron" : "PDF o imagen que ya tiene en el celular"}</span>
+            </span>
+            <span className={s.dropDesk} aria-hidden="true">o arrástrela aquí</span>
+          </button>
+
+          <div className={s.rows}>
             <Opcion icon="mic" label="Escribir o dictar" hint="Cuente lo que sabe del producto" disabled={!iaLista} onClick={() => ir("texto")} />
             <Opcion icon="pencil" label="Llenar a mano" hint="Sin IA" onClick={() => { setLectura(null); ir("revision"); }} />
           </div>
+
           <input ref={inputFoto} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { leerArchivo(e.target.files?.[0]); e.target.value = ""; }} />
           <input ref={inputArchivo} type="file" accept={sinFotos ? "application/pdf" : "image/jpeg,image/png,image/webp,application/pdf"} hidden onChange={(e) => { leerArchivo(e.target.files?.[0]); e.target.value = ""; }} />
-          {!iaLista && ia && <p className={s.footNote}>La lectura con IA no está disponible ahora; puede llenar a mano.</p>}
-          {iaLista && fotos && <p className={s.footNote}>{textoFotos(fotos)}</p>}
+
+          {!iaLista && ia && (
+            <p className={s.status} data-estado="aviso"><span className={s.statusDot} aria-hidden="true" />La lectura con IA no está disponible ahora; puede llenar a mano.</p>
+          )}
+          {iaLista && fotos && (
+            <div className={s.photos}>
+              <p className={s.photosText}>{textoFotos(fotos)}</p>
+              <MedidorFotos fotos={fotos} />
+            </div>
+          )}
         </main>
+        {modalSesion}
       </div>
     );
   }
 
   if (pantalla === "texto") {
+    const corto = texto.trim().length < 10;
     return (
       <div className={s.screen}>
-        <Barra titulo={`Nuevo: ${TIPO_LABEL[tipo]}`} onAtras={atras} />
+        <Barra titulo={TIPO[tipo]?.nuevo} subtitulo="Paso 1: la ficha" onAtras={atras} />
         <main className={s.main}>
           <h1 className={s.question} tabIndex={-1}>Cuéntenos del producto</h1>
-          <p className={s.hint}>
-            {tipo === "cafe"
-              ? "Ej.: Geisha de la finca El Mirador en Pitalito, Huila, a 1.800 metros, lavado, tueste medio, notas a jazmín y durazno, bolsa de 250 g."
-              : "Ej.: Molino manual Timemore C3, cuerpo de aluminio, muelas de acero, 25 g de capacidad."}
-          </p>
-          {error && <Aviso tono="error">{error}</Aviso>}
-          <Dictado texto={texto} setTexto={setTexto} />
+          <p className={s.hint}>Escriba o dicte lo que sepa, en el orden que quiera. La IA ordena los datos.</p>
+          <figure className={s.example}>
+            <figcaption>Por ejemplo</figcaption>
+            <blockquote>
+              {tipo === "cafe"
+                ? "Geisha de la finca El Mirador en Pitalito, Huila, a 1.800 metros, lavado, tueste medio, notas a jazmín y durazno, bolsa de 250 g."
+                : "Molino manual Timemore C3, cuerpo de aluminio, muelas de acero, 25 g de capacidad."}
+            </blockquote>
+          </figure>
+          <Dictado
+            texto={texto}
+            setTexto={setTexto}
+            onError={(titulo, detalle) => avisar({ tono: "aviso", titulo, texto: detalle })}
+          />
         </main>
         <footer className={s.foot}>
-          <button type="button" className={s.btnPrimary} disabled={ocupado || texto.trim().length < 10} onClick={leerTexto}>
-            {ocupado ? "Leyendo..." : "Llenar el formulario"}
-          </button>
+          <div className={s.footInner}>
+            {corto && <p className={s.footStatus}>Escriba al menos una frase para empezar.</p>}
+            <button type="button" className={k.btnPrimary} disabled={corto} onClick={leerTexto}>
+              <Icon name="spark" size={20} /> Llenar el formulario
+            </button>
+          </div>
         </footer>
+        {modalSesion}
       </div>
     );
   }
 
   if (pantalla === "leyendo") {
+    const busca = BUSCA[tipo] ?? [];
     return (
       <div className={s.screen}>
-        <Barra titulo="Leyendo la ficha" />
-        <main className={s.main}>
-          <div className={s.reading}>
-            {vista ? <img src={vista} alt="Foto que se está leyendo" className={s.preview} /> : <span className={s.docIcon}><Icon name="file" size={40} /></span>}
-            <span className={s.spinner} aria-hidden="true" />
-            <p className={s.readingText} role="status">La IA está leyendo la ficha. Tarda unos segundos.</p>
+        <Barra titulo="Leyendo la ficha" subtitulo={TIPO[tipo]?.nuevo} />
+        <main className={`${s.main} ${s.reading}`}>
+          <div className={s.scan} aria-hidden="true">
+            {vista ? (
+              <img src={vista} alt="" className={s.scanImg} />
+            ) : leyendoDe?.tipo === "texto" ? (
+              <div className={s.scanDoc}><p>{leyendoDe.texto}</p></div>
+            ) : (
+              <span className={s.scanArt}><IlustracionFicha /></span>
+            )}
+            <span className={s.scanBeam} />
+            <span className={s.scanCorners} />
           </div>
+          <p className={s.readingTitle} role="status">La IA está leyendo la ficha. Tarda unos segundos.</p>
+          <div className={s.lookFor} aria-hidden="true" style={{ "--n": busca.length }}>
+            <span className={s.lookForLabel}>Busca</span>
+            {busca.map((b, i) => <span key={b} className={s.lookChip} style={{ "--i": i }}>{b}</span>)}
+          </div>
+          <p className={s.readingFoot} aria-hidden="true"><Cronometro /> · Una sola lectura por ficha</p>
         </main>
       </div>
     );
@@ -595,77 +1109,165 @@ export default function IngresoApp() {
   if (pantalla === "reabastecer" && reabastecer) {
     const p = reabastecer.producto;
     const cant = Number(reabastecer.cantidad);
-    const unidades = (n) => `${n} ${n === 1 ? "unidad" : "unidades"}`;
     if (p.presentaciones > 0) {
       return (
         <div className={s.screen}>
           <Barra titulo="Sumar unidades" subtitulo={p.name} onAtras={atras} />
           <main className={s.main}>
+            <span className={s.bigIcon}><Icon name="layers" size={30} /></span>
             <h1 className={s.question} tabIndex={-1}>{p.name} se vende por presentaciones</h1>
             <p className={s.hint}>
               Tiene {p.presentaciones === 1 ? "1 presentación activa" : `${p.presentaciones} presentaciones activas`} (por
               ejemplo 250&nbsp;g o 500&nbsp;g) y la tienda vende cada una por separado. Las unidades se suman a cada presentación
-              desde Productos en el panel. No se creó ningún producto nuevo.
+              desde Productos en el panel.
             </p>
+            <p className={s.noteOk}><Icon name="okCircle" size={18} /> No se creó ningún producto nuevo.</p>
             <div className={s.acciones}>
-              <a className={s.btnPrimary} href="/admin/productos">Abrir Productos en el panel</a>
-              <button type="button" className={s.btnGhost} onClick={atras}>Volver</button>
+              <a className={k.btnPrimary} href="/admin/productos">Abrir Productos en el panel</a>
+              <button type="button" className={k.btnGhost} onClick={atras}>Volver</button>
             </div>
           </main>
+          {modalSesion}
         </div>
       );
     }
+    const setCant = (v) => setReabastecer((r) => ({ ...r, cantidad: v === "" ? "" : String(Math.max(0, Number(v))) }));
     return (
       <div className={s.screen}>
         <Barra titulo="Sumar unidades" subtitulo={p.name} onAtras={atras} />
         <main className={s.main}>
-          <h1 className={s.question} tabIndex={-1}>¿Cuántas unidades entran de {p.name}?</h1>
-          <p className={s.hint}>Hoy hay {unidades(p.stock)} en el inventario. No se crea un producto nuevo.</p>
-          {error && <Aviso tono="error">{error}</Aviso>}
-          <div className={s.field}>
-            <label className={s.fieldLabel} htmlFor="r-cant">Unidades que ingresan</label>
-            <div className={s.control}>
-              <input id="r-cant" inputMode="numeric" value={reabastecer.cantidad} onChange={(e) => setReabastecer((r) => ({ ...r, cantidad: e.target.value.replace(/[^\d]/g, "") }))} />
+          <h1 className={s.question} tabIndex={-1}>¿Cuántas unidades entran?</h1>
+          <p className={s.hint}>Se suman al producto que ya está en la tienda. No se crea uno nuevo.</p>
+
+          <div className={`${s.product} tex-host`}>
+            <span className="tex tex--grain" aria-hidden="true" />
+            <span className={s.productIcon} aria-hidden="true"><Icon name={p.origin || p.variety ? "bean" : "box"} size={24} /></span>
+            <div className={s.productText}>
+              <strong>{p.name}</strong>
+              <small>{[p.origin || p.brand, p.variety, p.isActive ? "a la venta" : "oculto"].filter(Boolean).join(" · ")}</small>
             </div>
-            {cant > 0 && <small className={s.fieldHint}>Quedarán {unidades(p.stock + cant)}.</small>}
+            <div className={s.productStock}>
+              <span>{p.stock}</span>
+              <small>hoy</small>
+            </div>
           </div>
+
           <div className={s.field}>
-            <label className={s.fieldLabel} htmlFor="r-costo">Costo por unidad (opcional)</label>
-            <div className={s.control} data-unit="COP">
-              <input id="r-costo" inputMode="numeric" value={reabastecer.costo} onChange={(e) => setReabastecer((r) => ({ ...r, costo: e.target.value.replace(/[^\d]/g, "") }))} />
+            <div className={s.fieldTop}>
+              <label className={s.fieldLabel} htmlFor="r-cant">Unidades que ingresan</label>
             </div>
-            <small className={s.fieldHint}>{reabastecer.costo ? formatoPesos(reabastecer.costo) : "Si lo deja vacío, se conserva el costo actual."}</small>
+            <div className={s.stepper}>
+              <button type="button" className={s.stepBtn} onClick={() => setCant(Math.max(0, (cant || 0) - 1))} disabled={!(cant > 0)} aria-label="Quitar una unidad">
+                <Icon name="minus" />
+              </button>
+              <input
+                id="r-cant"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                value={reabastecer.cantidad}
+                onChange={(e) => setReabastecer((r) => ({ ...r, cantidad: e.target.value.replace(/[^\d]/g, "") }))}
+              />
+              <button type="button" className={s.stepBtn} onClick={() => setCant((cant || 0) + 1)} aria-label="Agregar una unidad">
+                <Icon name="plus" />
+              </button>
+            </div>
+            <div className={s.suggest} role="group" aria-label="Sumar rápido">
+              {[6, 12, 24].map((n) => (
+                <button key={n} type="button" className={s.chip} onClick={() => setCant((cant || 0) + n)}>+{n}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className={s.projection} aria-live="polite" data-activa={cant > 0 || undefined}>
+            <div><small>Hoy</small><strong>{p.stock}</strong></div>
+            <span className={s.projectionArrow} aria-hidden="true"><Icon name="arrowRight" size={22} /></span>
+            <div><small>Quedarán</small><strong>{cant > 0 ? p.stock + cant : "…"}</strong></div>
+          </div>
+
+          <div className={s.field}>
+            <div className={s.fieldTop}>
+              <label className={s.fieldLabel} htmlFor="r-costo">Costo por unidad <span className={s.optional}>(opcional)</span></label>
+            </div>
+            <div className={s.control} data-kind="cop" data-prefijo="$">
+              <input
+                id="r-costo"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-describedby="r-costo-a"
+                value={conPuntos(reabastecer.costo)}
+                onChange={(e) => setReabastecer((r) => ({ ...r, costo: e.target.value.replace(/[^\d]/g, "") }))}
+              />
+            </div>
+            <div className={s.fieldFoot}><small id="r-costo-a" className={s.fieldHint}>Si lo deja vacío, se conserva el costo actual.</small></div>
           </div>
         </main>
         <footer className={s.foot}>
-          <button type="button" className={s.btnPrimary} disabled={ocupado || !(cant > 0)} onClick={confirmarReabastecer}>
-            {ocupado ? "Guardando..." : `Sumar ${cant > 0 ? cant : ""} ${cant === 1 ? "unidad" : "unidades"}`}
-          </button>
+          <div className={s.footInner}>
+            <button type="button" className={k.btnPrimary} disabled={ocupado || !(cant > 0)} aria-busy={ocupado || undefined} onClick={confirmarReabastecer}>
+              {ocupado ? <><Girando /> Guardando…</> : cant > 0 ? <><Icon name="plus" size={20} /> {`Sumar ${unidades(cant)}`}</> : "Escriba cuántas unidades entran"}
+            </button>
+          </div>
         </footer>
+        {modalSesion}
       </div>
     );
   }
 
   if (pantalla === "listo" && listo) {
+    const creado = listo.tipo === "creado";
+    const hoy = new Date().toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "").toUpperCase();
     return (
       <div className={s.screen}>
-        <main className={s.main}>
-          <div className={s.done}>
-            <span className={s.doneIcon}><Icon name="check" size={36} /></span>
-            <h1 className={s.question} tabIndex={-1}>{listo.tipo === "creado" ? "Producto creado" : "Unidades sumadas"}</h1>
-            <p className={s.hint}>
-              {listo.tipo === "creado"
+        <Barra titulo={creado ? "Producto creado" : "Unidades sumadas"} />
+        <main className={`${s.main} ${s.done}`}>
+          <div className={`${s.ticket} tex-host`}>
+            <span className="tex tex--grain" aria-hidden="true" />
+            <Sello className={s.ticketStamp} centro={creado ? "INGRESADO" : "SUMADO"} pie={hoy} />
+            <CheckDibujado />
+            <h1 className={s.doneTitle} tabIndex={-1}>{creado ? "Producto creado" : "Unidades sumadas"}</h1>
+            <p className={s.doneName}>{listo.name}</p>
+            {creado ? (
+              <dl className={s.recap}>
+                <div><dt>Precio</dt><dd>{formatoPesos(listo.precio)}</dd></div>
+                <div><dt>Unidades</dt><dd>{listo.unidades}</dd></div>
+                <div>
+                  <dt>Tienda</dt>
+                  <dd data-estado={listo.isActive ? "ok" : "oculto"}>
+                    <Icon name={listo.isActive ? "store" : "eyeOff"} size={16} /> {listo.isActive ? "A la venta" : "Oculto"}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <div className={s.stockJump}>
+                <span>{listo.antes}</span>
+                <Icon name="arrowRight" size={22} />
+                <strong>{listo.despues}</strong>
+              </div>
+            )}
+            <p className={s.doneText}>
+              {creado
                 ? listo.isActive
                   ? `${listo.name} quedó en el inventario y ya se ve en la tienda.`
                   : `${listo.name} quedó en el inventario, oculto en la tienda. Para publicarlo, póngale la foto y actívelo en Productos del panel.`
-                : `${listo.name}: el stock pasó de ${listo.antes} a ${listo.despues}.`}
+                : `El stock de ${listo.name} pasó de ${listo.antes} a ${listo.despues}.`}
             </p>
-            <button type="button" className={s.btnPrimary} onClick={reiniciar}>Ingresar otro producto</button>
-            {listo.tipo === "creado"
-              ? <a className={s.btnGhost} href="/admin/productos">Ponerle la foto en Productos</a>
-              : <a className={s.btnGhost} href="/admin/inventario">Ver el inventario</a>}
           </div>
+          {creado && !listo.isActive && (
+            <ol className={s.next} aria-label="Lo que sigue">
+              <li><span>1</span>Ponerle la foto en Productos del panel.</li>
+              <li><span>2</span>Activarlo para que se vea en la tienda.</li>
+            </ol>
+          )}
         </main>
+        <footer className={s.foot}>
+          <div className={`${s.footInner} ${s.footStack}`}>
+            <button type="button" className={k.btnPrimary} onClick={reiniciar}><Icon name="plus" size={20} /> Ingresar otro producto</button>
+            {creado
+              ? <a className={k.btnGhost} href="/admin/productos">Ponerle la foto en Productos</a>
+              : <a className={k.btnGhost} href="/admin/inventario">Ver el inventario</a>}
+          </div>
+        </footer>
       </div>
     );
   }
@@ -673,65 +1275,161 @@ export default function IngresoApp() {
   // Revisión (por defecto)
   const secciones = SECCIONES[tipo] ?? [];
   const m = margen(form.price, form.cost);
+  const faltan = Object.keys(validar(form));
+  const ganancia = m != null ? Number(form.price) - Number(form.cost) : null;
+  const volver = pila.current.length ? atras : () => setModal("descartar");
+
   return (
     <div className={s.screen}>
-      <Barra titulo={`Revisar: ${TIPO_LABEL[tipo] ?? ""}`} subtitulo={lectura?.valido ? "Llenado por la IA" : null} onAtras={pila.current.length ? atras : reiniciar} />
-      <main className={s.main} ref={mainRef}>
-        {lectura && !lectura.valido && (
-          <Aviso tono="error">
-            {lectura.aviso} Puede intentar con otra foto o llenar el formulario a mano.
-          </Aviso>
-        )}
-        {lectura?.valido && (
-          <Aviso>
-            {dudosos.length
-              ? `La IA llenó lo que encontró. Revise ${dudosos.length === 1 ? "el campo marcado" : `los ${dudosos.length} campos marcados`} y complete precio y unidades.`
-              : "La IA llenó lo que encontró en la ficha. Revise todo y complete precio y unidades."}
-            {lectura.aviso ? ` ${lectura.aviso}` : ""}
-          </Aviso>
-        )}
+      <Barra
+        titulo={`Revisar ${TIPO[tipo]?.minus ?? ""}`}
+        subtitulo={lectura?.valido ? <><Icon name="spark" size={12} /> Llenado por la IA</> : "Paso 2: revisar y guardar"}
+        onAtras={volver}
+        extra={<NavSecciones secciones={secciones} form={form} dudosos={dudosos} errores={errores} />}
+      />
+      <main className={`${s.main} ${s.review}`}>
+        <ResumenLectura
+          lectura={lectura}
+          dudosos={dudosos}
+          onIrADudoso={() => dudosos[0] && irAlCampo(dudosos[0])}
+          onOtraFicha={pila.current.length ? atras : () => setModal("descartar")}
+          onAMano={() => setLectura(null)}
+        />
         {parecidos.length > 0 && !parecidosVistos && (
-          <Parecidos lista={parecidos} onSumar={elegirParecido} onDescartar={() => { setParecidosVistos(true); setError(null); }} />
+          <Parecidos lista={parecidos} onSumar={elegirParecido} onDescartar={() => setParecidosVistos(true)} />
         )}
 
-        {secciones.map((sec) => (
-          <section key={sec.titulo} className={s.section}>
-            <div className={s.sectionHead}>
-              <h2 className={s.sectionTitle}>{sec.titulo}</h2>
+        {secciones.map((sec, i) => (
+          <section key={sec.titulo} id={`sec-${i}`} data-i={i} className={s.section} aria-labelledby={`sec-${i}-t`}>
+            <header className={s.sectionHead}>
+              <span className={s.sectionNum} aria-hidden="true">{pad2(i + 1)}</span>
+              <h2 id={`sec-${i}-t`} className={s.sectionTitle}>{sec.titulo}</h2>
               {sec.ia && iaLista && (
-                <button type="button" className={s.btnSmall} onClick={redactar} disabled={redactando}>
-                  <Icon name="spark" size={16} /> {redactando ? "Redactando..." : "Redactar con IA"}
+                <button type="button" className={s.aiBtn} onClick={redactar} disabled={redactando} aria-busy={redactando || undefined}>
+                  <Icon name="spark" size={16} className={s.aiSpark} /> {redactando ? "Redactando…" : "Redactar con IA"}
                 </button>
               )}
+            </header>
+            <div className={s.fields}>
+              {sec.campos.map((def) => (
+                <Campo
+                  key={def.id}
+                  def={def}
+                  valor={form[def.id]}
+                  dudoso={dudosos.includes(def.id)}
+                  error={errores[def.id]}
+                  resaltado={resaltados.includes(def.id)}
+                  ocupado={redactando && sec.ia && [...TEXTOS_IA, ...NOMBRES_IA].includes(def.id)}
+                  extra={def.id === "description" ? frasePendiente({ ...form, category: tipo }) : null}
+                  onChange={cambiar}
+                />
+              ))}
             </div>
-            {sec.campos.map((def) => (
-              <Campo
-                key={def.id}
-                def={def}
-                valor={form[def.id]}
-                dudoso={dudosos.includes(def.id)}
-                extra={def.id === "description" ? frasePendiente({ ...form, category: tipo }) : null}
-                onChange={cambiar}
-              />
-            ))}
             {sec.titulo === "Venta e inventario" && m != null && (
-              <p className={s.margin} data-bajo={m < 30 || undefined}>Margen: {m} %</p>
+              <div className={s.margin} data-bajo={m < 30 || undefined}>
+                <div className={s.marginTop}>
+                  <span>Margen: {m} %</span>
+                  <small>{m < 30 ? "Bajo para una tienda" : `Gana ${formatoPesos(ganancia)} por unidad`}</small>
+                </div>
+                <span className={s.marginBar} aria-hidden="true">
+                  <span style={{ width: `${Math.max(0, Math.min(100, m))}%` }} />
+                </span>
+              </div>
             )}
           </section>
         ))}
       </main>
       <footer className={s.foot}>
-        {error && <p className={s.footError} role="alert">{error}</p>}
-        <button type="button" className={s.btnPrimary} disabled={ocupado} onClick={guardar}>
-          {ocupado ? "Guardando..." : "Guardar producto"}
-        </button>
+        <div className={s.footInner}>
+          <p className={s.footStatus} data-listo={!faltan.length || undefined}>
+            {faltan.length
+              ? `Falta ${faltan.map((c) => OBLIGATORIOS[c].corto).join(" y ")}`
+              : <><Icon name="okCircle" size={16} /> Listo para guardar</>}
+          </p>
+          <button type="button" className={k.btnPrimary} disabled={ocupado} aria-busy={ocupado || undefined} onClick={guardar}>
+            {ocupado ? <><Girando /> Revisando…</> : "Guardar producto"}
+          </button>
+        </div>
       </footer>
+
+      <Confirmar
+        abierto={modal === "crear"}
+        onCerrar={() => setModal(null)}
+        titulo="¿Crear este producto?"
+        icono="store"
+        tono="oscuro"
+        ocupado={creando}
+        error={errorModal}
+        confirmar={{ label: "Crear producto", icono: "check", ocupado: "Creando…", onClick: crear }}
+        volver="Seguir revisando"
+      >
+        <dl className={s.recap} data-en="modal">
+          <div className={s.recapWide}><dt>Producto</dt><dd>{form.name}</dd></div>
+          <div><dt>Precio</dt><dd>{formatoPesos(form.price)}</dd></div>
+          <div><dt>Unidades</dt><dd>{form.stock_quantity || 0}</dd></div>
+          {m != null && <div><dt>Margen</dt><dd>{m} %</dd></div>}
+        </dl>
+        <p className={s.recapNote}>
+          <Icon name="eyeOff" size={18} />
+          <span>Queda oculto en la tienda hasta que le ponga la foto en Productos del panel.</span>
+        </p>
+      </Confirmar>
+
+      <Modal
+        abierto={modal === "parecidos"}
+        onCerrar={creando ? undefined : () => setModal(null)}
+        titulo="Antes de crear: ¿ya existe?"
+        descripcion="Encontramos productos parecidos en la tienda. Si es uno de ellos, sume las unidades y no cree un duplicado."
+        icono="store"
+        tono="aviso"
+        pie={
+          <>
+            <button type="button" className={k.btnPrimary} onClick={() => { setParecidosVistos(true); crear(); }} disabled={creando} aria-busy={creando || undefined}>
+              {creando ? <><Girando /> Creando…</> : "Ninguno: crear el producto nuevo"}
+            </button>
+            <button type="button" className={k.btnGhost} onClick={() => setModal(null)} disabled={creando}>Seguir revisando</button>
+          </>
+        }
+      >
+        {errorModal && (
+          <p className={k.modalError} role="alert"><Icon name="xCircle" size={18} /><span>{errorModal}</span></p>
+        )}
+        <ListaParecidos lista={parecidos} onSumar={elegirParecido} />
+      </Modal>
+
+      <Confirmar
+        abierto={modal === "descartar"}
+        onCerrar={() => setModal(null)}
+        titulo="¿Descartar este borrador?"
+        descripcion={`Se borran los datos que lleva en la revisión${form.name ? ` de ${form.name}` : ""}. No se puede deshacer.`}
+        peligro
+        icono="alert"
+        confirmar={{
+          label: "Descartar borrador",
+          onClick: () => {
+            reiniciar();
+            avisar({ tono: "info", titulo: "Borrador descartado" });
+          },
+        }}
+        volver="Seguir revisando"
+      />
+      {modalSesion}
     </div>
   );
 }
 
+// ── Dictado ──────────────────────────────────────────────────────────────
+
+const ERRORES_DICTADO = {
+  "not-allowed": ["El celular no dio permiso al micrófono", "Actívelo en los permisos del navegador o escriba los datos."],
+  "service-not-allowed": ["El dictado no está disponible", "Este navegador no permite dictar aquí. Escriba los datos."],
+  "no-speech": ["No se escuchó nada", "Acerque el celular y vuelva a tocar Dictar."],
+  "audio-capture": ["No se encontró un micrófono", "Revise que el celular tenga micrófono disponible."],
+  network: ["El dictado necesita internet", "Revise la señal o escriba los datos."],
+};
+
 /** Caja de texto con dictado por voz del navegador (gratis, sin IA). */
-function Dictado({ texto, setTexto }) {
+function Dictado({ texto, setTexto, onError }) {
   const [escuchando, setEscuchando] = useState(false);
   const rec = useRef(null);
   const Reconocimiento = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
@@ -752,28 +1450,46 @@ function Dictado({ texto, setTexto }) {
       if (dicho) setTexto((t) => (t ? `${t.trim()} ${dicho}` : dicho));
     };
     r.onend = () => setEscuchando(false);
-    r.onerror = () => setEscuchando(false);
+    r.onerror = (e) => {
+      setEscuchando(false);
+      if (e.error === "aborted") return;
+      const [titulo, detalle] = ERRORES_DICTADO[e.error] ?? ["El dictado se detuvo", "Vuelva a intentar o escriba los datos."];
+      onError(titulo, detalle);
+    };
     rec.current = r;
-    r.start();
-    setEscuchando(true);
+    try {
+      r.start();
+      setEscuchando(true);
+    } catch {
+      onError("No se pudo iniciar el dictado", "Vuelva a intentar en un momento.");
+    }
   }
 
   return (
-    <div className={s.dictation}>
+    <div className={s.sheet} data-escuchando={escuchando || undefined}>
       <textarea
-        className={s.bigText}
+        className={s.sheetText}
         rows={7}
         maxLength={4000}
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
-        placeholder="Escriba aquí o toque el micrófono"
+        placeholder={Reconocimiento ? "Escriba aquí o toque Dictar" : "Escriba aquí"}
         aria-label="Datos del producto"
       />
-      {Reconocimiento && (
-        <button type="button" className={s.micBtn} data-on={escuchando || undefined} onClick={alternar} aria-pressed={escuchando}>
-          <Icon name="mic" size={20} /> {escuchando ? "Escuchando... toque para parar" : "Dictar"}
-        </button>
-      )}
+      <div className={s.sheetBar}>
+        {Reconocimiento ? (
+          <button type="button" className={s.micBtn} data-on={escuchando || undefined} onClick={alternar} aria-pressed={escuchando}>
+            <span className={s.micIcon}><Icon name="mic" size={20} /></span>
+            {escuchando ? (
+              <>
+                <span className={s.wave} aria-hidden="true"><i /><i /><i /><i /></span>
+                Escuchando… toque para parar
+              </>
+            ) : "Dictar"}
+          </button>
+        ) : <span />}
+        <small className={s.counter} data-cerca={texto.length > 3600 || undefined}>{texto.length}/4000</small>
+      </div>
     </div>
   );
 }

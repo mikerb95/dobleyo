@@ -2688,27 +2688,8 @@ body.menu-open {
 
 /* Boton de icono en superficies oscuras */
 
-/* Tienda (estilo Amazon serio y armonioso) */
-.shop-topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: .75rem 0;
-  position: sticky;
-  top: var(--nav-offset);
-  transition: top var(--nav-dur) var(--ease);
-  background: var(--bg);
-  z-index: 39;
-  border-bottom: 1px solid var(--border)
-}
-
-.shop-topbar .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem
-}
-
+/* Piezas compartidas que quedaron del catálogo viejo (las usan otras páginas).
+   El catálogo de la tienda vive en src/components/shop/Catalog.astro. */
 .chip {
   background: var(--card);
   color: var(--fg);
@@ -2723,96 +2704,6 @@ body.menu-open {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-contrast)
-}
-
-.shop-topbar .actions {
-  display: flex;
-  align-items: center;
-  gap: .75rem
-}
-
-.shop-topbar .filters-toggle {
-  background: var(--card);
-  border: 1px solid var(--border);
-  padding: .5rem .8rem;
-  border-radius: .375rem;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--fg);
-  transition: background-color .2s ease, color .2s ease, border-color .2s ease
-}
-
-.shop-topbar .filters-toggle:hover {
-  background: rgba(0, 0, 0, .06)
-}
-
-.shop-topbar .sort select {
-  padding: .4rem .55rem;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--fg);
-  border-radius: .375rem
-}
-
-.shop-layout {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 1.25rem;
-  padding: 1rem 0
-}
-
-.shop-sidebar {
-  position: sticky;
-  top: calc(var(--nav-offset) + 42px);
-  transition: top var(--nav-dur) var(--ease);
-  align-self: start;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem
-}
-
-.filter-group {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: .5rem;
-  padding: .9rem
-}
-
-.filter-title {
-  font-weight: 600;
-  margin-bottom: .5rem
-}
-
-.filter-list {
-  display: grid;
-  gap: .35rem
-}
-
-.filter-list label {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  font-size: .95rem;
-  color: var(--fg)
-}
-
-.price-inputs {
-  display: flex;
-  align-items: center;
-  gap: .5rem
-}
-
-.price-inputs input {
-  width: 100%;
-  padding: .4rem .5rem;
-  border: 1px solid var(--border);
-  border-radius: .375rem;
-  background: var(--card);
-  color: var(--fg)
 }
 
 .filter-actions {
@@ -2833,22 +2724,6 @@ body.menu-open {
 
 .btn.outline:hover {
   background: var(--card)
-}
-
-.shop-content .applied-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  margin-bottom: .75rem
-}
-
-.pill {
-  background: var(--card);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: .25rem .6rem;
-  font-size: .85rem
 }
 
 .pagination {
@@ -2889,172 +2764,6 @@ body.menu-open {
 .pager button[disabled] {
   opacity: .55;
   cursor: not-allowed
-}
-
-@media (max-width: 1024px) {
-  .shop-layout {
-    grid-template-columns: 1fr
-  }
-
-  .shop-sidebar {
-    position: static;
-    display: none
-  }
-
-  .shop-sidebar.open {
-    display: block
-  }
-
-  .shop-topbar {
-    position: sticky;
-    top: var(--nav-offset);
-    z-index: 50
-  }
-}
-
-/* Mobile: show chips as horizontal scroller for quick filters */
-@media (max-width: 480px) {
-  .shop-topbar {
-    display: block;
-    padding: .5rem 0
-  }
-
-  .shop-topbar {
-    position: relative;
-    /* sin esto hereda el top del modo sticky y baja 118px dejando un hueco */
-    top: auto;
-    display: block;
-    padding: .5rem 0
-  }
-
-  .shop-topbar .chips-wrap {
-    position: relative
-  }
-
-  .shop-topbar .chips {
-    display: flex;
-    gap: .4rem;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: .25rem 0;
-    white-space: nowrap;
-    scroll-snap-type: x proximity
-  }
-
-  .shop-topbar .chips .chip {
-    flex: 0 0 auto;
-    display: inline-flex;
-    scroll-snap-align: start
-  }
-
-  /* Shadow indicators for overflow */
-  .shop-topbar .chips-wrap::before,
-  .shop-topbar .chips-wrap::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 38px;
-    pointer-events: none;
-    transition: opacity .2s ease;
-    opacity: 0
-  }
-
-  .shop-topbar .chips-wrap::before {
-    left: 0;
-    background: linear-gradient(90deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, 0))
-  }
-
-  .shop-topbar .chips-wrap::after {
-    right: 0;
-    background: linear-gradient(270deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, 0))
-  }
-
-  /* Dark theme adjustments */
-
-  /* Sticky filters button to the right */
-  .shop-topbar .actions {
-    position: sticky;
-    top: .5rem;
-    display: flex;
-    gap: .5rem;
-    align-items: center;
-    margin-top: .5rem;
-    justify-content: flex-end
-  }
-
-  .shop-topbar .filters-toggle {
-    position: sticky;
-    right: 0;
-    z-index: 6
-  }
-
-  /* Make chips smaller on mobile to show more */
-  .shop-topbar .chips .chip {
-    padding: .28rem .5rem;
-    font-size: .85rem
-  }
-
-  .shop-topbar .sort {
-    display: inline-block
-  }
-
-  .shop-topbar .sort select {
-    min-width: 120px
-  }
-}
-
-/* Tamano uniforme para cards de tienda */
-.shop-content .grid {
-  align-items: stretch;
-  /* auto-fill: con un solo resultado (p. ej. filtrando por un origen) la card
-     conserva su ancho en vez de estirarse a toda la fila */
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))
-}
-
-.shop-content .card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 420px
-}
-
-/* La imagen va envuelta en .card-link, así que el selector de hijo directo
-   sobre .card no la alcanzaba y cada card quedaba de una altura distinta. */
-.shop-content .card>img,
-.shop-content .card>.card-link>img {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover
-}
-
-.shop-content .card .p {
-  display: flex;
-  flex-direction: column;
-  gap: .35rem;
-  flex: 1
-}
-
-.shop-content .card h3 {
-  font-size: 1rem;
-  line-height: 1.35;
-  margin: .15rem 0 .25rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: calc(1.35em * 2)
-}
-
-.shop-content .card .muted {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis
-}
-
-.shop-content .card .price {
-  margin-top: auto
 }
 
 /* Stock badges en cards de tienda */
@@ -3143,13 +2852,6 @@ body.menu-open {
   letter-spacing: .02em;
 }
 
-/* Link en nombre de producto dentro de card */
-.card-name-link {
-  text-decoration: none;
-  color: inherit;
-  transition: color .15s;
-}
-.card-name-link:hover { color: var(--accent); }
 
 /* (modo compacto eliminado) */
 

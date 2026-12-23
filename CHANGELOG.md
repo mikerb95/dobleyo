@@ -69,13 +69,24 @@ El usuario rechazó el banner de `/tienda` (dos siluetas planas de bolsa con una
 - **Recursos nuevos**: `public/assets/img/tienda/logo-bolsa.webp` (logo para la bolsa, 17 KB) y `public/assets/img/tienda/sombra-rama.webp` (máscara de la rama ya difuminada, 10 KB), generada por `scripts/build-shelf-shadow.mjs` desde la geometría de `src/lib/engraving.ts`.
 - **Textos**: se quitan `shop.hero.hint` y `shop.hero.bag_filter`; `shop.hero.bags_label` pasa a "Cafés de la casa" / "Our coffees".
 - **AGENTS.md**: regla del mostrador de la tienda en la sección de motion de páginas de compra.
+- **Encabezado del hero**: el rótulo "TIENDA" pasa de `--caramel` a `--caramel-deep` (contraste AA sobre el papel) y el hero gana aire arriba y entre columnas (`--space-8`/`--space-10` según el ancho).
+- **Correcciones tras la verificación** (casos que hoy no están en la BD, probados con una página temporal ya borrada):
+  - La etiqueta pintada se arma según los datos (`labelLayout()` y `fit()`): el texto se achica hasta caber y, si ni así cabe, `textLength` lo ajusta al ancho exacto; variedad y proceso van en dos columnas solo si caben (si no, en dos renglones sin rótulo), y si falta un dato la etiqueta se acorta en vez de dejar un rótulo vacío. Antes "Bourbon Rosado Especial" y "Natural anaeróbico" se montaban uno sobre otro y "TUESTE MEDIO-OSCURO" se salía de la barra de cobre.
+  - Las consultas de contenedor de la cenefa van después de las de pantalla: con tres bolsas en 1024 px las reglas por ancho de pantalla las pisaban y el nombre se cortaba sin necesidad.
+  - El peso usa el separador decimal del idioma ("2,5 kg" en español, "2.5 kg" en inglés).
+  - La sombra de la rama se queda quieta en celular (menos de 768 px): su vaivén repintaba la capa en cada cuadro y con la CPU del celular emulada 4 veces más lenta la escena bajaba de 60 cuadros por segundo. En celular queda el polvo flotando y el brillo de las bolsas; el repintado medido baja de 3 a 1,1 megapíxeles por segundo.
+  - El anillo de foco pasa a `--espresso`: el caramelo daba 2,8:1 a 3,1:1 contra la pared y ahora da 6,9:1 a 7,8:1.
 
 ### Verificación
-- Capturas en 390, 768, 820, 1024, 1280, 1440 y 1920 px (ES) y 390, 1024 y 1440 px (EN), con y sin movimiento reducido: la cenefa no se desborda en ningún ancho (en inglés el precio lleva "COP").
+- Capturas en 390, 768, 820, 1024, 1280, 1440 y 1920 px (ES) y 390, 1024 y 1440 px (EN); movimiento reducido solo en 390 px (ES). La cenefa no se desborda en ningún ancho (en inglés el precio lleva "COP").
+- Casos límite en una página temporal (ya borrada): tres bolsas, una sola, origen largo ("Ciudad Bolívar, Antioquia"), variedad y proceso largos, tueste largo, sin proceso, sin tueste, sin peso y peso en kg, en ES y EN.
+- Medidas con Playwright: sin desplazamiento horizontal en 360 a 800 px con barras de desplazamiento clásicas (el sitio recorta con `overflow-x: clip`); la base de cada bolsa cae en la mitad de la cara de la repisa en siete anchos; la luz conserva su inclinación tras la entrada y el paralaje; al ir a otra página con el ClientRouter y volver, la escena se monta de nuevo (entrada, `.is-live`, brillo y elevación). Los únicos errores de consola son los 502 de `/api/auth/me` y `/api/account/favorites` con la API apagada en local.
+- Contraste sobre los píxeles reales: rótulo "TIENDA" 5,5:1 (5,2:1 en el grano más oscuro), nombre de la cenefa 10:1, peso 5,8:1.
+- El salto de diseño medido en desarrollo (CLS cerca de 0,09) viene de que Vite inyecta los estilos por JS en la primera carga; con el servidor caliente baja a 0,0095 y en producción los estilos del componente van en un CSS enlazado en el `<head>` (`ShopHero.*.css`).
 - Nombres accesibles de los enlaces: "Isnos Geisha $72.000 250 g" (el dibujo va con `aria-hidden` y el punto separador no se lee). Foco visible en la cenefa.
 - Brillo, entrada y `.is-live` comprobados cuadro a cuadro con Playwright; sin errores de consola.
-- `npx tsc --strict` sobre `counter.ts` sin errores propios; `astro check` sin errores nuevos en el componente ni en las páginas.
-- Peso: el HTML del banner suma 18,7 KB (3,4 KB con gzip) más las dos imágenes (27 KB). `npx astro build` sin errores.
+- `npx tsc --strict` sobre `counter.ts` sin errores propios; `astro check` sin errores ni advertencias nuevos en el componente (quedan los `ts(5097)` de importar con extensión `.ts`, que comparte todo el proyecto).
+- Peso: el HTML del banner suma 18,7 KB (3,4 KB con gzip) más las dos imágenes (27 KB), medido antes de las correcciones. `npx astro build` sin errores después de ellas.
 
 ### Pendiente
 - Sin cambios pendientes de esta tarea.

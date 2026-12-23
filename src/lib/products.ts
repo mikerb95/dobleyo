@@ -98,3 +98,20 @@ export function stockLabel(p: any, lang: Lang = 'es', lowThreshold = 5): string 
   }
   return null;
 }
+
+/**
+ * Precio por unidad de medida (por 100 g o por 100 ml) para comparar
+ * presentaciones de distinto peso, como lo muestran las tiendas grandes.
+ * Devuelve null cuando no aplica (sin peso, vendido por unidades).
+ */
+export function unitPrice(p: any): { amount: number; per: string } | null {
+  const price = Number(p?.price ?? 0);
+  const w = Number(p?.weight ?? 0);
+  if (!price || !w || Number.isNaN(w) || w <= 0) return null;
+  const unit = String(p?.weight_unit ?? 'g').toLowerCase();
+  const grams = unit === 'g' ? w : unit === 'kg' ? w * 1000 : null;
+  const ml = unit === 'ml' ? w : unit === 'l' ? w * 1000 : null;
+  const base = grams ?? ml;
+  if (!base) return null;
+  return { amount: Math.round((price / base) * 100), per: grams != null ? '100 g' : '100 ml' };
+}
