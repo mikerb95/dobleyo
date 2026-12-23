@@ -2,6 +2,49 @@
 
 ---
 
+## 2026-12-23: Facturas de proveedor en la app de ingreso (Agente: Claude)
+
+### Contexto
+El usuario pidió poder ingresar en una sola pasada la factura de un proveedor con varios productos. Decisiones suyas: se acepta foto, PDF y la factura electrónica (XML o .zip de la DIAN); una línea con un producto que no existe abre el formulario de producto nuevo con los datos de la línea; la factura suma unidades y costo al inventario y queda en Finanzas como cuenta por pagar, con el proveedor encontrado por NIT o creado; el costo se guarda sin IVA.
+
+### Archivos creados
+- `server/services/ingreso/facturaXml.js`: lee la factura electrónica UBL 2.1 (`Invoice` o `AttachedDocument` con la factura dentro) sin IA y sin costo. Saca el XML del .zip con un lector propio (sin ZIP64 ni cifrado, tope de 6 MB descomprimidos y 60 archivos). Rechaza XML dañado y cualquier `DOCTYPE` o `ENTITY`.
+- `server/services/ingreso/normalizarFactura.js`: módulo puro compartido con el celular. NIT sin dígito de verificación, fechas, IVA, totales, costo unitario sin IVA, borrador y validación (`validarFactura`, hasta 80 líneas).
+- `server/services/ingreso/facturas.js`: productos que se pueden elegir, sugerencias por línea (el producto al que se sumó esa línea en la factura anterior del mismo proveedor, o candidatos por nombre y código), detección de factura repetida y `guardarFactura()` en una sola transacción.
+- `server/migrations/add_factura_proveedor.js`: tabla `ingreso_facturas_analisis` (caché de las facturas leídas por la IA) e índice de `purchase_invoices` por proveedor y número.
+- `src/components/ingreso/Factura.jsx` y `factura.module.css`: pantallas de la factura (cómo la tiene, leyendo, revisión con tres secciones, confirmación y registrada), con su bloque de movimiento reducido y de colores forzados.
+- `src/components/ingreso/comun.jsx`: piezas que la ficha y la factura comparten, sacadas de `IngresoApp.jsx` sin cambios.
+- Pruebas: `server/services/ingreso/__tests__/factura.test.js` (17), `server/services/ingreso/__tests__/facturaDian.js` (constructor de facturas DIAN de prueba), `server/routes/__tests__/ingreso.factura.integration.test.js` (14) y `tests/e2e/ingreso/factura.spec.js` (3).
+
+### Archivos modificados
+- `server/services/ingreso/lector.js`: la lógica de una lectura con IA (caché, topes, llamada, registro del gasto, validación) pasa a `leerConIa()`, que usan la ficha y la factura. Nueva `leerFactura()`. La clave de caché de la ficha no cambia.
+- `server/services/ingreso/esquemas.js`, `prompt.js` y `falso.js`: esquema, instrucción y respuesta simulada de la factura.
+- `server/routes/ingreso.js`: `POST /leer?tipo=factura` (acepta además XML y .zip), `GET /factura/productos` y `POST /factura`.
+- `server/routes/finance.js`, `server/services/financeService.js` y `src/pages/admin/finanzas.astro`: las facturas de compra muestran el nombre del proveedor (antes solo el del caficultor) y el número de la factura del proveedor.
+- `src/components/ingreso/IngresoApp.jsx`: tarjeta "Factura de proveedor" en el inicio; el formulario de producto nuevo se abre desde una línea, con el costo fijo de la factura y sin campo de unidades, y vuelve a la factura al crear o descartar.
+- `src/components/ingreso/ingreso.module.css`, `src/components/registro/Icon.jsx` (íconos `receipt` y `trash`) y `src/components/pwa/Ilustraciones.jsx` (`IlustracionFactura`).
+- `db/schema.sql`: índice `idx_purchase_invoices_supplier_number`.
+- `server/migrations/run_all_migrations.js`, `package.json` (`fast-xml-parser`).
+
+### Decisiones técnicas
+- **El XML no pasa por la IA**: es la fuente exacta y gratis. Foto y PDF usan una sola llamada al modelo, con el mismo tope de gasto y de fotos que la ficha. La caché de facturas va en tabla aparte porque el CHECK de `ingreso_analisis` solo admite café y accesorio.
+- **Una transacción**: proveedor (por NIT o nuevo), factura de compra `confirmada` con todo el total por pagar, sus líneas, unidades sumadas con movimiento `entrada` y el costo del producto (promedio de las líneas de ese producto, sin IVA). Si algo falla no queda nada a medias. La sincronización con MercadoLibre y la auditoría van después.
+- **Factura repetida**: mismo proveedor y número normalizado, o mismo CUFE, en una factura no cancelada. El celular la avisa al leerla y no deja registrarla; el servidor responde 409.
+- **Productos con presentaciones**: no se les suman unidades sueltas (409), igual que en la ficha.
+- **Producto nuevo desde una línea**: se crea en ese momento, oculto y con 0 unidades. Las unidades y el costo llegan al registrar la factura; si la factura no se registra, el producto queda oculto sin unidades.
+
+### Verificación
+- `npx vitest run`: 63 archivos, 767 pruebas.
+- `npm run test:e2e:ingreso`: 9 de 9 (3 de factura y las 6 de la ficha tras el cambio de `comun.jsx`). `npm run test:e2e:registro`: 5 de 5.
+- `astro build`: sin errores.
+- Capturas en celular de todas las pantallas de la factura, también con movimiento reducido y con colores forzados.
+
+### Pendiente
+- Correr la migración (`run_all_migrations`) en Turso antes de usar la factura en producción.
+- Probar con una factura electrónica real de un proveedor y con una foto real (esta última gasta IA).
+
+---
+
 ## 2026-12-23: El empaque crea los productos con nombres legibles y se corrige el café que había quedado con códigos (Agente: Claude)
 
 ### Contexto

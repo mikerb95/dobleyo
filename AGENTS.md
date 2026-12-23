@@ -381,6 +381,20 @@ Las dos PWA usan la temática del sitio y un kit común en `src/components/pwa/`
 - **Colores forzados** (alto contraste de Windows): el sistema quita fondos y sombras. Cada módulo tiene su bloque `@media (forced-colors: active)`: lo que se distinguía solo por el fondo (botones oscuros, avisos, hojas, tarjetas) lleva borde, y lo elegido (opción, día del calendario, sección activa, forma de pago, avance) usa `Highlight` con `forced-color-adjust: none`. Un componente nuevo que marque su estado solo con fondo o sombra necesita su línea ahí.
 - **Pruebas**: `npm run test:e2e:ingreso` y `npm run test:e2e:registro` (celular simulado, base temporal). La de registro cubre el recorrido de llegada con el calendario, el aviso con "Reintentar" sin lotes repetidos, el modal de sesión vencida, el avance guardado y retomado, y que el aviso no se cierre al instante con movimiento reducido.
 
+### 3.16.2 Facturas de proveedor en la app de ingreso
+
+Desde el inicio de `/admin/ingreso`, "Factura de proveedor" suma varios productos de una vez y deja la factura en Finanzas. Interfaz en `src/components/ingreso/Factura.jsx`, lectura en `lector.js` y `facturaXml.js`, reglas puras en `normalizarFactura.js` (las importa también el celular) y registro en `facturas.js`.
+
+- **El XML o el .zip de la factura electrónica se leen sin IA** (`facturaXml.js`): son la fuente exacta y no cuestan. No mandarlos al modelo. El lector rechaza `DOCTYPE` y `ENTITY` y limita el .zip (6 MB descomprimidos, 60 archivos). Foto y PDF usan una sola llamada al modelo con `FacturaProveedor` de `esquemas.js`, por `leerConIa()`, con los mismos topes de gasto y de fotos que la ficha.
+- **Caché aparte**: `ingreso_facturas_analisis` (el CHECK de `ingreso_analisis` solo admite café y accesorio). La clave de caché de la ficha no se toca al cambiar la factura.
+- **Costo sin IVA**: el costo del producto es el subtotal de sus líneas sin IVA dividido por las unidades que entran a la tienda (que pueden ser distintas de las facturadas, por cajas o paquetes). El total con IVA es lo que queda por pagar.
+- **Una sola transacción** en `guardarFactura()`: proveedor en `product_suppliers` (por NIT sin dígito de verificación, o nuevo), `purchase_invoices` en `confirmada` con `amount_due` igual al total, sus líneas, unidades sumadas con movimiento `entrada` y costo en `products` y `product_supplier_prices`. La sincronización con MercadoLibre y la auditoría van después de confirmar.
+- **No se registra dos veces**: misma factura es mismo proveedor y número normalizado, o mismo CUFE, en una factura no cancelada. El celular lo avisa al leer y el servidor responde 409.
+- **Productos con presentaciones** (`product_variants` activas): no reciben unidades sueltas (409); la línea se marca "no es inventario" y las unidades se suman por presentación en Productos del panel.
+- **Producto nuevo desde una línea**: se crea al momento, oculto y con 0 unidades, con el costo de la línea fijo en el formulario. Las unidades llegan al registrar la factura. Si la factura no se registra, ese producto queda oculto y sin unidades.
+- **Líneas sin inventario** (fletes, servicios): quedan en la factura de compra sin `product_id`. El celular sugiere "no es inventario" cuando la descripción lo parece y no hay producto candidato.
+- **Pruebas**: `factura.test.js`, `ingreso.factura.integration.test.js` y `tests/e2e/ingreso/factura.spec.js`. `__tests__/facturaDian.js` arma facturas DIAN de prueba (también `AttachedDocument` y .zip).
+
 ### 3.17 Mega menú de la navbar (prototipo en `/prototipo-navbar`)
 
 Paneles de ancho completo bajo Tienda, Cacao, Suscripción, Regalos y Blog, con tres niveles de motion según el equipo. Todavía no está en el header real: vive en `src/components/megamenu/MegaMenu.astro`, que se monta en la página de prueba `src/pages/prototipo-navbar.astro` (noindex) y engancha los enlaces del `Header.astro` existente.

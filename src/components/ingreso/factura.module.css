@@ -1,0 +1,987 @@
+/* Factura de proveedor en la app de ingreso. Usa las piezas de
+   ingreso.module.css (secciones, campos, pie) y los tokens --rg-* de
+   src/styles/pwa.css. Aquí va solo lo propio de la factura: las tarjetas de
+   cada línea, el selector de producto y los totales. */
+
+/* ── Inicio: tarjeta ancha ─────────────────────────────────────────────── */
+
+.kindWide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 56px 12px 12px;
+}
+
+.kindWideArt {
+  flex: none;
+  width: 92px;
+  margin-bottom: 0;
+}
+
+@media (min-width: 480px) {
+  .kindWideArt {
+    width: 112px;
+  }
+}
+
+/* ── Subir la factura ──────────────────────────────────────────────────── */
+
+.upload {
+  text-align: left;
+}
+
+.upload[data-arrastrando] {
+  outline: 3px dashed var(--rg-mucilage);
+  outline-offset: 4px;
+}
+
+.free {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--leaf) 26%, transparent);
+  color: var(--cream);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.uploadDesk {
+  display: none;
+}
+
+@media (hover: hover) and (min-width: 768px) {
+  .uploadDesk {
+    display: block;
+    position: absolute;
+    right: 20px;
+    bottom: 16px;
+    font-size: 13px;
+    color: color-mix(in oklab, var(--cream) 70%, transparent);
+  }
+}
+
+/* ── Encabezado ────────────────────────────────────────────────────────── */
+
+.supplier {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--rg-linen);
+  color: var(--coffee-700);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.supplier svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.supplier[data-conocido] {
+  background: var(--rg-ok-tint);
+  color: var(--rg-ok);
+  font-weight: 600;
+}
+
+/* ── Líneas ────────────────────────────────────────────────────────────── */
+
+.lines {
+  margin-bottom: 14px;
+  scroll-margin-top: calc(env(safe-area-inset-top) + 90px);
+}
+
+.linesHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 4px 12px;
+}
+
+.linesCount {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-muted);
+}
+
+.line {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 16px 16px 14px;
+  border: 1px solid color-mix(in oklab, var(--espresso) 7%, transparent);
+  border-radius: 22px;
+  background: var(--rg-paper);
+  box-shadow: var(--rg-shadow);
+  scroll-margin-top: calc(env(safe-area-inset-top) + 90px);
+  scroll-margin-bottom: 120px;
+  transition: border-color .2s ease, box-shadow .25s var(--rg-ease-out);
+  animation: entraLinea .45s var(--rg-ease-out) both;
+}
+
+@keyframes entraLinea {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Lo que falta se marca con el contorno entero, nunca con una franja lateral. */
+.line[data-estado="falta"] {
+  border-color: color-mix(in oklab, var(--cherry) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--cherry) 12%, transparent), var(--rg-shadow);
+}
+
+.line[data-estado="pendiente"] {
+  border-style: dashed;
+  border-color: var(--rg-rule-strong);
+}
+
+.lineHead {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+}
+
+.lineNum {
+  margin-top: 1px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--rg-accent-tint);
+  color: var(--rg-accent-ink);
+  font-size: 12.5px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+}
+
+.line[data-estado="ok"] .lineNum {
+  background: var(--rg-ok-tint);
+  color: var(--rg-ok);
+}
+
+.line[data-estado="otro"] .lineNum {
+  background: var(--rg-linen);
+  color: var(--rg-muted);
+}
+
+.lineTitle {
+  min-width: 0;
+}
+
+.lineTitle h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  color: var(--rg-text);
+}
+
+.lineTitle p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-muted);
+  overflow-wrap: anywhere;
+}
+
+.lineMoney {
+  text-align: right;
+}
+
+.lineMoney strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--rg-primary);
+}
+
+.lineMoney small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--rg-muted);
+}
+
+.doubt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 9px 10px 9px 12px;
+  border-radius: 12px;
+  background: var(--rg-accent-tint);
+  color: var(--rg-accent-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.doubt > span:nth-child(2) {
+  flex: 1;
+}
+
+.doubtBtn {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in oklab, var(--caramel) 40%, transparent);
+  border-radius: 999px;
+  background: var(--rg-paper);
+  color: var(--rg-accent-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.doubtBtn:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+/* Producto elegido y "no es inventario" */
+.pick,
+.other {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--rg-linen);
+}
+
+.other {
+  background: color-mix(in oklab, var(--rg-linen) 60%, transparent);
+  border: 1px dashed var(--rg-rule-strong);
+}
+
+.pickIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--rg-paper);
+  color: var(--rg-primary);
+}
+
+.pickText {
+  flex: 1;
+  min-width: 0;
+}
+
+.pickText small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--rg-muted);
+}
+
+.pickText strong {
+  display: block;
+  margin-top: 1px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.pickText span {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--coffee-700);
+}
+
+.warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--rg-danger-tint);
+  color: var(--rg-danger);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.warn svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Unidades */
+.units {
+  display: grid;
+  gap: 8px;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  gap: 8px;
+}
+
+.stepper input {
+  min-width: 0;
+  height: 56px;
+  border: 1.5px solid var(--rg-rule-strong);
+  border-radius: 16px;
+  background: var(--rg-field);
+  color: var(--rg-text);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stepper input:focus {
+  outline: 0;
+  border-color: var(--rg-accent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--caramel) 18%, transparent);
+}
+
+.stepper input[aria-invalid] {
+  border-color: var(--rg-danger);
+}
+
+.stepper input::placeholder {
+  color: var(--rg-placeholder);
+}
+
+.stepper > button {
+  border-radius: 16px;
+}
+
+.calc {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.calc > div {
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--rg-rule-strong);
+  background: color-mix(in oklab, var(--rg-paper) 70%, transparent);
+}
+
+.calc small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--rg-muted);
+}
+
+.calc strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-primary);
+}
+
+.calc em {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-style: normal;
+  color: var(--rg-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--rg-muted) 60%, transparent);
+}
+
+.calc .calcJump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calcJump svg {
+  color: var(--rg-muted);
+}
+
+.calcJump b {
+  color: var(--rg-ok);
+}
+
+.memo {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--rg-muted);
+}
+
+.memo svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Sin decidir */
+.decide {
+  display: grid;
+  gap: 10px;
+}
+
+.decideTitle {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--coffee-700);
+}
+
+.options {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px 10px 10px;
+  border: 1.5px solid color-mix(in oklab, var(--caramel) 28%, transparent);
+  border-radius: 16px;
+  background: var(--rg-accent-tint);
+  color: var(--rg-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .2s var(--rg-ease-out), border-color .2s ease, background-color .2s ease;
+}
+
+.option:hover:not(:disabled) {
+  border-color: var(--rg-accent);
+}
+
+.option:active:not(:disabled) {
+  transform: scale(.985);
+}
+
+.option:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+.option:disabled {
+  background: var(--rg-linen);
+  border-color: transparent;
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.optionText {
+  flex: 1;
+  min-width: 0;
+}
+
+.optionText strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.optionText small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  color: var(--coffee-700);
+}
+
+.optionGo {
+  flex: none;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--rg-primary);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Pastillas que se acomodan solas: dos por renglón en un celular angosto. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--rg-rule-strong);
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--rg-paper);
+  color: var(--rg-primary);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, transform .15s ease;
+}
+
+.choice:hover {
+  border-color: var(--rg-accent);
+  background: var(--rg-accent-tint);
+}
+
+.choice:active {
+  transform: scale(.97);
+}
+
+.choice:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+/* Corregir la línea */
+.editToggle {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--rg-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--rg-rule-strong);
+  text-underline-offset: 4px;
+}
+
+.editToggle:hover {
+  color: var(--rg-primary);
+}
+
+.editToggle:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.edit {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--rg-rule-strong);
+}
+
+.editFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.remove {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--rg-danger);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.remove:hover {
+  background: var(--rg-danger-tint);
+}
+
+.remove:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+.addLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 54px;
+  border: 1.5px dashed var(--rg-rule-strong);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--rg-paper) 55%, transparent);
+  color: var(--rg-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.addLine:hover {
+  border-color: var(--rg-accent);
+  background: var(--rg-accent-tint);
+}
+
+.addLine:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+/* ── Totales ───────────────────────────────────────────────────────────── */
+
+.totals {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 18px 16px 20px;
+  border: 1px solid color-mix(in oklab, var(--espresso) 7%, transparent);
+  border-radius: 22px;
+  background: var(--rg-paper);
+  box-shadow: var(--rg-shadow);
+}
+
+.totals > header {
+  margin-bottom: 0;
+}
+
+.totalsList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.totalsList > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 2px;
+  border-bottom: 1px dotted var(--rg-rule-strong);
+}
+
+.totalsList dt {
+  font-size: 14px;
+  color: var(--coffee-700);
+}
+
+.totalsList dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.totalsList > div[data-fuerte] dt,
+.totalsList > div[data-fuerte] dd {
+  font-weight: 800;
+  color: var(--rg-primary);
+}
+
+/* ── Hoja de productos ─────────────────────────────────────────────────── */
+
+.pickList {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.pickItem {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--rg-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickItem:hover:not(:disabled) {
+  background: var(--rg-hover);
+}
+
+.pickItem:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: -3px;
+}
+
+.pickItem[aria-current="true"] {
+  background: var(--rg-accent-tint);
+}
+
+.pickItem:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.pickItem .pickIcon {
+  background: var(--rg-linen);
+}
+
+.tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--rg-ok-tint);
+  color: var(--rg-ok);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pickCheck {
+  flex: none;
+  color: var(--rg-accent-ink);
+}
+
+.pickNew {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  border: 1.5px dashed var(--rg-rule-strong);
+  border-radius: 16px;
+  background: none;
+  color: var(--rg-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pickNew:hover {
+  border-color: var(--rg-accent);
+  background: var(--rg-accent-tint);
+}
+
+.pickNew:focus-visible {
+  outline: 3px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+
+.modalLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rg-linen);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.modalLine svg {
+  flex: none;
+}
+
+/* ── Confirmar ─────────────────────────────────────────────────────────── */
+
+.sumList {
+  list-style: none;
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.sumList li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 12px;
+  padding: 9px 2px;
+  border-bottom: 1px dotted var(--rg-rule-strong);
+}
+
+.sumList span {
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sumList strong {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-ok);
+}
+
+.sumList small {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-muted);
+}
+
+.sumOther {
+  margin: 10px 2px 0;
+  font-size: 13.5px;
+  color: var(--rg-muted);
+}
+
+.recapSub {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--coffee-700);
+  overflow-wrap: anywhere;
+}
+
+/* ── Registrada ────────────────────────────────────────────────────────── */
+
+.doneList {
+  list-style: none;
+  display: grid;
+  gap: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  text-align: left;
+}
+
+.doneList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 2px;
+  border-bottom: 1px dotted var(--rg-rule-strong);
+}
+
+.doneListName {
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.doneJump {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-muted);
+}
+
+.doneJump strong {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--rg-ok);
+}
+
+/* ── Movimiento reducido ───────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .line {
+    animation: none;
+    transition: none;
+  }
+
+  .option,
+  .choice,
+  .option:active:not(:disabled),
+  .choice:active {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ── Colores forzados (alto contraste de Windows) ──────────────────────── */
+
+@media (forced-colors: active) {
+  .line,
+  .totals,
+  .pick,
+  .other,
+  .calc > div,
+  .supplier,
+  .warn,
+  .doubt,
+  .modalLine,
+  .tag,
+  .free {
+    border: 1px solid CanvasText;
+  }
+
+  .line[data-estado="falta"] {
+    border: 3px solid CanvasText;
+  }
+
+  .line[data-estado="pendiente"] {
+    border-style: dashed;
+  }
+
+  .option,
+  .choice,
+  .addLine,
+  .pickNew,
+  .doubtBtn {
+    border: 2px solid ButtonText;
+  }
+
+  .optionGo {
+    border: 1px solid ButtonText;
+  }
+
+  .pickItem[aria-current="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

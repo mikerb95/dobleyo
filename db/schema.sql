@@ -674,6 +674,8 @@ CREATE INDEX IF NOT EXISTS idx_purchase_invoices_caficultor ON purchase_invoices
 CREATE INDEX IF NOT EXISTS idx_purchase_invoices_state ON purchase_invoices(state);
 CREATE INDEX IF NOT EXISTS idx_purchase_invoices_date ON purchase_invoices(invoice_date);
 CREATE INDEX IF NOT EXISTS idx_purchase_invoices_due_date ON purchase_invoices(due_date);
+-- Factura del proveedor ya registrada (app de ingreso): no se suma dos veces al inventario.
+CREATE INDEX IF NOT EXISTS idx_purchase_invoices_supplier_number ON purchase_invoices(supplier_id, supplier_invoice_number);
 
 -- Líneas de Facturas de Compra
 CREATE TABLE IF NOT EXISTS purchase_invoice_lines (

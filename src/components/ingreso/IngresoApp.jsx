@@ -8,6 +8,11 @@
 // La IA hace UNA llamada por ficha (ver server/services/ingreso/lector.js).
 // Nada se guarda sin que la persona lo revise y lo confirme.
 //
+// La factura de un proveedor (varios productos de una vez) tiene sus
+// pantallas en Factura.jsx. Desde una de sus líneas se puede crear un
+// producto nuevo con esta misma ficha: queda con 0 unidades y la factura le
+// suma las suyas al registrarse.
+//
 // Toda respuesta de la pantalla es de la interfaz (avisos y modales de
 // src/components/pwa/), nunca del navegador: ni alert(), ni confirm(), ni
 // los globos de validación, ni los <select> o <datalist> nativos.
@@ -18,15 +23,18 @@ import { frasePendiente } from "../../../server/services/ingreso/normalizar.js";
 import Icon from "../registro/Icon.jsx";
 import { Avisos, Confirmar, Girando, Modal, useAvisos } from "../pwa/Avisos.jsx";
 import { Selector } from "../pwa/Selectores.jsx";
-import { GranoCargando, IlustracionBolsa, IlustracionFicha, IlustracionGotero, Sello } from "../pwa/Ilustraciones.jsx";
+import { GranoCargando, IlustracionBolsa, IlustracionFactura, IlustracionFicha, IlustracionGotero, Sello } from "../pwa/Ilustraciones.jsx";
+import { costoUnitario } from "../../../server/services/ingreso/normalizarFactura.js";
 import { reducirFoto } from "./imagen.js";
 import { SECCIONES, aEnvio, aFormulario, formatoPesos, formularioVacio, margen } from "./campos.js";
 import {
   Barra, CheckDibujado, Cronometro, ErrorApi, MAX_BYTES, MedidorFotos, Opcion,
   conPuntos, desplazamiento, enviarJson, llamar, pad2, unidades,
 } from "./comun.jsx";
+import { PANTALLAS_FACTURA, PantallaFactura, leerFacturaGuardada, useFactura } from "./Factura.jsx";
 import k from "../pwa/pwa.module.css";
 import s from "./ingreso.module.css";
+import fx from "./factura.module.css";
 
 const BORRADOR = "dy-ingreso:borrador";
 // "Redactar con IA" reescribe los textos; los nombres solo los llena si están vacíos.
@@ -151,7 +159,7 @@ function EstadoIa({ ia, fotos }) {
   );
 }
 
-function Campo({ def, valor, dudoso, error, extra, resaltado, ocupado, onChange }) {
+function Campo({ def, valor, dudoso, error, extra, resaltado, ocupado, bloqueado, onChange }) {
   const id = `f-${def.id}`;
   const etiquetaId = `${id}-l`;
   const ayudaId = `${id}-a`;
@@ -172,10 +180,12 @@ function Campo({ def, valor, dudoso, error, extra, resaltado, ocupado, onChange 
     return undefined;
   }, [dudoso]);
 
-  const describedBy = [error ? errorId : null, def.hint || extra ? ayudaId : null].filter(Boolean).join(" ") || undefined;
+  const describedBy = [error ? errorId : null, def.hint || extra || bloqueado ? ayudaId : null].filter(Boolean).join(" ") || undefined;
   const comun = {
     id,
     name: def.id,
+    // Dato que viene de otra parte (la factura): se ve, no se edita aquí.
+    readOnly: bloqueado ? true : undefined,
     value: valor ?? "",
     "aria-invalid": error ? true : undefined,
     "aria-required": def.required || undefined,
@@ -242,6 +252,7 @@ function Campo({ def, valor, dudoso, error, extra, resaltado, ocupado, onChange 
       data-error={error ? "" : undefined}
       data-resaltado={resaltado || undefined}
       data-ocupado={ocupado || undefined}
+      data-bloqueado={bloqueado ? "" : undefined}
     >
       <div className={s.fieldTop}>
         <label htmlFor={id} id={etiquetaId} className={s.fieldLabel}>
@@ -280,10 +291,10 @@ function Campo({ def, valor, dudoso, error, extra, resaltado, ocupado, onChange 
           {error}
         </p>
       )}
-      {(def.hint || extra || def.max) && (
+      {(def.hint || extra || def.max || bloqueado) && (
         <div className={s.fieldFoot}>
           <small id={ayudaId} className={s.fieldHint}>
-            {extra ? <>Al guardar se agrega al final: <em>{extra}</em></> : def.hint}
+            {bloqueado || (extra ? <>Al guardar se agrega al final: <em>{extra}</em></> : def.hint)}
           </small>
           {def.max && (
             <small className={s.counter} data-cerca={largo > def.max * 0.9 || undefined}>
@@ -458,7 +469,11 @@ function Ingreso() {
   const sinFotos = fotos != null && fotos.restantes <= 0;
 
   const inicial = useRef(typeof window !== "undefined" ? leerBorrador() : null);
-  const [pantalla, setPantalla] = useState(inicial.current ? "revision" : "inicio");
+  const facturaGuardada = useRef(typeof window !== "undefined" ? leerFacturaGuardada() : null);
+  const [pantalla, setPantalla] = useState(inicial.current ? "revision" : facturaGuardada.current ? "facturaRevision" : "inicio");
+  // Producto nuevo que se crea desde una línea de la factura: { lineaId, unidades, descripcion }.
+  // Sin la factura guardada no tiene a dónde volver: queda como un producto cualquiera.
+  const [desdeFactura, setDesdeFactura] = useState(facturaGuardada.current ? inicial.current?.desdeFactura ?? null : null);
   const [tipo, setTipo] = useState(inicial.current?.tipo ?? null);
   const [form, setForm] = useState(inicial.current?.form ?? {});
   const [dudosos, setDudosos] = useState(inicial.current?.dudosos ?? []);
@@ -486,14 +501,22 @@ function Ingreso() {
   // Borrador de la revisión: sobrevive a una recarga o a un corte de señal.
   useEffect(() => {
     try {
-      if (pantalla === "revision") sessionStorage.setItem(BORRADOR, JSON.stringify({ pantalla, tipo, form, dudosos, lectura }));
+      if (pantalla === "revision") sessionStorage.setItem(BORRADOR, JSON.stringify({ pantalla, tipo, form, dudosos, lectura, desdeFactura }));
       else if (pantalla === "listo" || pantalla === "inicio") sessionStorage.removeItem(BORRADOR);
     } catch { /* modo privado */ }
-  }, [pantalla, tipo, form, dudosos, lectura]);
+  }, [pantalla, tipo, form, dudosos, lectura, desdeFactura]);
+
+  // De vuelta en la factura (producto creado, elegido o la persona volvió):
+  // el producto que venía de una línea ya no tiene borrador.
+  useEffect(() => {
+    if (!desdeFactura || pantalla !== "facturaRevision") return;
+    setDesdeFactura(null);
+    try { sessionStorage.removeItem(BORRADOR); } catch { /* modo privado */ }
+  }, [pantalla, desdeFactura]);
 
   // Cada vez que se vuelve a elegir método, el número de fotos de hoy al día.
   useEffect(() => {
-    if (pantalla === "metodo") recargarIa();
+    if (pantalla === "metodo" || pantalla === "facturaMetodo") recargarIa();
   }, [pantalla, recargarIa]);
 
   // Al cambiar de pantalla: arriba, sin errores de campo, y el foco en el
@@ -515,14 +538,24 @@ function Ingreso() {
 
   // Se retomó un borrador tras recargar: se avisa y se ofrece descartarlo.
   useEffect(() => {
-    if (typeof sesion !== "object" || !inicial.current || avisoBorrador.current) return;
-    avisoBorrador.current = true;
-    avisar({
-      tono: "info",
-      titulo: "Retomamos su borrador",
-      texto: "Quedó tal como lo dejó antes de salir.",
-      accion: { label: "Descartar", onClick: () => setModal("descartar") },
-    });
+    if (typeof sesion !== "object" || avisoBorrador.current) return;
+    if (inicial.current) {
+      avisoBorrador.current = true;
+      avisar({
+        tono: "info",
+        titulo: "Retomamos su borrador",
+        texto: "Quedó tal como lo dejó antes de salir.",
+        accion: { label: "Descartar", onClick: () => setModal("descartar") },
+      });
+    } else if (facturaGuardada.current) {
+      avisoBorrador.current = true;
+      avisar({
+        tono: "info",
+        titulo: "Retomamos la factura",
+        texto: "Quedó tal como la dejó antes de salir.",
+        accion: { label: "Descartar", onClick: () => setModal("fDescartar") },
+      });
+    }
   }, [sesion, avisar]);
 
   const ir = useCallback((siguiente) => {
@@ -552,8 +585,45 @@ function Ingreso() {
     avisar({ tono: "error", titulo, texto: err?.message });
   }, [avisar]);
 
+  const fac = useFactura({
+    pantalla,
+    persistir: pantalla === "facturaRevision" || (pantalla === "revision" && Boolean(desdeFactura)),
+    ir,
+    pila,
+    setPantalla,
+    fallo,
+    avisar,
+    iaLista,
+    fotos,
+  });
+
+  /** Crea un producto con la ficha de siempre, desde una línea de la factura. */
+  function nuevoDesdeFactura(linea, t) {
+    const n = Number(linea.unidades) || null;
+    const costo = costoUnitario(Number(linea.subtotal), n ?? Number(String(linea.cantidad).replace(",", ".")));
+    setTipo(t);
+    setForm({ ...formularioVacio(t), name: linea.descripcion, cost: costo != null ? String(costo) : "", stock_quantity: "0" });
+    setDudosos([]);
+    setLectura(null);
+    setParecidos([]);
+    setParecidosVistos(false);
+    setDesdeFactura({ lineaId: linea.id, unidades: n, descripcion: linea.descripcion });
+    ir("revision");
+  }
+
+  /** De la ficha del producto, de vuelta a la factura. */
+  function volverAFactura() {
+    if (pila.current[pila.current.length - 1] === "facturaRevision") window.history.back();
+    else {
+      pila.current = [];
+      setPantalla("facturaRevision");
+    }
+  }
+
   function reiniciar() {
     pila.current = [];
+    setDesdeFactura(null);
+    fac.descartar();
     setTipo(null);
     setForm({});
     setDudosos([]);
@@ -740,6 +810,12 @@ function Ingreso() {
     try {
       const r = await enviarJson("/productos", aEnvio(form));
       setModal(null);
+      if (desdeFactura) {
+        fac.vincular(desdeFactura.lineaId, { id: r.id, name: r.name, category: tipo, stock: 0, presentaciones: 0, isActive: r.isActive, cost: null, nuevo: true });
+        volverAFactura();
+        avisar({ tono: "ok", titulo: "Producto creado", texto: `${r.name} queda oculto hasta ponerle la foto. Sus unidades entran al registrar la factura.` });
+        return;
+      }
       setListo({ tipo: "creado", ...r, precio: form.price, unidades: form.stock_quantity || 0, categoria: tipo });
       pila.current = [];
       setPantalla("listo");
@@ -753,6 +829,12 @@ function Ingreso() {
 
   function elegirParecido(p) {
     setModal(null);
+    if (desdeFactura) {
+      fac.vincular(desdeFactura.lineaId, p);
+      volverAFactura();
+      avisar({ tono: "ok", titulo: "Línea asignada", texto: `Se suma a ${p.name}. No se creó un producto nuevo.` });
+      return;
+    }
     setReabastecer({ producto: p, cantidad: form.stock_quantity || "", costo: form.cost || "" });
     ir("reabastecer");
   }
@@ -851,6 +933,14 @@ function Ingreso() {
               </span>
               <span className={s.kindGo} aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
             </button>
+            <button type="button" className={`${s.kind} ${fx.kindWide}`} onClick={fac.empezar} style={{ "--i": 2 }}>
+              <span className={`${s.kindArt} ${fx.kindWideArt}`}><IlustracionFactura /></span>
+              <span className={s.kindText}>
+                <span className={s.kindLabel}>Factura de proveedor</span>
+                <span className={s.kindHint}>Varios productos de una vez. El XML de la factura electrónica se lee sin IA.</span>
+              </span>
+              <span className={s.kindGo} aria-hidden="true"><Icon name="arrowRight" size={20} /></span>
+            </button>
           </div>
           <EstadoIa ia={ia} fotos={fotos} />
           <section className={s.howto} aria-labelledby="como-t">
@@ -865,6 +955,25 @@ function Ingreso() {
         </main>
         {modalSesion}
       </div>
+    );
+  }
+
+  if (PANTALLAS_FACTURA.includes(pantalla)) {
+    return (
+      <PantallaFactura
+        pantalla={pantalla}
+        fac={fac}
+        ia={ia}
+        fotos={fotos}
+        atras={atras}
+        pilaVacia={!pila.current.length}
+        avisar={avisar}
+        modal={modal}
+        setModal={setModal}
+        onNuevoProducto={nuevoDesdeFactura}
+        onInicio={reiniciar}
+        modalSesion={modalSesion}
+      />
     );
   }
 
@@ -1183,24 +1292,38 @@ function Ingreso() {
   const m = margen(form.price, form.cost);
   const faltan = Object.keys(validar(form));
   const ganancia = m != null ? Number(form.price) - Number(form.cost) : null;
-  const volver = pila.current.length ? atras : () => setModal("descartar");
+  const volver = desdeFactura ? volverAFactura : pila.current.length ? atras : () => setModal("descartar");
+  const nFactura = desdeFactura?.unidades;
 
   return (
     <div className={s.screen}>
       <Barra
-        titulo={`Revisar ${TIPO[tipo]?.minus ?? ""}`}
-        subtitulo={lectura?.valido ? <><Icon name="spark" size={12} /> Llenado por la IA</> : "Paso 2: revisar y guardar"}
+        titulo={desdeFactura ? `${TIPO[tipo]?.nuevo ?? "Producto nuevo"} de la factura` : `Revisar ${TIPO[tipo]?.minus ?? ""}`}
+        subtitulo={desdeFactura ? <><Icon name="receipt" size={12} /> Vuelve a la factura al crearlo</> : lectura?.valido ? <><Icon name="spark" size={12} /> Llenado por la IA</> : "Paso 2: revisar y guardar"}
         onAtras={volver}
         extra={<NavSecciones secciones={secciones} form={form} dudosos={dudosos} errores={errores} />}
       />
       <main className={`${s.main} ${s.review}`}>
-        <ResumenLectura
-          lectura={lectura}
-          dudosos={dudosos}
-          onIrADudoso={() => dudosos[0] && irAlCampo(dudosos[0])}
-          onOtraFicha={pila.current.length ? atras : () => setModal("descartar")}
-          onAMano={() => setLectura(null)}
-        />
+        {desdeFactura ? (
+          <div className={s.summary} data-tono="mano">
+            <span className={s.summaryIcon}><Icon name="receipt" size={22} /></span>
+            <div className={s.summaryText}>
+              <p className={s.summaryTitle}>Producto nuevo de la factura</p>
+              <p>
+                Viene de la línea “{desdeFactura.descripcion}”. Ponga el precio de venta y lo que sepa del producto.
+                {nFactura ? ` Las ${unidades(nFactura)} entran al registrar la factura.` : " Sus unidades entran al registrar la factura."}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <ResumenLectura
+            lectura={lectura}
+            dudosos={dudosos}
+            onIrADudoso={() => dudosos[0] && irAlCampo(dudosos[0])}
+            onOtraFicha={pila.current.length ? atras : () => setModal("descartar")}
+            onAMano={() => setLectura(null)}
+          />
+        )}
         {parecidos.length > 0 && !parecidosVistos && (
           <Parecidos lista={parecidos} onSumar={elegirParecido} onDescartar={() => setParecidosVistos(true)} />
         )}
@@ -1217,7 +1340,7 @@ function Ingreso() {
               )}
             </header>
             <div className={s.fields}>
-              {sec.campos.map((def) => (
+              {sec.campos.filter((def) => !(desdeFactura && def.id === "stock_quantity")).map((def) => (
                 <Campo
                   key={def.id}
                   def={def}
@@ -1226,6 +1349,7 @@ function Ingreso() {
                   error={errores[def.id]}
                   resaltado={resaltados.includes(def.id)}
                   ocupado={redactando && sec.ia && [...TEXTOS_IA, ...NOMBRES_IA].includes(def.id)}
+                  bloqueado={desdeFactura && def.id === "cost" ? "Sale de la factura, sin IVA. Se guarda al registrarla." : null}
                   extra={def.id === "description" ? frasePendiente({ ...form, category: tipo }) : null}
                   onChange={cambiar}
                 />
@@ -1253,7 +1377,7 @@ function Ingreso() {
               : <><Icon name="okCircle" size={16} /> Listo para guardar</>}
           </p>
           <button type="button" className={k.btnPrimary} disabled={ocupado} aria-busy={ocupado || undefined} onClick={guardar}>
-            {ocupado ? <><Girando /> Revisando…</> : "Guardar producto"}
+            {ocupado ? <><Girando /> Revisando…</> : desdeFactura ? "Crear y volver a la factura" : "Guardar producto"}
           </button>
         </div>
       </footer>
@@ -1266,13 +1390,13 @@ function Ingreso() {
         tono="oscuro"
         ocupado={creando}
         error={errorModal}
-        confirmar={{ label: "Crear producto", icono: "check", ocupado: "Creando…", onClick: crear }}
+        confirmar={{ label: desdeFactura ? "Crear y volver" : "Crear producto", icono: "check", ocupado: "Creando…", onClick: crear }}
         volver="Seguir revisando"
       >
         <dl className={s.recap} data-en="modal">
           <div className={s.recapWide}><dt>Producto</dt><dd>{form.name}</dd></div>
           <div><dt>Precio</dt><dd>{formatoPesos(form.price)}</dd></div>
-          <div><dt>Unidades</dt><dd>{form.stock_quantity || 0}</dd></div>
+          <div><dt>Unidades</dt><dd>{desdeFactura ? "Con la factura" : form.stock_quantity || 0}</dd></div>
           {m != null && <div><dt>Margen</dt><dd>{m} %</dd></div>}
         </dl>
         <p className={s.recapNote}>
@@ -1313,7 +1437,10 @@ function Ingreso() {
         confirmar={{
           label: "Descartar borrador",
           onClick: () => {
-            reiniciar();
+            setModal(null);
+            // El producto que venía de una línea: se vuelve a la factura, que sigue intacta.
+            if (desdeFactura) volverAFactura();
+            else reiniciar();
             avisar({ tono: "info", titulo: "Borrador descartado" });
           },
         }}

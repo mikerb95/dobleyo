@@ -1652,6 +1652,13 @@
 }
 
 /* Texto que acaba de redactar la IA: un destello que se apaga. */
+.field[data-bloqueado] .control > input {
+  background: var(--rg-linen);
+  border-style: dashed;
+  color: var(--coffee-700);
+  cursor: default;
+}
+
 .field[data-resaltado] .control > input,
 .field[data-resaltado] .control > textarea {
   animation: destello 1.8s var(--rg-ease) both;
