@@ -49,7 +49,8 @@ function initNewsletterFooter() {
       const res = await fetch("/api/emails/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        // El idioma decide el de la bienvenida y su enlace de baja.
+        body: JSON.stringify({ email, lang: isEn ? "en" : "es" }),
       });
       const data = await res.json().catch(() => ({}));
 

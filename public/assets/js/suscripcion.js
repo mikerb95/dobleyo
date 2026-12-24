@@ -24,6 +24,7 @@ function initSuscripcion() {
     submit: 'Subscribe',
     created: 'Subscription created',
     error: 'Something went wrong with the subscription.',
+    declined: 'The card was declined on the first charge. Please check the details and try again.',
   } : {
     note: (f) => `Primer cobro hoy, luego cada ${f} días. Cancele cuando quiera.`,
     exp: 'Fecha de vencimiento inválida (use MM/AA).',
@@ -36,6 +37,7 @@ function initSuscripcion() {
     submit: 'Suscribirme',
     created: 'Suscripción creada',
     error: 'Error al procesar la suscripción.',
+    declined: 'La tarjeta fue rechazada en el primer cobro. Verifique los datos e intente de nuevo.',
   };
 
   // Configuración de la pasarela: { provider, public_key, discount_percent } y,
@@ -203,6 +205,8 @@ function initSuscripcion() {
         cardToken,
         acceptanceToken: wompi.acceptance_token,
         acceptPersonalAuth: wompi.accept_personal_auth,
+        // Idioma de los correos de la suscripción y de sus pedidos.
+        lang: en ? 'en' : 'es',
       };
 
       const res = await fetch('/api/subscriptions', {
@@ -221,7 +225,7 @@ function initSuscripcion() {
       } else if (st === 'PENDING') {
         showMsg(T.pending, 'success');
       } else {
-        showMsg('La tarjeta fue rechazada en el primer cobro. Verifique los datos e intente de nuevo.', 'error');
+        showMsg(T.declined, 'error');
         submit.disabled = false;
         submit.textContent = T.submit;
         return;

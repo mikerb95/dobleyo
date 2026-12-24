@@ -61,12 +61,13 @@ async function finalizeApprovedCharge(sub, charge, tx) {
        (reference, status, customer_name, customer_email, customer_phone,
         shipping_address, shipping_city, shipping_department, shipping_zip,
         subtotal_cop, shipping_cop, total_cop, payment_method, payment_transaction_id,
-        notes, user_id, created_at, updated_at)
-     VALUES (?, 'paid', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'wompi_subscription', ?, ?, ?, datetime('now'), datetime('now'))`,
+        notes, user_id, lang, created_at, updated_at)
+     VALUES (?, 'paid', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'wompi_subscription', ?, ?, ?, ?, datetime('now'), datetime('now'))`,
     [charge.reference, sub.customer_name, sub.customer_email, sub.customer_phone ?? null,
      sub.shipping_address, sub.shipping_city, sub.shipping_department ?? null, sub.shipping_zip ?? null,
      sub.amount_cop, sub.amount_cop, tx?.id ?? null,
-     `Suscripción ${sub.reference} · cada ${sub.frequency_days} días`, sub.user_id ?? null]
+     `Suscripción ${sub.reference} · cada ${sub.frequency_days} días`, sub.user_id ?? null,
+     sub.lang === 'en' ? 'en' : null]
   );
   const orderId = Number(orderRes.lastInsertRowid);
 
@@ -104,6 +105,7 @@ async function finalizeApprovedCharge(sub, charge, tx) {
     total: sub.amount_cop,
     shippingAddress: `${sub.shipping_address}, ${sub.shipping_city}`,
     paymentMethod: 'wompi_subscription',
+    lang: sub.lang,
   }).then((r) => {
     if (!r.success) throw r.error ?? new Error('Envío rechazado');
     return query(`UPDATE customer_orders SET confirmation_email_sent_at = datetime('now') WHERE id = ?`, [orderId]);
@@ -138,6 +140,7 @@ async function markChargeFailed(sub, charge, status) {
     amount:         sub.amount_cop,
     failedAttempts: failed,
     suspended:      newStatus === 'payment_failed',
+    lang:           sub.lang,
   }).catch((err) => logger.error({ err, reference: sub.reference }, '[subscriptions] Error enviando aviso de cobro fallido'));
 }
 
@@ -259,6 +262,8 @@ subscriptionsRouter.post('/',
     // Solo ePayco: documento del titular, obligatorio en cada cobro (se exige más abajo).
     body('customerDocumentType').optional({ values: 'falsy' }).isIn(['CC', 'CE', 'NI', 'TI', 'PA']).withMessage('Tipo de documento inválido'),
     body('customerDocumentNumber').optional({ values: 'falsy' }).trim().matches(/^[0-9A-Za-z-]{4,25}$/).withMessage('Número de documento inválido'),
+    // Idioma del sitio donde se suscribió: el de sus correos y sus pedidos.
+    body('lang').optional({ values: 'falsy' }).isIn(['es', 'en']),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -289,6 +294,7 @@ subscriptionsRouter.post('/',
 
       const freq = parseInt(frequencyDays, 10);
       const qty = parseInt(quantity, 10);
+      const subLang = req.body.lang === 'en' ? 'en' : null; // NULL = español
 
       // Precio base (producto o variante) — la fuente de verdad es la BD.
       const prod = await query(
@@ -356,14 +362,14 @@ subscriptionsRouter.post('/',
            customer_name, customer_email, customer_phone,
            shipping_address, shipping_city, shipping_department, shipping_zip,
            wompi_payment_source_id, payment_provider, epayco_customer_id, epayco_token_card,
-           customer_document_type, customer_document_number, customer_ip, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_auth', datetime('now'))`,
+           customer_document_type, customer_document_number, customer_ip, lang, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_auth', datetime('now'))`,
         [reference, req.user?.id ?? null, productId, prod.rows[0].name, variantSize, variantGrind, qty,
          freq, unitPrice, DEFAULT_DISCOUNT, amount,
          customerName, customerEmail, customerPhone ?? null,
          shippingAddress, shippingCity, shippingDepartment ?? null, shippingZip ?? null,
          paymentSourceId, provider, epaycoCustomerId, isEpayco ? cardToken : null,
-         docType, customerDocumentNumber || null, customerIp]
+         docType, customerDocumentNumber || null, customerIp, subLang]
       );
       const subId = Number(subRes.lastInsertRowid);
       const sub = {
@@ -377,7 +383,7 @@ subscriptionsRouter.post('/',
         wompi_payment_source_id: paymentSourceId, payment_provider: provider,
         epayco_customer_id: epaycoCustomerId, epayco_token_card: isEpayco ? cardToken : null,
         customer_document_type: docType, customer_document_number: customerDocumentNumber || null,
-        customer_ip: customerIp, status: 'pending_auth', failed_attempts: 0,
+        customer_ip: customerIp, lang: subLang, status: 'pending_auth', failed_attempts: 0,
       };
 
       // 3) Primer cobro
@@ -529,7 +535,7 @@ subscriptionsRouter.post('/:reference/cancel', optionalAuth, async (req, res) =>
       [sub.id]
     );
     await logAudit(req.user?.id ?? null, 'cancel', 'subscription', sub.id, { reference });
-    sendSubscriptionCancelledEmail(sub.customer_email, sub.customer_name, { reference, productName: sub.product_name })
+    sendSubscriptionCancelledEmail(sub.customer_email, sub.customer_name, { reference, productName: sub.product_name, lang: sub.lang })
       .catch((err) => logger.error({ err, reference }, '[subscriptions] Error enviando confirmación de cancelación'));
     res.json({ success: true, data: { reference, status: 'cancelled' } });
   } catch (err) {

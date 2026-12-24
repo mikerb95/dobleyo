@@ -120,7 +120,7 @@ const en = lang === "en";
         <div class="field-group">
           <div class="field-label-row">
             <label for="loginPass" class="field-label">{tr("Contraseña")}</label>
-            <a href={en ? "https://dobleyo.cafe/recuperar-contrasena" : "/recuperar-contrasena"} class="forgot-link" id="forgotPassLink">{tr("¿Olvidaste tu contraseña?")}</a>
+            <a href={en ? "/forgot-password" : "/recuperar-contrasena"} class="forgot-link" id="forgotPassLink">{tr("¿Olvidaste tu contraseña?")}</a>
           </div>
           <div class="input-wrap">
             <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -756,7 +756,7 @@ function initAuthModal() {
       const res = await fetch('/api/auth/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, lang: document.documentElement.lang === 'en' ? 'en' : 'es' }),
       });
       const data = await res.json().catch(() => ({}));
       showAlert('loginError', res.ok
@@ -793,7 +793,8 @@ function initAuthModal() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ first_name: firstName, last_name: lastName, email, password }),
+          // El idioma del sitio queda como el de la cuenta: decide el de sus correos.
+          body: JSON.stringify({ first_name: firstName, last_name: lastName, email, password, lang: document.documentElement.lang === 'en' ? 'en' : 'es' }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || data.message || tr('Error al registrar'));

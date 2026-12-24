@@ -96,18 +96,20 @@ emailRouter.use(apiLimiter);
 emailRouter.post('/newsletter', async (req, res) => {
   try {
     const { email } = req.body;
+    // Idioma del sitio donde se inscribió: el de la bienvenida y su enlace de baja.
+    const lang = req.body.lang === 'en' ? 'en' : null; // NULL = español
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ success: false, error: 'Correo inválido' });
+      return res.status(400).json({ success: false, error: lang ? 'Invalid email' : 'Correo inválido' });
     }
 
     const token = crypto.randomBytes(32).toString('hex');
     let isNew = true;
     try {
       const result = await query(
-        `INSERT INTO newsletter_subscribers (email, unsubscribe_token) VALUES (?, ?)
+        `INSERT INTO newsletter_subscribers (email, unsubscribe_token, lang) VALUES (?, ?, ?)
          ON CONFLICT (email) DO NOTHING`,
-        [email, token]
+        [email, token, lang]
       );
       isNew = result.rowsAffected > 0 || (result.rowCount ?? 0) > 0;
     } catch (dbErr) {
@@ -115,7 +117,7 @@ emailRouter.post('/newsletter', async (req, res) => {
     }
 
     if (isNew) {
-      sendNewsletterWelcomeEmail(email, token).catch(err =>
+      sendNewsletterWelcomeEmail(email, token, lang ?? 'es').catch(err =>
         logger.warn('[Newsletter] Error al enviar email de bienvenida:', err.message)
       );
     }

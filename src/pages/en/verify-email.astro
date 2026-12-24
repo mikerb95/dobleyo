@@ -1,0 +1,41 @@
+---
+// Link in the "Confirm your email" message for accounts created on the English
+// site. public/assets/js/verify-email.js confirms the token and shows the result.
+import Layout from "../../layouts/Layout.astro";
+import AccountCard from "../../components/AccountCard.astro";
+---
+
+<Layout
+  lang="en"
+  title="Confirm your email | DobleYo Café"
+  description="Confirm the email address for your DobleYo Café account."
+  noindex={true}
+>
+  <AccountCard title="Confirm your email">
+    <p class="account-card__intro" id="loadingState" role="status">Confirming your account...</p>
+
+    <div id="successState" hidden>
+      <p class="account-card__status" data-tone="success">Your account is confirmed. You can now sign in.</p>
+      <p class="account-card__links"><a href="/login">Sign in</a></p>
+    </div>
+
+    <div id="errorState" hidden>
+      <p class="account-card__status" id="errorMessage" data-tone="error">This verification link is invalid or has expired.</p>
+      <form id="resendForm" class="verify-resend" novalidate>
+        <label>
+          Link expired? We'll send you a new one:
+          <input type="email" id="resendEmail" name="email" autocomplete="email" placeholder="you@email.com" required />
+        </label>
+        <button type="submit">Send a new link</button>
+        <p class="account-card__status" id="resendStatus" role="status" aria-live="polite"></p>
+      </form>
+      <p class="account-card__links"><a href="/">Back to the home page</a></p>
+    </div>
+  </AccountCard>
+
+  <style>
+    .verify-resend { margin-top: var(--space-6); }
+  </style>
+
+  <script is:inline src="/assets/js/verify-email.js"></script>
+</Layout>

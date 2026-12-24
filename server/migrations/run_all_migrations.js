@@ -108,6 +108,7 @@ const steps = [
   { name: 'Entrega y recibido en shipments', run: () => runFn('add_shipment_receipt.js', 'addShipmentReceipt') },
   // Idioma del pedido: los correos del pedido salen en el idioma del sitio donde se compró.
   { name: 'Idioma del pedido en customer_orders', run: () => runFn('add_order_lang.js', 'addOrderLang') },
+  { name: 'Idioma del boletín y de las suscripciones', run: () => runFn('add_email_lang.js', 'addEmailLang') },
 ];
 
 async function runAll() {

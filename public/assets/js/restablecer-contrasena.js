@@ -1,8 +1,34 @@
-/** Formulario de nueva contraseña con el token del correo. Externalizado por CSP estricta. */
+/** Formulario de nueva contraseña con el token del correo (ES y EN). Externalizado por CSP estricta. */
 function initResetPassword() {
   const form = document.getElementById("resetForm");
   if (!form || form.dataset.jsInit) return;
   form.dataset.jsInit = "1";
+
+  // En inglés los textos son propios: los mensajes del servidor vienen en español.
+  const en = document.documentElement.lang === "en";
+  const T = en
+    ? {
+        noToken: "This link is incomplete. Request a new one to continue.",
+        short: "The password must be at least 8 characters long.",
+        mismatch: "The passwords don't match.",
+        saving: "Saving...",
+        done: "Password updated. You can now sign in.",
+        signIn: "Sign in",
+        failed: "This link is invalid or has expired. Request a new one.",
+        network: "Connection error. Please try again.",
+        submit: "Save password",
+      }
+    : {
+        noToken: "Este enlace está incompleto. Solicite uno nuevo para continuar.",
+        short: "La contraseña debe tener al menos 8 caracteres.",
+        mismatch: "Las contraseñas no coinciden.",
+        saving: "Guardando...",
+        done: "Contraseña actualizada. Ya puede iniciar sesión.",
+        signIn: "Iniciar sesión",
+        failed: "No se pudo actualizar la contraseña.",
+        network: "Error de conexión. Intente de nuevo.",
+        submit: "Guardar contraseña",
+      };
 
   const status = document.getElementById("resetStatus");
   const links = document.getElementById("resetLinks");
@@ -15,7 +41,7 @@ function initResetPassword() {
   }
 
   if (!token) {
-    setStatus("Este enlace está incompleto. Solicite uno nuevo para continuar.", "error");
+    setStatus(T.noToken, "error");
     button.disabled = true;
     return;
   }
@@ -29,43 +55,46 @@ function initResetPassword() {
     const confirm = form.confirm.value;
 
     if (password.length < 8) {
-      setStatus("La contraseña debe tener al menos 8 caracteres.", "error");
+      setStatus(T.short, "error");
       form.password.focus();
       return;
     }
     if (password !== confirm) {
-      setStatus("Las contraseñas no coinciden.", "error");
+      setStatus(T.mismatch, "error");
       form.confirm.focus();
       return;
     }
 
     button.disabled = true;
-    button.textContent = "Guardando...";
+    button.textContent = T.saving;
     setStatus("", "");
 
     try {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password }),
+        // lang: el aviso de contraseña cambiada sale en el idioma de esta página.
+        body: JSON.stringify({ token, password, lang: en ? "en" : "es" }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         form.hidden = true;
-        links.innerHTML = '<a href="/login">Iniciar sesión</a>';
-        setStatus(data.message || "Contraseña actualizada. Ya puede iniciar sesión.", "success");
+        links.innerHTML = `<a href="/login">${T.signIn}</a>`;
+        setStatus(en ? T.done : data.message || T.done, "success");
         // El mensaje vive dentro del formulario oculto: moverlo antes de los enlaces.
         links.before(status);
       } else {
-        const message = data.error || (data.errors && data.errors[0] && data.errors[0].msg) || "No se pudo actualizar la contraseña.";
+        const message = en
+          ? T.failed
+          : data.error || (data.errors && data.errors[0] && data.errors[0].msg) || T.failed;
         setStatus(message, "error");
         button.disabled = false;
-        button.textContent = "Guardar contraseña";
+        button.textContent = T.submit;
       }
     } catch {
-      setStatus("Error de conexión. Intente de nuevo.", "error");
+      setStatus(T.network, "error");
       button.disabled = false;
-      button.textContent = "Guardar contraseña";
+      button.textContent = T.submit;
     }
   });
 }

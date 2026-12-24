@@ -2,6 +2,63 @@
 
 ---
 
+## 2026-12-23: Correos de cuenta, boletín y suscripción en inglés (Agente: Claude)
+
+### Contexto
+Tras pasar los correos de pedido al idioma de la compra, el usuario aprobó llevar al inglés el resto de correos al cliente. Los de cuenta enlazaban a páginas que no existían en el sitio en inglés (`en.dobleyo.cafe/verify-email` respondía 404).
+
+### Archivos nuevos
+- `server/migrations/add_email_lang.js`: columnas `newsletter_subscribers.lang` y `subscriptions.lang` (registrada en `run_all_migrations.js`).
+- `src/pages/en/verify-email.astro`, `forgot-password.astro`, `reset-password.astro`: páginas en inglés de los enlaces de cuenta, con `AccountCard`.
+- `src/components/NewsletterUnsubscribe.astro` y `src/pages/en/unsubscribe.astro`: baja del boletín compartida ES/EN; `src/pages/desuscribirse.astro` queda como envoltorio.
+
+### Archivos modificados
+- `server/services/email.js`: confirmación, bienvenida, recuperar contraseña, contraseña cambiada, bienvenida al boletín, cobro fallido y cancelación de suscripción reciben `lang` y salen en inglés con enlaces a en.dobleyo.cafe. `fallbackLink` y el pie de baja también.
+- `server/routes/auth.js`: `register` acepta `lang` y lo guarda en `user_preferences.language`; los demás correos de cuenta usan el idioma de la página o el de Mi cuenta (`accountLang()`, `LANG_SQL`).
+- `server/routes/emails.js`: el boletín guarda `lang` y manda la bienvenida en ese idioma.
+- `server/routes/subscriptions.js`: guarda `lang`; los pedidos del cobro lo heredan (`customer_orders.lang`) y los avisos de cobro fallido y cancelación lo usan.
+- `src/components/AuthModal.astro`: el registro y el reenvío mandan el idioma; "¿Olvidaste tu contraseña?" lleva a la página en inglés en el sitio en inglés.
+- `public/assets/js/verify-email.js`, `recuperar-contrasena.js`, `restablecer-contrasena.js`, `desuscribirse.js`: textos en los dos idiomas según `<html lang>` y envío de `lang`.
+- `public/assets/js/footer.js` y `suscripcion.js`: envían `lang`. En `suscripcion.js` el aviso de tarjeta rechazada estaba fijo en español.
+- Pruebas: `email.test.js` (4 nuevas y la de em dash y voseo cubre los correos nuevos en los dos idiomas), `auth.test.js` (3) y `emails.test.js` (2).
+
+### Decisiones técnicas
+- **Idioma de la cuenta en `user_preferences.language`**: ya existía y Mi cuenta deja cambiarlo, así que los correos siguen lo que la persona elija ahí. Para un correo pedido desde una página (reenviar, recuperar), manda el idioma de esa página.
+- **Las campañas del boletín no cambian**: su texto se escribe en un solo idioma en el panel, y un pie en inglés debajo de un texto en español se vería mezclado.
+- **Baja con un clic**: `/desuscribirse` era estática y descartaba el `?token=` del enlace del correo: pedía escribir el correo a mano. Ahora el script usa el token (`GET /api/emails/newsletter/unsubscribe?token=`) y solo pide el correo si el enlace ya no sirve. Los estilos de la página pasaron a variables CSS y sus textos a "usted".
+
+### Verificación
+- `npx vitest run server`: 52 archivos, 660 pruebas. `eslint` sin errores en los archivos tocados.
+- `astro build` sin errores; genera `/en/verify-email`, `/en/forgot-password`, `/en/reset-password` y `/en/unsubscribe`. Revisadas en local con el navegador: las cuatro en inglés y la baja en español con un token inválido.
+
+---
+
+## 2026-12-23: Mi cuenta consulta a la transportadora, modo de Envia en el panel y mantenimiento en Vercel (Agente: Claude)
+
+### Contexto
+Siguientes pendientes del diagnóstico del flujo de compra que el usuario aprobó: que Mi cuenta muestre el estado real del envío, saber si Envia está en modo real (la variable `ENVIA_ENV` está marcada como sensible en Vercel y no se puede leer) y que el mantenimiento corra cada 30 minutos de verdad.
+
+### Archivos modificados
+- `server/services/shipmentTracking.js`: `refreshStaleShipmentsForOrders()`. Mi cuenta refresca con la transportadora hasta 3 envíos en curso cuyo dato tenga más de 10 minutos, en paralelo y con espera máxima de 4 s, con el mismo reclamo atómico de `tracking_updated_at` que la página pública.
+- `server/routes/orders.js`: `GET /api/orders/mine` la llama antes de armar el resumen de envíos.
+- `server/services/envia.js`: `enviaEnvironment()`; `enviaHealthCheck()` devuelve `environment` (`production` o `sandbox`).
+- `src/pages/admin/envios.astro`: el indicador de Envia muestra la etiqueta "prueba" y lo dice en su título cuando la cuenta está en modo de prueba.
+- `server/routes/shipping.js`: `POST /api/shipping/envia/setup-webhook` responde el modo y deja el registro en la auditoría.
+- `vercel.json`: tarea programada de Vercel `shipping-maintenance` (cada 30 minutos, hora de Colombia) sobre `POST /api/shipping/cron-refresh-all`, que ya valida `CRON_SECRET`.
+- `.github/workflows/shipping-refresh.yml`: queda como respaldo (solo cambia su encabezado).
+- Pruebas: `shipmentTracking.test.js` (4) y `envia.test.js` (2).
+
+### Decisiones técnicas
+- **Costo autorizado**: el plan Pro descuenta todo uso medido del crédito mensual de US$20. La tarea programada suma unas 1.440 ejecuciones al mes, hasta unos US$0,20; el usuario la autorizó con esa cifra. La consulta desde Mi cuenta no suma invocaciones: alarga hasta 4 s una visita con envío en curso y dato viejo.
+- **Destino `path` y no función privada**: el endpoint ya existía, es público, valida `CRON_SECRET` y lo sigue usando GitHub como respaldo. Una función privada exigía el SDK en beta y configurar la salida junto al adaptador de Astro.
+- **No hay botón para registrar el aviso de Envia**: la ruta existe sin pantalla. Se registra una sola vez y solo con el indicador en modo real.
+
+### Verificación
+- `npx vitest run server`: 52 archivos, 651 pruebas. `eslint` sin errores en los archivos tocados.
+- `vercel schedules list` en producción: sin tareas antes de desplegar este cambio.
+
+---
+
 ## 2026-12-23: Compras de invitado en Mi cuenta y correos de pedido en el idioma de la compra (Agente: Claude)
 
 ### Contexto

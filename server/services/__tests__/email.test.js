@@ -173,11 +173,68 @@ describe('plantillas', () => {
         expect(headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     });
 
+    it('los correos de cuenta en inglés salen en inglés y llevan al sitio en inglés', async () => {
+        await email.sendVerificationEmail('a@test.com', 'tok', 'Ana', 'en');
+        await email.sendPasswordResetEmail('a@test.com', 'Ana', 'tok', 'en');
+        await email.sendPasswordChangedEmail('a@test.com', 'Ana', { lang: 'en' });
+        await email.sendWelcomeEmail('a@test.com', 'Ana', 'en');
+        const [verify, reset, changed, welcome] = mocks.send.mock.calls.map(([c]) => c);
+
+        expect(verify.subject).toBe('Confirm your email for DobleYo Café');
+        expect(verify.html).toContain('https://en.dobleyo.cafe/verify-email?token=tok');
+        expect(verify.html).toContain('Hi Ana,');
+        expect(verify.html).toContain('<html lang="en">');
+        expect(reset.html).toContain('https://en.dobleyo.cafe/reset-password?token=tok');
+        expect(reset.html).not.toContain('Si el botón no funciona');
+        expect(changed.html).toContain('https://en.dobleyo.cafe/forgot-password');
+        expect(welcome.html).toContain('https://en.dobleyo.cafe/shop');
+        for (const { html } of [verify, reset, changed, welcome]) {
+            expect(html).not.toMatch(/Hola|Gracias|contraseña|correo/);
+        }
+    });
+
+    it('sin idioma, los correos de cuenta siguen en español y en el sitio en español', async () => {
+        await email.sendVerificationEmail('a@test.com', 'tok', 'Ana');
+        await email.sendPasswordResetEmail('a@test.com', 'Ana', 'tok');
+        const [verify, reset] = mocks.send.mock.calls.map(([c]) => c);
+        expect(verify.subject).toBe('Confirme su correo en DobleYo Café');
+        expect(verify.html).toContain('https://dobleyo.cafe/verify-email?token=tok');
+        expect(reset.html).toContain('https://dobleyo.cafe/restablecer-contrasena?token=tok');
+    });
+
+    it('la bienvenida al boletín en inglés lleva la baja en inglés', async () => {
+        await email.sendNewsletterWelcomeEmail('s@test.com', 'tok123', 'en');
+        const { subject, html } = mocks.send.mock.calls[0][0];
+        expect(subject).toBe('Your 10% off at DobleYo Café');
+        expect(html).toContain('https://en.dobleyo.cafe/unsubscribe?token=tok123');
+        expect(html).toContain('PRIMERA10');
+
+        await email.sendNewsletterWelcomeEmail('s@test.com', 'tok123');
+        expect(mocks.send.mock.calls[1][0].html).toContain('https://dobleyo.cafe/desuscribirse?token=tok123');
+    });
+
+    it('los correos de la suscripción salen en su idioma', async () => {
+        await email.sendSubscriptionChargeFailedEmail('a@test.com', 'Ana', { reference: 'SUB-1', amount: 52000, failedAttempts: 1, suspended: false, lang: 'en' });
+        await email.sendSubscriptionCancelledEmail('a@test.com', 'Ana', { reference: 'SUB-1', productName: 'Huila', lang: 'en' });
+        await email.sendSubscriptionCancelledEmail('a@test.com', 'Ana', { reference: 'SUB-1' });
+        const [failed, cancelled, cancelledEs] = mocks.send.mock.calls.map(([c]) => c);
+        expect(failed.subject).toBe("We couldn't charge your subscription");
+        expect(failed.html).toContain('$52,000 COP');
+        expect(failed.html).toContain('https://en.dobleyo.cafe/account');
+        expect(cancelled.html).toContain('https://en.dobleyo.cafe/subscription');
+        expect(cancelledEs.subject).toBe('Su suscripción fue cancelada');
+    });
+
     it('ningún correo usa em dash ni voseo', async () => {
-        await email.sendVerificationEmail('a@test.com', 't', 'Ana');
-        await email.sendPasswordResetEmail('a@test.com', 'Ana', 't');
-        await email.sendPasswordChangedEmail('a@test.com', 'Ana');
-        await email.sendWelcomeEmail('a@test.com', 'Ana');
+        for (const lang of ['es', 'en']) {
+            await email.sendVerificationEmail('a@test.com', 't', 'Ana', lang);
+            await email.sendPasswordResetEmail('a@test.com', 'Ana', 't', lang);
+            await email.sendPasswordChangedEmail('a@test.com', 'Ana', { sessionsRevoked: true, lang });
+            await email.sendWelcomeEmail('a@test.com', 'Ana', lang);
+            await email.sendNewsletterWelcomeEmail('a@test.com', 't', lang);
+            await email.sendSubscriptionChargeFailedEmail('a@test.com', 'Ana', { reference: 'SUB-1', amount: 1000, failedAttempts: 3, suspended: true, lang });
+            await email.sendSubscriptionCancelledEmail('a@test.com', 'Ana', { reference: 'SUB-1', productName: 'Huila', lang });
+        }
         const order = {
             orderId: 'DY-1', reference: 'DY-1', items: [{ name: 'Café', quantity: 1, price: 1000 }],
             subtotal: 1000, shipping: 0, total: 1000, shippingAddress: 'Calle 1', guideNumber: '9', issue: 'Dirección errada',

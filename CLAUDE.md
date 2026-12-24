@@ -105,6 +105,7 @@
 | `src/pages/cacao.astro` | Línea de cacao (categoría `cacao`) + sección de maquila. Solo ES |
 | `src/pages/buscar.astro` | Resultados de búsqueda del catálogo (`noindex`). Versión EN en `src/pages/en/search.astro` |
 | `src/pages/rastrea-tu-envio.astro` | "Rastrea tu envío" por guía o número de pedido (EN: `src/pages/en/track.astro`). Cuerpo en `src/components/TrackShipment.astro` y lógica en `src/scripts/tracking/track.ts` |
+| `src/pages/en/verify-email.astro`, `forgot-password.astro`, `reset-password.astro`, `unsubscribe.astro` | Páginas en inglés de los enlaces de los correos de cuenta y del boletín (las de español: `verify-email`, `recuperar-contrasena`, `restablecer-contrasena`, `desuscribirse`). Comparten scripts con las de español. Reglas en AGENTS.md 3.11 |
 | `src/pages/en/index.astro` | Portada en inglés para angloparlantes que viven en Colombia (propia, no espeja la portada en español) |
 | `src/components/commerce/` | `CartView` y `CheckoutView`: carrito y checkout compartidos ES/EN. Textos en inglés en `src/i18n/ui.ts` |
 | `src/pages/contacto.astro` | Formulario de contacto |

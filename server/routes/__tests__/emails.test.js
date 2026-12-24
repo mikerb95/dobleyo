@@ -29,6 +29,7 @@ const SECRET_BYTES = crypto.randomBytes(24);
 process.env.RESEND_WEBHOOK_SECRET = `whsec_${SECRET_BYTES.toString('base64')}`;
 
 import { emailRouter } from '../emails.js';
+import { sendNewsletterWelcomeEmail } from '../../services/email.js';
 
 function buildApp() {
     const app = express();
@@ -93,5 +94,28 @@ describe('POST /api/emails/newsletter/unsubscribe (un clic)', () => {
         const res = await request(app).post('/api/emails/newsletter/unsubscribe?token=abc').send('List-Unsubscribe=One-Click');
         expect(res.status).toBe(200);
         expect(mocks.query).toHaveBeenCalledWith('DELETE FROM newsletter_subscribers WHERE unsubscribe_token = ?', ['abc']);
+    });
+});
+
+describe('POST /api/emails/newsletter', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        sendNewsletterWelcomeEmail.mockResolvedValue({ success: true });
+        mocks.query.mockResolvedValue({ rows: [], rowsAffected: 1 });
+    });
+
+    it('guarda el idioma del sitio y manda la bienvenida en ese idioma', async () => {
+        const res = await request(buildApp()).post('/api/emails/newsletter').send({ email: 'jane@test.com', lang: 'en' });
+        expect(res.status).toBe(200);
+        const [sql, params] = mocks.query.mock.calls[0];
+        expect(sql).toMatch(/INSERT INTO newsletter_subscribers \(email, unsubscribe_token, lang\)/);
+        expect(params[2]).toBe('en');
+        expect(sendNewsletterWelcomeEmail.mock.calls[0][2]).toBe('en');
+    });
+
+    it('sin idioma queda en español (NULL)', async () => {
+        await request(buildApp()).post('/api/emails/newsletter').send({ email: 'ana@test.com' });
+        expect(mocks.query.mock.calls[0][1][2]).toBeNull();
+        expect(sendNewsletterWelcomeEmail.mock.calls[0][2]).toBe('es');
     });
 });

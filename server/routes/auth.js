@@ -102,6 +102,23 @@ async function issueWebSession(res, user) {
   });
 }
 
+// Idioma de los correos de cuenta: el de la página desde la que se pidió el
+// correo, si lo envía ('lang'), o si no el guardado en Mi cuenta
+// (user_preferences.language). Sin ninguno de los dos: español.
+const pickLang = (v) => (v === 'en' || v === 'es' ? v : null);
+const LANG_SQL = '(SELECT p.language FROM user_preferences p WHERE p.user_id = users.id) AS language';
+
+async function accountLang(userId, requested) {
+  const asked = pickLang(requested);
+  if (asked) return asked;
+  try {
+    const r = await db.query('SELECT language FROM user_preferences WHERE user_id = ?', [userId]);
+    return r.rows[0]?.language === 'en' ? 'en' : 'es';
+  } catch {
+    return 'es';
+  }
+}
+
 // Register
 authRouter.post('/register',
   registerLimiter,
@@ -109,11 +126,13 @@ authRouter.post('/register',
   body('password').isLength({ min: 8 }).withMessage('La contraseña debe tener al menos 8 caracteres'),
   body('first_name').notEmpty(),
   body('last_name').notEmpty(),
+  body('lang').optional().isIn(['es', 'en']),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
     const { email, password, first_name, last_name } = req.body;
+    const lang = pickLang(req.body.lang) || 'es';
 
     try {
       // Verificar si existe
@@ -134,12 +153,22 @@ authRouter.post('/register',
 
       const newUser = { id: insertId, email, first_name, last_name, role: 'client' };
 
+      // Cuenta creada desde el sitio en inglés: sus correos salen en inglés y
+      // Mi cuenta muestra ese idioma. Un fallo aquí no impide el registro.
+      if (lang === 'en') {
+        await db.query(
+          `INSERT INTO user_preferences (user_id, language) VALUES (?, 'en')
+           ON CONFLICT (user_id) DO UPDATE SET language = 'en'`,
+          [insertId]
+        ).catch((err) => logger.warn({ err }, '[POST /api/auth/register] No se guardó el idioma'));
+      }
+
       // Generar token de verificacion (temporal, guardado en DB o JWT firmado)
       // Para simplificar, usaremos un JWT de corta duracion con payload especifico
       const verifyToken = auth.generateVerificationToken(newUser);
       
       // Enviar email (No bloqueante para no demorar la respuesta)
-      sendVerificationEmail(email, verifyToken, first_name).then((r) => {
+      sendVerificationEmail(email, verifyToken, first_name, lang).then((r) => {
         if (!r.success) logger.error({ err: r.error, email }, '[POST /api/auth/register] No se pudo enviar el correo de verificación');
       });
       
@@ -178,7 +207,8 @@ authRouter.get('/verify', async (req, res) => {
     );
     if (updated.rows.length) {
       const { email, first_name } = updated.rows[0];
-      sendWelcomeEmail(email, first_name).catch((err) => logger.error({ err }, '[GET /api/auth/verify] Error enviando bienvenida'));
+      const lang = await accountLang(decoded.id, req.query.lang);
+      sendWelcomeEmail(email, first_name, lang).catch((err) => logger.error({ err }, '[GET /api/auth/verify] Error enviando bienvenida'));
     }
 
     res.json({ message: 'Cuenta verificada exitosamente. Ya puedes iniciar sesion.' });
@@ -198,17 +228,19 @@ const hashResetToken = (token) => crypto.createHash('sha256').update(token).dige
 authRouter.post('/resend-verification',
   accountEmailLimiter,
   body('email').trim().isEmail(),
+  body('lang').optional().isIn(['es', 'en']),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
 
     const generic = { success: true, message: 'Si el correo está registrado y aún no se ha verificado, le enviamos un nuevo enlace.' };
     try {
-      const result = await db.query('SELECT id, email, first_name, is_verified FROM users WHERE lower(email) = lower(?)', [req.body.email]);
+      const result = await db.query(`SELECT id, email, first_name, is_verified, ${LANG_SQL} FROM users WHERE lower(email) = lower(?)`, [req.body.email]);
       const user = result.rows[0];
       if (user && !user.is_verified) {
         const verifyToken = auth.generateVerificationToken(user);
-        sendVerificationEmail(user.email, verifyToken, user.first_name).then((r) => {
+        const lang = pickLang(req.body.lang) || (user.language === 'en' ? 'en' : 'es');
+        sendVerificationEmail(user.email, verifyToken, user.first_name, lang).then((r) => {
           if (!r.success) logger.error({ err: r.error }, '[POST /api/auth/resend-verification] Envío fallido');
         });
       }
@@ -224,13 +256,14 @@ authRouter.post('/resend-verification',
 authRouter.post('/forgot-password',
   accountEmailLimiter,
   body('email').trim().isEmail(),
+  body('lang').optional().isIn(['es', 'en']),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
 
     const generic = { success: true, message: 'Si el correo está registrado, le enviamos un enlace para restablecer la contraseña.' };
     try {
-      const result = await db.query('SELECT id, email, first_name FROM users WHERE lower(email) = lower(?)', [req.body.email]);
+      const result = await db.query(`SELECT id, email, first_name, ${LANG_SQL} FROM users WHERE lower(email) = lower(?)`, [req.body.email]);
       const user = result.rows[0];
       if (!user) return res.json(generic);
 
@@ -247,7 +280,8 @@ authRouter.post('/forgot-password',
         [user.id, hashResetToken(token), `+${RESET_TOKEN_TTL_MIN} minutes`, req.ip ?? null]
       );
 
-      sendPasswordResetEmail(user.email, user.first_name, token).then((r) => {
+      const lang = pickLang(req.body.lang) || (user.language === 'en' ? 'en' : 'es');
+      sendPasswordResetEmail(user.email, user.first_name, token, lang).then((r) => {
         if (!r.success) logger.error({ err: r.error, userId: user.id }, '[POST /api/auth/forgot-password] Envío fallido');
       });
 
@@ -269,6 +303,7 @@ authRouter.post('/reset-password',
   accountEmailLimiter,
   body('token').isString().isLength({ min: 20, max: 200 }).withMessage('Enlace inválido'),
   body('password').isLength({ min: 8 }).withMessage('La contraseña debe tener al menos 8 caracteres'),
+  body('lang').optional().isIn(['es', 'en']),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
@@ -306,7 +341,8 @@ authRouter.post('/reset-password',
       );
 
       const { email, first_name } = updated.rows[0];
-      sendPasswordChangedEmail(email, first_name, { sessionsRevoked: true })
+      const lang = await accountLang(userId, req.body.lang);
+      sendPasswordChangedEmail(email, first_name, { sessionsRevoked: true, lang })
         .catch((err) => logger.error({ err }, '[POST /api/auth/reset-password] Error enviando aviso'));
 
       res.json({ success: true, message: 'Contraseña actualizada. Ya puede iniciar sesión.' });
@@ -1005,10 +1041,10 @@ authRouter.put('/password',
     const { current_password, new_password } = req.body;
 
     try {
-      const result = await db.query('SELECT email, first_name, password_hash FROM users WHERE id = ?', [req.user.id]);
+      const result = await db.query(`SELECT email, first_name, password_hash, ${LANG_SQL} FROM users WHERE id = ?`, [req.user.id]);
       if (!result.rows.length) return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
 
-      const { email, first_name, password_hash } = result.rows[0];
+      const { email, first_name, password_hash, language } = result.rows[0];
       if (!password_hash) return res.status(400).json({ success: false, error: 'Esta cuenta usa Google Sign-In y no tiene contraseña' });
 
       const valid = await auth.comparePassword(current_password, password_hash);
@@ -1036,7 +1072,7 @@ authRouter.put('/password',
         [req.user.id, 'CHANGE_PASSWORD', 'users', String(req.user.id), '{}']
       );
 
-      sendPasswordChangedEmail(email, first_name, { sessionsRevoked: true })
+      sendPasswordChangedEmail(email, first_name, { sessionsRevoked: true, lang: language === 'en' ? 'en' : 'es' })
         .catch((err) => logger.error({ err }, '[PUT /api/auth/password] Error enviando aviso'));
 
       const payload = { success: true, message: 'Contraseña actualizada. Se cerraron las sesiones en otros dispositivos.' };

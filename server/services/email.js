@@ -144,8 +144,8 @@ const p = (html) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;c
 const small = (html) => `<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:${C.muted};">${html}</p>`;
 
 /** Enlace en crudo debajo de un botón, para clientes que bloquean botones. */
-const fallbackLink = (url) =>
-  small(`Si el botón no funciona, copie y pegue este enlace en su navegador:<br><a href="${esc(url)}" style="color:${C.caramel};word-break:break-all;">${esc(url)}</a>`);
+const fallbackLink = (url, lang = 'es') =>
+  small(`${isEn(lang) ? "If the button doesn't work, copy and paste this link into your browser:" : 'Si el botón no funciona, copie y pegue este enlace en su navegador:'}<br><a href="${esc(url)}" style="color:${C.caramel};word-break:break-all;">${esc(url)}</a>`);
 
 /**
  * Plantilla base de todos los correos.
@@ -280,16 +280,28 @@ export async function sendEmail({ to, subject, html, text, category, idempotency
 
 // ─── Cuenta ──────────────────────────────────────────────────────────────────
 
-export const sendVerificationEmail = async (email, token, name = '') => {
-  const url = `${SITE_URL}/verify-email?token=${encodeURIComponent(token)}`;
+// Los correos de cuenta salen en el idioma de la cuenta (user_preferences.language)
+// o en el de la página desde la que se pidieron; los enlaces van al sitio de ese idioma.
+export const sendVerificationEmail = async (email, token, name = '', lang = 'es') => {
+  const en = isEn(lang);
+  const url = `${en ? EN_SITE_URL : SITE_URL}/verify-email?token=${encodeURIComponent(token)}`;
   return sendEmail({
     to: email,
-    subject: 'Confirme su correo en DobleYo Café',
+    subject: en ? 'Confirm your email for DobleYo Café' : 'Confirme su correo en DobleYo Café',
     category: 'account_verification',
     html: layout({
-      preheader: 'Un clic para activar su cuenta.',
-      heading: 'Confirme su correo',
-      body: `
+      lang,
+      preheader: en ? 'One click to activate your account.' : 'Un clic para activar su cuenta.',
+      heading: en ? 'Confirm your email' : 'Confirme su correo',
+      body: en
+        ? `
+        ${p(greeting(name, lang))}
+        ${p('Thanks for creating your DobleYo Café account. To activate it, please confirm that this email address is yours:')}
+        ${button(url, 'Confirm my email')}
+        ${fallbackLink(url, lang)}
+        ${small('The link expires in 24 hours. If you did not create this account, you can ignore this message.')}
+      `
+        : `
         ${p(greeting(name))}
         ${p('Gracias por crear su cuenta en DobleYo Café. Para activarla, confirme que este correo le pertenece:')}
         ${button(url, 'Confirmar mi correo')}
@@ -300,16 +312,25 @@ export const sendVerificationEmail = async (email, token, name = '') => {
   });
 };
 
-export const sendWelcomeEmail = async (email, name = '') =>
-  sendEmail({
+export const sendWelcomeEmail = async (email, name = '', lang = 'es') => {
+  const en = isEn(lang);
+  return sendEmail({
     to: email,
-    subject: 'Bienvenido a DobleYo Café',
+    subject: en ? 'Welcome to DobleYo Café' : 'Bienvenido a DobleYo Café',
     category: 'welcome',
     idempotencyKey: `welcome/${String(email).toLowerCase()}`,
     html: layout({
-      preheader: 'Su cuenta ya está activa.',
-      heading: 'Su cuenta está lista',
-      body: `
+      lang,
+      preheader: en ? 'Your account is now active.' : 'Su cuenta ya está activa.',
+      heading: en ? 'Your account is ready' : 'Su cuenta está lista',
+      body: en
+        ? `
+        ${p(greeting(name, lang))}
+        ${p('Your email is confirmed. From your account you can follow your orders, save addresses and favorites, and manage your coffee subscription.')}
+        ${button(`${EN_SITE_URL}/shop`, 'Browse our coffees')}
+        ${small(`Questions? Reply to this email or write to us from <a href="${EN_SITE_URL}/contact" style="color:${C.caramel};">our contact page</a>.`)}
+      `
+        : `
         ${p(greeting(name))}
         ${p('Su correo quedó confirmado. Desde su cuenta puede seguir sus pedidos, guardar direcciones y favoritos, y administrar su suscripción de café.')}
         ${button(`${SITE_URL}/tienda`, 'Ver los cafés')}
@@ -317,17 +338,31 @@ export const sendWelcomeEmail = async (email, name = '') =>
       `,
     }),
   });
+};
 
-export const sendPasswordResetEmail = async (email, name, token) => {
-  const url = `${SITE_URL}/restablecer-contrasena?token=${encodeURIComponent(token)}`;
+export const sendPasswordResetEmail = async (email, name, token, lang = 'es') => {
+  const en = isEn(lang);
+  const url = en
+    ? `${EN_SITE_URL}/reset-password?token=${encodeURIComponent(token)}`
+    : `${SITE_URL}/restablecer-contrasena?token=${encodeURIComponent(token)}`;
   return sendEmail({
     to: email,
-    subject: 'Restablezca su contraseña de DobleYo Café',
+    subject: en ? 'Reset your DobleYo Café password' : 'Restablezca su contraseña de DobleYo Café',
     category: 'password_reset',
     html: layout({
-      preheader: 'Recibimos una solicitud para cambiar su contraseña.',
-      heading: 'Restablecer contraseña',
-      body: `
+      lang,
+      preheader: en ? 'We received a request to change your password.' : 'Recibimos una solicitud para cambiar su contraseña.',
+      heading: en ? 'Reset your password' : 'Restablecer contraseña',
+      body: en
+        ? `
+        ${p(greeting(name, lang))}
+        ${p('We received a request to reset the password for your account. Click the button to choose a new one:')}
+        ${button(url, 'Choose a new password')}
+        ${fallbackLink(url, lang)}
+        ${note('The link expires in <strong>1 hour</strong> and can only be used once.')}
+        ${small('If you did not request this, ignore this email: your current password still works and nobody else can use this link.')}
+      `
+        : `
         ${p(greeting(name))}
         ${p('Recibimos una solicitud para restablecer la contraseña de su cuenta. Haga clic en el botón para elegir una nueva:')}
         ${button(url, 'Elegir nueva contraseña')}
@@ -339,21 +374,31 @@ export const sendPasswordResetEmail = async (email, name, token) => {
   });
 };
 
-export const sendPasswordChangedEmail = async (email, name, { sessionsRevoked = false } = {}) =>
-  sendEmail({
+export const sendPasswordChangedEmail = async (email, name, { sessionsRevoked = false, lang = 'es' } = {}) => {
+  const en = isEn(lang);
+  const when = new Date().toLocaleString(en ? 'en-US' : 'es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' });
+  return sendEmail({
     to: email,
-    subject: 'Su contraseña fue actualizada',
+    subject: en ? 'Your password was updated' : 'Su contraseña fue actualizada',
     category: 'password_changed',
     html: layout({
-      preheader: 'Aviso de seguridad de su cuenta.',
-      heading: 'Contraseña actualizada',
-      body: `
+      lang,
+      preheader: en ? 'Security notice for your account.' : 'Aviso de seguridad de su cuenta.',
+      heading: en ? 'Password updated' : 'Contraseña actualizada',
+      body: en
+        ? `
+        ${p(greeting(name, lang))}
+        ${p(`The password for your DobleYo Café account was changed on ${esc(when)} (Colombia time).${sessionsRevoked ? ' For your security, we signed you out on all your devices.' : ''}`)}
+        ${note(`<strong>Wasn't you?</strong> Reset your password right away from <a href="${EN_SITE_URL}/forgot-password" style="color:${C.danger};">this link</a> and let us know by replying to this email.`, 'danger')}
+      `
+        : `
         ${p(greeting(name))}
-        ${p(`La contraseña de su cuenta en DobleYo Café se cambió el ${esc(new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' }))} (hora de Colombia).${sessionsRevoked ? ' Por seguridad, cerramos las sesiones abiertas en todos sus dispositivos.' : ''}`)}
+        ${p(`La contraseña de su cuenta en DobleYo Café se cambió el ${esc(when)} (hora de Colombia).${sessionsRevoked ? ' Por seguridad, cerramos las sesiones abiertas en todos sus dispositivos.' : ''}`)}
         ${note(`<strong>¿No fue usted?</strong> Restablezca la contraseña de inmediato desde <a href="${SITE_URL}/recuperar-contrasena" style="color:${C.danger};">este enlace</a> y avísenos respondiendo este correo.`, 'danger')}
       `,
     }),
   });
+};
 
 export const sendCaficultorDecisionEmail = async (email, name, { approved, reason }) =>
   sendEmail({
@@ -731,41 +776,78 @@ export const sendOrderStatusEmail = async (email, customerName, { reference, sta
 
 // ─── Suscripciones ───────────────────────────────────────────────────────────
 
-export const sendSubscriptionChargeFailedEmail = async (email, customerName, { reference, amount, failedAttempts, suspended }) =>
-  sendEmail({
+// Salen en el idioma con el que se creó la suscripción (subscriptions.lang).
+export const sendSubscriptionChargeFailedEmail = async (email, customerName, { reference, amount, failedAttempts, suspended, lang }) => {
+  const en = isEn(lang);
+  const T = en
+    ? {
+        subject: suspended ? 'Your subscription is on hold' : "We couldn't charge your subscription",
+        preheader: suspended ? 'Update your payment method to reactivate it.' : "We'll try again soon.",
+        heading: suspended ? 'Subscription on hold' : 'Charge not approved',
+        lead: suspended
+          ? 'We tried to charge your subscription several times without success, so we put it on hold to stop retrying your card.'
+          : "Your bank didn't approve the charge for this cycle of your subscription. We'll try again in the next few days.",
+        labels: ['Subscription', 'Amount', 'Attempts'],
+        causes: 'The most common causes are insufficient funds, an expired card or a block on online purchases. To change your card, reply to this email and we will help you.',
+        cta: 'View my subscription',
+        url: `${EN_SITE_URL}/account`,
+      }
+    : {
+        subject: suspended ? 'Su suscripción quedó en pausa' : 'No pudimos cobrar su suscripción',
+        preheader: suspended ? 'Actualice su medio de pago para reactivarla.' : 'Volveremos a intentarlo pronto.',
+        heading: suspended ? 'Suscripción en pausa' : 'Cobro no aprobado',
+        lead: suspended
+          ? 'Intentamos cobrar su suscripción varias veces sin éxito, así que la pusimos en pausa para no seguir intentando con su tarjeta.'
+          : 'Su banco no aprobó el cobro de este ciclo de su suscripción. Lo intentaremos de nuevo en los próximos días.',
+        labels: ['Suscripción', 'Valor', 'Intentos'],
+        causes: 'Las causas más comunes son fondos insuficientes, una tarjeta vencida o un bloqueo de compras en línea. Para cambiar de tarjeta, responda este correo y le ayudamos.',
+        cta: 'Ver mi suscripción',
+        url: `${SITE_URL}/cuenta`,
+      };
+  return sendEmail({
     to: email,
-    subject: suspended ? 'Su suscripción quedó en pausa' : 'No pudimos cobrar su suscripción',
+    subject: T.subject,
     category: 'subscription_charge_failed',
     idempotencyKey: `subscription-failed/${reference}/${failedAttempts}`,
     html: layout({
-      preheader: suspended ? 'Actualice su medio de pago para reactivarla.' : 'Volveremos a intentarlo pronto.',
-      heading: suspended ? 'Suscripción en pausa' : 'Cobro no aprobado',
+      lang,
+      preheader: T.preheader,
+      heading: T.heading,
       body: `
-        ${p(greeting(customerName))}
-        ${p(suspended
-          ? 'Intentamos cobrar su suscripción varias veces sin éxito, así que la pusimos en pausa para no seguir intentando con su tarjeta.'
-          : 'Su banco no aprobó el cobro de este ciclo de su suscripción. Lo intentaremos de nuevo en los próximos días.')}
+        ${p(greeting(customerName, lang))}
+        ${p(T.lead)}
         ${infoBox([
-          ['Suscripción', esc(reference)],
-          ['Valor', cop(amount)],
-          ['Intentos', esc(failedAttempts)],
+          [T.labels[0], esc(reference)],
+          [T.labels[1], money(amount, lang)],
+          [T.labels[2], esc(failedAttempts)],
         ], 'danger')}
-        ${p('Las causas más comunes son fondos insuficientes, una tarjeta vencida o un bloqueo de compras en línea. Para cambiar de tarjeta, responda este correo y le ayudamos.')}
-        ${button(`${SITE_URL}/cuenta`, 'Ver mi suscripción')}
+        ${p(T.causes)}
+        ${button(T.url, T.cta)}
       `,
     }),
   });
+};
 
-export const sendSubscriptionCancelledEmail = async (email, customerName, { reference, productName }) =>
-  sendEmail({
+export const sendSubscriptionCancelledEmail = async (email, customerName, { reference, productName, lang }) => {
+  const en = isEn(lang);
+  return sendEmail({
     to: email,
-    subject: 'Su suscripción fue cancelada',
+    subject: en ? 'Your subscription was cancelled' : 'Su suscripción fue cancelada',
     category: 'subscription_cancelled',
     idempotencyKey: `subscription-cancelled/${reference}`,
     html: layout({
-      preheader: 'No haremos más cobros.',
-      heading: 'Suscripción cancelada',
-      body: `
+      lang,
+      preheader: en ? 'There will be no more charges.' : 'No haremos más cobros.',
+      heading: en ? 'Subscription cancelled' : 'Suscripción cancelada',
+      body: en
+        ? `
+        ${p(greeting(customerName, lang))}
+        ${p('We confirm that your subscription has been cancelled. Your card will not be charged again. Orders that were already paid will be delivered as usual.')}
+        ${infoBox([['Subscription', esc(reference)], ...(productName ? [['Coffee', esc(productName)]] : [])])}
+        ${p('Thank you for letting us be part of your mornings. If you want to come back, you can subscribe again anytime.')}
+        ${button(`${EN_SITE_URL}/subscription`, 'View subscriptions')}
+      `
+        : `
         ${p(greeting(customerName))}
         ${p('Confirmamos la cancelación de su suscripción. No se harán más cobros a su tarjeta. Los pedidos que ya estaban pagos se entregan con normalidad.')}
         ${infoBox([['Suscripción', esc(reference)], ...(productName ? [['Café', esc(productName)]] : [])])}
@@ -774,6 +856,7 @@ export const sendSubscriptionCancelledEmail = async (email, customerName, { refe
       `,
     }),
   });
+};
 
 // ─── Contacto ────────────────────────────────────────────────────────────────
 
@@ -839,7 +922,8 @@ export const sendContactReplyEmail = async (email, clientName, replyMessage) =>
 
 // ─── Boletín ─────────────────────────────────────────────────────────────────
 
-const unsubscribePageUrl = (token) => `${SITE_URL}/desuscribirse${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+const unsubscribePageUrl = (token, lang = 'es') =>
+  `${isEn(lang) ? `${EN_SITE_URL}/unsubscribe` : `${SITE_URL}/desuscribirse`}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
 
 /**
  * Cabeceras List-Unsubscribe (RFC 8058). Gmail y Yahoo las exigen a remitentes
@@ -854,34 +938,49 @@ function unsubscribeHeaders(token) {
   };
 }
 
-const unsubscribeFooter = (token) =>
-  `Recibe este correo porque se suscribió al boletín de DobleYo Café.<br><a href="${unsubscribePageUrl(token)}" style="color:${C.muted};">Darse de baja</a>`;
+const unsubscribeFooter = (token, lang = 'es') => (isEn(lang)
+  ? `You are receiving this email because you subscribed to the DobleYo Café newsletter.<br><a href="${unsubscribePageUrl(token, lang)}" style="color:${C.muted};">Unsubscribe</a>`
+  : `Recibe este correo porque se suscribió al boletín de DobleYo Café.<br><a href="${unsubscribePageUrl(token)}" style="color:${C.muted};">Darse de baja</a>`);
 
-// Bienvenida al boletín con el código de descuento
-export const sendNewsletterWelcomeEmail = async (email, unsubscribeToken) =>
-  sendEmail({
+// Bienvenida al boletín con el código de descuento, en el idioma del sitio donde
+// se inscribió (newsletter_subscribers.lang).
+export const sendNewsletterWelcomeEmail = async (email, unsubscribeToken, lang = 'es') => {
+  const en = isEn(lang);
+  const codeBox = (label) => `
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+          <tr><td align="center" style="background:${C.caramelTint};border:2px dashed ${C.caramel};border-radius:12px;padding:22px;">
+            <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};">${label}</div>
+            <div style="margin-top:6px;font-family:${FONT_DISPLAY};font-size:32px;font-weight:700;letter-spacing:.12em;color:${C.espresso};">PRIMERA10</div>
+          </td></tr>
+        </table>`;
+  return sendEmail({
     to: email,
-    subject: 'Tu 10% de descuento en DobleYo Café',
+    subject: en ? 'Your 10% off at DobleYo Café' : 'Tu 10% de descuento en DobleYo Café',
     category: 'newsletter_welcome',
     headers: unsubscribeHeaders(unsubscribeToken),
     html: layout({
-      preheader: 'Tu código PRIMERA10 te espera.',
-      heading: '¡Gracias por suscribirte!',
-      body: `
+      lang,
+      preheader: en ? 'Your code PRIMERA10 is waiting for you.' : 'Tu código PRIMERA10 te espera.',
+      heading: en ? 'Thanks for subscribing!' : '¡Gracias por suscribirte!',
+      body: en
+        ? `
+        ${p("You're now part of the DobleYo family. As a welcome gift, here is your code for <strong>10% off</strong> your first order:")}
+        ${codeBox('Your code')}
+        ${p('Apply it at checkout. It is valid for your first order.')}
+        ${button(`${EN_SITE_URL}/shop`, 'Go to the shop')}
+        ${small("We'll write to you about new coffees, recipes and launches. No spam.")}
+      `
+        : `
         ${p('Ya eres parte de la familia DobleYo. Como regalo de bienvenida, aquí está tu código para obtener <strong>10% de descuento</strong> en tu primera compra:')}
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
-          <tr><td align="center" style="background:${C.caramelTint};border:2px dashed ${C.caramel};border-radius:12px;padding:22px;">
-            <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};">Tu código</div>
-            <div style="margin-top:6px;font-family:${FONT_DISPLAY};font-size:32px;font-weight:700;letter-spacing:.12em;color:${C.espresso};">PRIMERA10</div>
-          </td></tr>
-        </table>
+        ${codeBox('Tu código')}
         ${p('Aplícalo al finalizar tu compra. Es válido para tu primer pedido.')}
         ${button(`${SITE_URL}/tienda`, 'Ir a la tienda')}
         ${small('Te escribiremos sobre nuevos cafés, recetas y lanzamientos. Nada de spam.')}
       `,
-      footer: unsubscribeFooter(unsubscribeToken),
+      footer: unsubscribeFooter(unsubscribeToken, lang),
     }),
   });
+};
 
 /** Convierte el texto plano de una campaña en párrafos HTML escapados. */
 function campaignBodyToHtml(text) {

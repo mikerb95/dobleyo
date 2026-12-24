@@ -123,6 +123,32 @@ describe('POST /api/auth/register', () => {
 
         expect(res.status).toBe(201);
         expect(res.body.message).toMatch(/cuenta creada/i);
+        expect(mocks.sendVerificationEmail.mock.calls[0][3]).toBe('es');
+        expect(query.mock.calls.some(([sql]) => sql.includes('user_preferences'))).toBe(false);
+    });
+
+    it('una cuenta creada desde el sitio en inglés guarda el idioma y recibe el correo en inglés', async () => {
+        query.mockReset();
+        query.mockResolvedValueOnce({ rows: [] });                                 // SELECT existe
+        query.mockResolvedValueOnce({ rows: [], lastInsertRowid: 99 });            // INSERT usuario
+        query.mockResolvedValue({ rows: [] });                                     // preferencias y auditoría
+
+        const res = await request(app)
+            .post('/api/auth/register')
+            .send({ email: 'jane@test.com', password: 'secreta123', first_name: 'Jane', last_name: 'Doe', lang: 'en' });
+
+        expect(res.status).toBe(201);
+        const prefs = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO user_preferences'));
+        expect(prefs).toBeDefined();
+        expect(prefs[1]).toEqual([99]);
+        expect(mocks.sendVerificationEmail.mock.calls[0][3]).toBe('en');
+    });
+
+    it('rechaza un idioma desconocido', async () => {
+        const res = await request(app)
+            .post('/api/auth/register')
+            .send({ email: 'jane@test.com', password: 'secreta123', first_name: 'Jane', last_name: 'Doe', lang: 'fr' });
+        expect(res.status).toBe(400);
     });
 });
 
@@ -272,6 +298,21 @@ describe('POST /api/auth/forgot-password', () => {
         const storedHash = insert[1][1];
         expect(storedHash).not.toBe(token);
         expect(storedHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(mocks.sendPasswordResetEmail.mock.calls[0][3]).toBe('es');
+    });
+
+    it('el enlace sale en el idioma de la cuenta, o en el de la página si lo pide', async () => {
+        mocks.query.mockResolvedValueOnce({ rows: [{ id: 7, email: 'jane@test.com', first_name: 'Jane', language: 'en' }] });
+        mocks.query.mockResolvedValue({ rows: [] });
+        await request(app).post('/api/auth/forgot-password').send({ email: 'jane@test.com' });
+        expect(mocks.sendPasswordResetEmail.mock.calls[0][3]).toBe('en');
+        expect(mocks.query.mock.calls[0][0]).toMatch(/user_preferences/);
+
+        mocks.query.mockReset();
+        mocks.query.mockResolvedValueOnce({ rows: [{ id: 7, email: 'jane@test.com', first_name: 'Jane', language: 'en' }] });
+        mocks.query.mockResolvedValue({ rows: [] });
+        await request(app).post('/api/auth/forgot-password').send({ email: 'jane@test.com', lang: 'es' });
+        expect(mocks.sendPasswordResetEmail.mock.calls[1][3]).toBe('es');
     });
 
     it('retorna 422 si el correo es inválido', async () => {
@@ -310,7 +351,7 @@ describe('POST /api/auth/reset-password', () => {
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
         expect(mocks.query.mock.calls.some(([sql]) => sql.includes('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?'))).toBe(true);
-        expect(mocks.sendPasswordChangedEmail).toHaveBeenCalledWith('ana@test.com', 'Ana', { sessionsRevoked: true });
+        expect(mocks.sendPasswordChangedEmail).toHaveBeenCalledWith('ana@test.com', 'Ana', { sessionsRevoked: true, lang: 'es' });
     });
 
     it('retorna 422 si la contraseña es muy corta', async () => {
@@ -576,6 +617,6 @@ describe('PUT /api/auth/password', () => {
         expect(revoke).toBeGreaterThan(-1);
         expect(insert).toBeGreaterThan(revoke);
         expect(String(res.headers['set-cookie'])).toMatch(/refresh_token=/);
-        expect(mocks.sendPasswordChangedEmail).toHaveBeenCalledWith('u@test.com', 'U', { sessionsRevoked: true });
+        expect(mocks.sendPasswordChangedEmail).toHaveBeenCalledWith('u@test.com', 'U', { sessionsRevoked: true, lang: 'es' });
     });
 });

@@ -1,0 +1,215 @@
+---
+// Baja del boletín, compartida por /desuscribirse y en.dobleyo.cafe/unsubscribe.
+// La página es estática: public/assets/js/desuscribirse.js lee el ?token= del
+// enlace del correo y da de baja con un clic; sin token, pide el correo.
+import Icon from "./Icon.astro";
+
+interface Props { lang?: "es" | "en"; }
+const { lang = "es" } = Astro.props;
+const en = lang === "en";
+const T = en
+  ? {
+      home: "Back to the home page",
+      title: "Unsubscribe from the newsletter",
+      intro: "Enter your email to stop receiving the DobleYo Café newsletter.",
+      label: "Your email",
+      placeholder: "you@email.com",
+      submit: "Unsubscribe me",
+      doneTitle: "Done, you are unsubscribed",
+      doneText: "You will no longer receive newsletter emails.",
+      doneNote: "If this was a mistake, you can subscribe again from the site footer.",
+    }
+  : {
+      home: "Volver al inicio",
+      title: "Darse de baja del boletín",
+      intro: "Ingrese su correo para dejar de recibir el boletín de DobleYo Café.",
+      label: "Su correo electrónico",
+      placeholder: "usted@correo.com",
+      submit: "Darme de baja",
+      doneTitle: "Listo, lo dimos de baja",
+      doneText: "Ya no recibirá correos del boletín.",
+      doneNote: "Si fue un error, puede volver a suscribirse desde el pie de página.",
+    };
+---
+
+<div class="unsub-page">
+  <div class="unsub-card">
+    <a href="/" class="unsub-logo" aria-label={T.home}>
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="16" r="16" />
+        <path d="M10 13h10v5a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4Zm10 1h1.5a2 2 0 0 1 0 4H20M13 8.5v2M16 8.5v2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      </svg>
+      <span>DobleYo Café</span>
+    </a>
+
+    <div class="unsub-state unsub-state--success" id="unsubDone" hidden>
+      <div class="unsub-icon">✓</div>
+      <h1>{T.doneTitle}</h1>
+      <p>{T.doneText}</p>
+      <p class="unsub-note">{T.doneNote}</p>
+      <a href="/" class="unsub-btn">{T.home}</a>
+    </div>
+
+    <div class="unsub-state" id="unsubAsk">
+      <div class="unsub-icon unsub-icon--neutral"><Icon name="mail" size={26} /></div>
+      <h1 id="unsubTitle">{T.title}</h1>
+      <p id="unsubIntro">{T.intro}</p>
+      <form class="unsub-form" id="unsub-form" novalidate>
+        <label for="email-input">{T.label}</label>
+        <div class="unsub-form__row">
+          <input type="email" id="email-input" name="email" placeholder={T.placeholder} required autocomplete="email" />
+          <button type="submit">{T.submit}</button>
+        </div>
+        <p class="unsub-feedback" id="form-feedback" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script is:inline src="/assets/js/desuscribirse.js"></script>
+
+<style>
+  .unsub-page {
+    min-height: 80vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-8) var(--space-4);
+  }
+
+  .unsub-card {
+    width: 100%;
+    max-width: 480px;
+    padding: var(--space-8) var(--space-5);
+    text-align: center;
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .unsub-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-8);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--espresso);
+    text-decoration: none;
+  }
+  .unsub-logo circle { fill: var(--espresso); }
+  .unsub-logo path { stroke: var(--caramel); }
+
+  .unsub-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .unsub-state[hidden] { display: none; }
+
+  .unsub-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    color: var(--cream);
+    background: var(--caramel);
+    border-radius: 50%;
+  }
+  .unsub-icon--neutral { background: var(--espresso); }
+  .unsub-state--success .unsub-icon { background: var(--leaf); }
+
+  .unsub-state h1 {
+    margin: 0;
+    font-size: var(--text-xl);
+    color: var(--espresso);
+  }
+
+  .unsub-state p {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+
+  .unsub-state .unsub-note { font-size: var(--text-xs); }
+
+  .unsub-btn {
+    display: inline-block;
+    margin-top: var(--space-2);
+    padding: var(--space-3) var(--space-8);
+    font-weight: 600;
+    color: var(--cream);
+    background: var(--espresso);
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .unsub-btn:hover { opacity: .85; }
+
+  .unsub-form {
+    width: 100%;
+    margin-top: var(--space-2);
+    text-align: left;
+  }
+
+  .unsub-form label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--espresso);
+  }
+
+  .unsub-form__row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .unsub-form input[type="email"] {
+    flex: 1;
+    padding: var(--space-3) var(--space-4);
+    font: inherit;
+    color: var(--espresso);
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: border-color var(--dur) var(--ease);
+  }
+  .unsub-form input[type="email"]:focus { border-color: var(--caramel); }
+
+  .unsub-form button {
+    padding: var(--space-3) var(--space-5);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--cream);
+    background: var(--espresso);
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .unsub-form button:hover:not(:disabled) { opacity: .85; }
+  .unsub-form button:disabled { opacity: .6; cursor: not-allowed; }
+
+  .unsub-feedback {
+    min-height: 1.2em;
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+  }
+  .unsub-feedback[data-tone="error"] { color: var(--danger); }
+
+  @media (min-width: 480px) {
+    .unsub-card { padding: var(--space-10) var(--space-8); }
+    .unsub-form__row { flex-direction: row; }
+  }
+</style>

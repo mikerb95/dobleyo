@@ -1,8 +1,29 @@
-/** Verificación de correo. Externalizado por CSP estricta (sin 'unsafe-inline'). */
+/** Verificación de correo (ES: /verify-email, EN: en.dobleyo.cafe/verify-email). Externalizado por CSP estricta. */
 function initVerifyEmail() {
   const loadingState = document.getElementById("loadingState");
   if (!loadingState || loadingState.dataset.jsInit) return;
   loadingState.dataset.jsInit = "1";
+
+  // En inglés los textos son propios: los mensajes del servidor vienen en español.
+  const en = document.documentElement.lang === "en";
+  const lang = en ? "en" : "es";
+  const T = en
+    ? {
+        noToken: "This link is incomplete. Request a new one below.",
+        failed: "This verification link is invalid or has expired.",
+        network: "Connection error. Please try again.",
+        badEmail: "Enter a valid email address.",
+        resent: "If the account exists and is not verified yet, a new link will arrive in a few minutes.",
+        resendFail: "We couldn't send the link. Please try again later.",
+      }
+    : {
+        noToken: "No se proporcionó un token de verificación.",
+        failed: "Error al verificar la cuenta.",
+        network: "Error de conexión. Por favor inténtelo nuevamente.",
+        badEmail: "Ingrese un correo electrónico válido.",
+        resent: "Si la cuenta existe y aún no está verificada, le llegará un enlace nuevo en unos minutos.",
+        resendFail: "No pudimos enviar el enlace. Intente más tarde.",
+      };
 
   const urlParams = new URLSearchParams(window.location.search);
   const token = urlParams.get("token");
@@ -13,22 +34,23 @@ function initVerifyEmail() {
 
   async function verifyEmail() {
     if (!token) {
-      showError("No se proporcionó un token de verificación.");
+      showError(T.noToken);
       return;
     }
 
     try {
-      const response = await fetch(`/api/auth/verify?token=${encodeURIComponent(token)}`);
-      const data = await response.json();
+      // lang: la bienvenida sale en el idioma de la página donde se confirmó.
+      const response = await fetch(`/api/auth/verify?token=${encodeURIComponent(token)}&lang=${lang}`);
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
         showSuccess();
       } else {
-        showError(data.error || "Error al verificar la cuenta.");
+        showError(en ? T.failed : data.error || T.failed);
       }
     } catch (error) {
       console.error("Error:", error);
-      showError("Error de conexión. Por favor inténtelo nuevamente.");
+      showError(T.network);
     }
   }
 
@@ -54,7 +76,7 @@ function initVerifyEmail() {
     const input = resendForm.email;
     const email = input.value.trim();
     if (!email || !input.checkValidity()) {
-      resendStatus.textContent = "Ingrese un correo electrónico válido.";
+      resendStatus.textContent = T.badEmail;
       resendStatus.dataset.tone = "error";
       return;
     }
@@ -64,15 +86,13 @@ function initVerifyEmail() {
       const res = await fetch("/api/auth/resend-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, lang }),
       });
       const data = await res.json().catch(() => ({}));
-      resendStatus.textContent = res.ok
-        ? "Si la cuenta existe y aún no está verificada, le llegará un enlace nuevo en unos minutos."
-        : data.error || "No pudimos enviar el enlace. Intente más tarde.";
+      resendStatus.textContent = res.ok ? T.resent : (en ? T.resendFail : data.error || T.resendFail);
       resendStatus.dataset.tone = res.ok ? "success" : "error";
     } catch {
-      resendStatus.textContent = "Error de conexión. Intente de nuevo.";
+      resendStatus.textContent = T.network;
       resendStatus.dataset.tone = "error";
     } finally {
       button.disabled = false;
